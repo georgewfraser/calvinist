@@ -4,32 +4,45 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/gob"
+	"time"
 
 	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/georgewfraser/hobbes/kvsmock"
 	"github.com/georgewfraser/hobbes/transactions"
 )
 
-// Partition is a single sequencer that writes one partition of the transaction log
-type Partition struct {
-	transactions               kvs.Table
-	partition, nextTransaction uint64
-	recentBuffer               struct {
+// Slot is a single sequencer that writes one slot of the transaction log
+type Slot struct {
+	transactions kvs.Table
+	slot         uint16
+	tick         uint64
+	recentBuffer struct {
 		since, until uint64
 		transactions []Transaction
 	}
 }
 
+func (s *Slot) Tick() uint64 {
+	now := uint64(time.Now().UnixNano())
+	if s.tick < now {
+		s.tick = now
+	} else {
+		s.tick++
+	}
+	return s.tick
+}
+
 // Connect to the backing key-value store
-func Connect(store kvs.Table, partition uint64) *Partition {
-	var s Partition
+func Connect(store kvs.Table, slot uint16) *Slot {
+	var s Slot
 	s.transactions = kvsmock.Mem() // TODO
-	s.partition = partition
+	s.slot = slot
 	return &s
 }
 
 type key struct {
-	Partition, Number uint64
+	Slot   uint16
+	Number uint64
 }
 
 func encodeKey(key key) []byte {
@@ -71,18 +84,19 @@ func decodeTransaction(serialized []byte) Transaction {
 }
 
 // Submit a single transaction for addition to the log
-func (s *Partition) Submit(serializedTransaction []byte) uint64 {
-	key := encodeKey(key{Partition: s.partition, Number: s.nextTransaction})
+func (s *Slot) Submit(serializedTransaction []byte) uint64 {
+	next := s.Tick()
+	key := encodeKey(key{Slot: s.slot, Number: next})
 	txn := encodeTransaction(Transaction{
-		ReadVersion:  s.nextTransaction,
-		WriteVersion: s.nextTransaction + 10,
+		ReadVersion:  next,
+		WriteVersion: next + 10,
 		ReadSet:      transactions.ReadSet(serializedTransaction),
 		WriteSet:     transactions.WriteSet(serializedTransaction),
 		Serialized:   serializedTransaction,
 	})
 	s.transactions.Put(key, txn)
-	s.nextTransaction++
-	return s.nextTransaction - 1
+	next++
+	return next - 1
 }
 
 // Transaction is a single transaction that has been placed into the log
@@ -95,31 +109,31 @@ type Transaction struct {
 // Batch contains all transactions in [Since, Until),
 // that include [FromKey, UntilKey) in their read or write set.
 type Batch struct {
-	SinceTransaction, UntilTransaction uint64
-	FromKey, UntilKey                  []byte
-	Transactions                       []Transaction
+	SinceTxn, UntilTxn uint64
+	FromKey, UntilKey  []byte
+	Transactions       []Transaction
 }
 
-func (s *Partition) fillRecentBuffer(sinceTransaction uint64) {
-	if s.recentBuffer.until <= sinceTransaction {
+func (s *Slot) fillRecentBuffer(sinceTxn uint64) {
+	if s.recentBuffer.until <= sinceTxn {
 		sinceKey := encodeKey(key{
-			Partition: s.partition,
-			Number:    sinceTransaction,
+			Slot:   s.slot,
+			Number: sinceTxn,
 		})
-		rows := s.transactions.Tail(sinceKey, s.nextTransaction)
+		rows := s.transactions.Tail(sinceKey, s.tick)
 		s.recentBuffer.transactions = make([]Transaction, len(rows))
 		for i, row := range rows {
 			txn := decodeTransaction(row.Value)
 			s.recentBuffer.transactions[i] = txn
 		}
-		s.recentBuffer.since = sinceTransaction
-		s.recentBuffer.until = s.nextTransaction
+		s.recentBuffer.since = sinceTxn
+		s.recentBuffer.until = s.tick
 	}
 }
 
 // Recent retrieves a batch of recent transactions writing a key range.
-func (s *Partition) Recent(sinceTransaction uint64, fromKey, untilKey []byte) Batch {
-	s.fillRecentBuffer(sinceTransaction)
+func (s *Slot) Recent(sinceTxn uint64, fromKey, untilKey []byte) Batch {
+	s.fillRecentBuffer(sinceTxn)
 	filterTransactions := []Transaction{}
 	for _, txn := range s.recentBuffer.transactions {
 		writes := transactions.WriteSet(txn.Serialized)
@@ -128,10 +142,10 @@ func (s *Partition) Recent(sinceTransaction uint64, fromKey, untilKey []byte) Ba
 		}
 	}
 	return Batch{
-		SinceTransaction: sinceTransaction,
-		UntilTransaction: s.nextTransaction,
-		FromKey:          fromKey,
-		UntilKey:         untilKey,
-		Transactions:     filterTransactions,
+		SinceTxn:     sinceTxn,
+		UntilTxn:     s.tick,
+		FromKey:      fromKey,
+		UntilKey:     untilKey,
+		Transactions: filterTransactions,
 	}
 }
