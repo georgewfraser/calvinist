@@ -1,0 +1,61 @@
+package sequencer
+
+import (
+	"encoding/base64"
+	"encoding/gob"
+	"flag"
+	"log"
+	"net/http"
+	"strconv"
+
+	"github.com/georgewfraser/hobbes/kvsmock"
+)
+
+func (s *Partition) handler(w http.ResponseWriter, r *http.Request) {
+	switch r.URL.Path {
+	case "/recent":
+		if r.Method != "GET" {
+			http.Error(w, "", http.StatusMethodNotAllowed)
+			return
+		}
+		// Parse the query string
+		query := r.URL.Query()
+		sinceTransaction, err := strconv.ParseUint(query.Get("sinceTransaction"), 10, 64)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		fromKey, err := base64.StdEncoding.DecodeString(query.Get("fromKey"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		untilKey, err := base64.StdEncoding.DecodeString(query.Get("untilKey"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		// Fetch a batch of recent transactions
+		batch := s.Recent(sinceTransaction, fromKey, untilKey)
+		// Write the batch to the response
+		w.Header().Set("Content-Type", "application/x-gob")
+		encode := gob.NewEncoder(w)
+		err = encode.Encode(batch)
+		if err != nil {
+			panic(err)
+		}
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func main() {
+	// Parse command-line args
+	partition := flag.Uint64("partition", 0, "which partition of the log should this serve")
+	flag.Parse()
+	// Start listening on :8080
+	store := kvsmock.Mem() // TODO use real store
+	s := Connect(store, *partition)
+	http.HandleFunc("/", s.handler)
+	log.Fatal(http.ListenAndServe(":8080", nil))
+}

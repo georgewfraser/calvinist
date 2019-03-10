@@ -8,39 +8,41 @@ import (
 	"github.com/georgewfraser/hobbes/transactions"
 )
 
-var config struct {
-	checkpoints, transactions kvs.Table
-	partition, counter        uint64
+// Partition is a single sequencer that writes one partition of the transaction log
+type Partition struct {
+	transactions       kvs.Table
+	partition, counter uint64
+	recentBuffer       struct {
+		since, until uint64
+		transactions []Transaction
+	}
 }
 
 // Connect to the backing key-value store
-func Connect(backingStore kvs.Store, partition uint64) {
-	config.transactions = backingStore.Table("System", "Transactions")
-	config.checkpoints = backingStore.Table("System", "Checkpoints")
-	config.partition = partition
+func Connect(backingStore kvs.Store, partition uint64) *Partition {
+	var s Partition
+	s.transactions = backingStore.Table("System", "Transactions")
+	s.partition = partition
+	return &s
 }
 
 type key struct {
 	Partition, Number uint64
 }
 
-var keyBuffer bytes.Buffer
-
-func encodeKey(number uint64) []byte {
-	key := key{config.partition, number}
-	keyBuffer.Reset()
-	err := binary.Write(&keyBuffer, binary.LittleEndian, key)
+func (s *Partition) encodeKey(number uint64) []byte {
+	key := key{s.partition, number}
+	buffer := bytes.Buffer{}
+	err := binary.Write(&buffer, binary.LittleEndian, key)
 	if err != nil {
 		panic(err)
 	}
-	return keyBuffer.Bytes()
+	return buffer.Bytes()
 }
 
-func decodeKey(bytes []byte) key {
+func (s *Partition) decodeKey(serialized []byte) key {
 	var key key
-	keyBuffer.Reset()
-	keyBuffer.Write(bytes)
-	err := binary.Read(&keyBuffer, binary.LittleEndian, &key)
+	err := binary.Read(bytes.NewReader(serialized), binary.LittleEndian, &key)
 	if err != nil {
 		panic(err)
 	}
@@ -48,10 +50,10 @@ func decodeKey(bytes []byte) key {
 }
 
 // Submit a single transaction for addition to the log
-func Submit(txn []byte) uint64 {
-	config.transactions.Put(encodeKey(config.counter), txn)
-	config.counter++
-	return config.counter - 1
+func (s *Partition) Submit(txn []byte) uint64 {
+	s.transactions.Put(s.encodeKey(s.counter), txn)
+	s.counter++
+	return s.counter - 1
 }
 
 // Transaction is a single transaction that has been placed into the log
@@ -68,29 +70,24 @@ type Batch struct {
 	Transactions      []Transaction
 }
 
-var recentBuffer struct {
-	since, until uint64
-	transactions []Transaction
-}
-
-func fillRecentBuffer(sinceTransaction uint64) {
-	if recentBuffer.until <= sinceTransaction {
-		rows := config.transactions.Tail(encodeKey(sinceTransaction))
-		recentBuffer.transactions = make([]Transaction, len(rows))
+func (s *Partition) fillRecentBuffer(sinceTransaction uint64) {
+	if s.recentBuffer.until <= sinceTransaction {
+		rows := s.transactions.Tail(s.encodeKey(sinceTransaction), s.counter)
+		s.recentBuffer.transactions = make([]Transaction, len(rows))
 		for i, txn := range rows {
-			key := decodeKey(txn.Key)
-			recentBuffer.transactions[i] = Transaction{key.Number, txn.Value}
+			key := s.decodeKey(txn.Key)
+			s.recentBuffer.transactions[i] = Transaction{key.Number, txn.Value}
 		}
-		recentBuffer.since = sinceTransaction
-		recentBuffer.until = config.counter
+		s.recentBuffer.since = sinceTransaction
+		s.recentBuffer.until = s.counter
 	}
 }
 
 // Recent retrieves a batch of recent transactions reading or writing a key range.
-func Recent(sinceTransaction uint64, fromKey, untilKey []byte) Batch {
-	fillRecentBuffer(sinceTransaction)
+func (s *Partition) Recent(sinceTransaction uint64, fromKey, untilKey []byte) Batch {
+	s.fillRecentBuffer(sinceTransaction)
 	filterTransactions := []Transaction{}
-	for _, txn := range recentBuffer.transactions {
+	for _, txn := range s.recentBuffer.transactions {
 		reads := transactions.ReadSet(txn.Serialized)
 		if reads.ContainsRange(fromKey, untilKey) {
 			filterTransactions = append(filterTransactions, txn)
@@ -98,7 +95,7 @@ func Recent(sinceTransaction uint64, fromKey, untilKey []byte) Batch {
 	}
 	return Batch{
 		Since:        sinceTransaction,
-		Until:        config.counter,
+		Until:        s.counter,
 		FromKey:      fromKey,
 		UntilKey:     untilKey,
 		Transactions: filterTransactions,
