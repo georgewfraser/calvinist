@@ -3,6 +3,8 @@ package transactions
 import (
 	"bytes"
 	"encoding/json"
+
+	"github.com/georgewfraser/hobbes/kvs"
 )
 
 type Keys interface {
@@ -30,9 +32,7 @@ func Decode(txn []byte) MockTransaction {
 	return result
 }
 
-type mockKeySet [][]byte
-
-func (set mockKeySet) Contains(key []byte) bool {
+func Contains(set [][]byte, key []byte) bool {
 	for _, candidate := range set {
 		if bytes.Equal(candidate, key) {
 			return true
@@ -40,7 +40,7 @@ func (set mockKeySet) Contains(key []byte) bool {
 	}
 	return false
 }
-func (set mockKeySet) ContainsRange(from, until []byte) bool {
+func ContainsRange(set [][]byte, from, until []byte) bool {
 	for _, candidate := range set {
 		if bytes.Compare(from, candidate) <= 0 && bytes.Compare(candidate, until) < 0 {
 			return true
@@ -49,10 +49,14 @@ func (set mockKeySet) ContainsRange(from, until []byte) bool {
 	return false
 }
 
-func ReadSet(transaction []byte) Keys {
-	return mockKeySet(Decode(transaction).Reads)
+func ReadSet(transaction []byte) [][]byte {
+	return Decode(transaction).Reads
 }
 
-func WriteSet(transaction []byte) Keys {
-	return mockKeySet(Decode(transaction).Reads)
+func WriteSet(transaction []byte) [][]byte {
+	return Decode(transaction).Writes
+}
+
+func Execute(transaction []byte, readSet []kvs.Row) (writes []kvs.Row, aborted bool) {
+	panic("TODO")
 }

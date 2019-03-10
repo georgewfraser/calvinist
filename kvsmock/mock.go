@@ -53,8 +53,9 @@ func (t *table) Tail(fromKey []byte, version uint64) []kvs.Row {
 	emit := func(newKey []byte) {
 		if current.value != nil {
 			filter = append(filter, kvs.Row{
-				Key:   current.key,
-				Value: current.value,
+				Key:      current.key,
+				Value:    current.value,
+				Modified: current.version,
 			})
 		}
 		current.key = newKey
@@ -88,16 +89,9 @@ func (t *table) Delete(key []byte) uint64 {
 	return t.Put(key, nil)
 }
 
-type store map[string]*table
-
-func (s store) Table(namespace, collection string) kvs.Table {
-	key := namespace + "." + collection
-	if s[key] == nil {
-		s[key] = &table{rows: btree.New(2), version: 1}
+func Mem() kvs.Table {
+	return &table{
+		rows:    btree.New(2),
+		version: 1,
 	}
-	return s[key]
-}
-
-func Mem() kvs.Store {
-	return store(map[string]*table{})
 }

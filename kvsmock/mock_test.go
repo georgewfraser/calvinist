@@ -6,7 +6,7 @@ import (
 )
 
 func TestPutAndGet(t *testing.T) {
-	store := Mem().Table("test", "table")
+	store := Mem()
 	key, value := []byte("foo"), []byte("bar")
 	version := store.Put(key, value)
 	// Get exact version
@@ -39,7 +39,7 @@ func TestPutAndGet(t *testing.T) {
 }
 
 func TestTail(t *testing.T) {
-	store := Mem().Table("test", "table")
+	store := Mem()
 	a, b, c := []byte("a"), []byte("b"), []byte("c")
 	x, y, z := []byte("x"), []byte("y"), []byte("z")
 	store.Put(a, x)

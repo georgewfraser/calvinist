@@ -1,11 +1,8 @@
 package kvs
 
-type Store interface {
-	Table(namespace, table string) Table
-}
-
 type Row struct {
 	Key, Value []byte
+	Modified   uint64
 }
 
 type Table interface {
