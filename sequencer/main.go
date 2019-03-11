@@ -11,7 +11,7 @@ import (
 	"github.com/georgewfraser/hobbes/kvsmock"
 )
 
-func (s *Partition) handler(w http.ResponseWriter, r *http.Request) {
+func (s *Slot) handler(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/recent":
 		if r.Method != "GET" {
@@ -20,7 +20,12 @@ func (s *Partition) handler(w http.ResponseWriter, r *http.Request) {
 		}
 		// Parse the query string
 		query := r.URL.Query()
-		sinceTransaction, err := strconv.ParseUint(query.Get("sinceTransaction"), 10, 64)
+		sinceTxn, err := strconv.ParseUint(query.Get("sinceTxn"), 10, 64)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		untilTxn, err := strconv.ParseUint(query.Get("untilTxn"), 10, 64)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -36,7 +41,7 @@ func (s *Partition) handler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Fetch a batch of recent transactions
-		batch := s.Recent(sinceTransaction, fromKey, untilKey)
+		batch := s.Slice(sinceTxn, untilTxn, fromKey, untilKey)
 		// Write the batch to the response
 		w.Header().Set("Content-Type", "application/x-gob")
 		encode := gob.NewEncoder(w)
@@ -51,11 +56,11 @@ func (s *Partition) handler(w http.ResponseWriter, r *http.Request) {
 
 func main() {
 	// Parse command-line args
-	partition := flag.Uint64("partition", 0, "which partition of the log should this serve")
+	slot := flag.Uint("slot", 0, "write to this slot of the log")
 	flag.Parse()
 	// Start listening on :8080
 	store := kvsmock.Mem() // TODO use real store
-	s := Connect(store, *partition)
+	s := Connect(store, byte(*slot))
 	http.HandleFunc("/", s.handler)
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }

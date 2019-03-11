@@ -24,18 +24,22 @@ func TestPutAndGet(t *testing.T) {
 		Reads:  [][]byte{c},
 		Writes: [][]byte{c},
 	})
-	server.Submit(txnA)
+	// Submit 3 transactions
+	start := server.Submit(txnA)
 	server.Submit(txnB)
-	server.Submit(txnC)
-	batch := server.Recent(0, a, c)
-	if len(batch.Transactions) != 2 {
-		t.Errorf("expected 2 transactions but got %d", len(batch.Transactions))
+	finish := server.Submit(txnC)
+	// Fetch a batch of transactions, excluding keyspace c
+	batch := server.Slice(start, finish+1, a, c)
+	if len(batch) != 2 {
+		t.Errorf("expected 2 transactions but got %d", len(batch))
 	}
-	server.Submit(txnA)
+	// Submit 3 new transactions
+	start = server.Submit(txnA)
 	server.Submit(txnB)
-	server.Submit(txnC)
-	batch = server.Recent(0, a, []byte("d"))
-	if len(batch.Transactions) != 3 {
-		t.Errorf("expected 3 transactions but got %d", len(batch.Transactions))
+	finish = server.Submit(txnC)
+	// Fetch a batch of transactions, including keyspace c
+	batch = server.Slice(start, finish+1, a, []byte("d"))
+	if len(batch) != 3 {
+		t.Errorf("expected 3 transactions but got %d", len(batch))
 	}
 }

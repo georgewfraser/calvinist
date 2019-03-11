@@ -25,8 +25,7 @@ func (r row) Less(s btree.Item) bool {
 }
 
 type table struct {
-	rows    *btree.BTree
-	version uint64
+	rows *btree.BTree
 }
 
 func (t *table) Get(key []byte, version uint64) ([]byte, uint64) {
@@ -43,7 +42,7 @@ func (t *table) Get(key []byte, version uint64) ([]byte, uint64) {
 	return last.value, last.version
 }
 
-func (t *table) Tail(fromKey []byte, version uint64) []kvs.Row {
+func (t *table) Range(fromKey, untilKey []byte, version uint64) []kvs.Row {
 	current := row{
 		key:     fromKey,
 		version: 0,
@@ -61,7 +60,7 @@ func (t *table) Tail(fromKey []byte, version uint64) []kvs.Row {
 		current.key = newKey
 		current.value = nil
 	}
-	t.rows.AscendGreaterOrEqual(row{key: fromKey, version: 0}, func(i btree.Item) bool {
+	t.rows.AscendRange(row{key: fromKey, version: 0}, row{key: untilKey, version: 0}, func(i btree.Item) bool {
 		// Encountered new key
 		if !bytes.Equal(i.(row).key, current.key) {
 			emit(i.(row).key)
@@ -75,23 +74,20 @@ func (t *table) Tail(fromKey []byte, version uint64) []kvs.Row {
 	return filter
 }
 
-func (t *table) Put(key, value []byte) uint64 {
+func (t *table) Put(key, value []byte, version uint64) {
 	t.rows.ReplaceOrInsert(row{
 		key:     key,
-		version: t.version,
+		version: version,
 		value:   value,
 	})
-	t.version++
-	return t.version - 1
 }
 
-func (t *table) Delete(key []byte) uint64 {
-	return t.Put(key, nil)
+func (t *table) Delete(key []byte, version uint64) {
+	t.Put(key, nil, version)
 }
 
 func Mem() kvs.Table {
 	return &table{
-		rows:    btree.New(2),
-		version: 1,
+		rows: btree.New(2),
 	}
 }

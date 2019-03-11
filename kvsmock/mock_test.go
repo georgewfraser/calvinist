@@ -8,21 +8,21 @@ import (
 func TestPutAndGet(t *testing.T) {
 	store := Mem()
 	key, value := []byte("foo"), []byte("bar")
-	version := store.Put(key, value)
+	store.Put(key, value, 1)
 	// Get exact version
-	foundValue, foundVersion := store.Get(key, version)
+	foundValue, foundVersion := store.Get(key, 1)
 	if !bytes.Equal(value, foundValue) {
 		t.Fail()
 	}
-	if version != foundVersion {
+	if foundVersion != 1 {
 		t.Fail()
 	}
 	// Get latest version
-	foundValue, foundVersion = store.Get(key, version+1)
+	foundValue, foundVersion = store.Get(key, 2)
 	if !bytes.Equal(value, foundValue) {
 		t.Fail()
 	}
-	if version != foundVersion {
+	if foundVersion != 1 {
 		t.Fail()
 	}
 	// Get nonexistant version
@@ -31,22 +31,22 @@ func TestPutAndGet(t *testing.T) {
 		t.Error("found", string(foundValue), "at version", foundVersion)
 	}
 	// Delete
-	version = store.Delete(key)
-	foundValue, foundVersion = store.Get(key, version)
+	store.Delete(key, 2)
+	foundValue, foundVersion = store.Get(key, 2)
 	if foundValue != nil {
 		t.Error(string(foundValue), "was not deleted")
 	}
 }
 
-func TestTail(t *testing.T) {
+func TestRange(t *testing.T) {
 	store := Mem()
 	a, b, c := []byte("a"), []byte("b"), []byte("c")
 	x, y, z := []byte("x"), []byte("y"), []byte("z")
-	store.Put(a, x)
-	store.Put(b, y)
-	version := store.Put(c, z)
-	tail := store.Tail(a, version)
-	if len(tail) != 3 {
+	store.Put(a, x, 1)
+	store.Put(b, y, 2)
+	store.Put(c, z, 3)
+	tail := store.Range(a, c, 3)
+	if len(tail) != 2 {
 		t.Error("tail has", len(tail), "elements")
 	}
 }

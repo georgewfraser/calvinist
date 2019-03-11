@@ -7,7 +7,7 @@ type Row struct {
 
 type Table interface {
 	Get(key []byte, version uint64) ([]byte, uint64)
-	Tail(fromKey []byte, version uint64) []Row
-	Put(key, value []byte) uint64
-	Delete(key []byte) uint64
+	Range(fromKey, untilKey []byte, version uint64) []Row
+	Put(key, value []byte, version uint64)
+	Delete(key []byte, version uint64)
 }

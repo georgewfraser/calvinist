@@ -4,20 +4,16 @@
 
 A **sequencer** receives transactions from clients and records them in a global transaction log.
 
-The **transaction log** is a single table, partitioned on sequencer:
+The **transaction log** has one **slot** for each sequencer:
 
-|Sequencer|Number|Transaction|
-|-|-|-|
-|a|1|insert ...|
-|a|2|update ...|
-|a|3|delete ...|
-|...|
-|b|1|insert ...|
-|b|2|update ...|
-|b|3|delete ...|
-|...|
+|  Time / Slot | a | b | c |
+| --- | --- | --- | --- |
+|  1 | t1 | t2 | t3 |
+|  2 | t4 | t5 | t6 |
+|  3 | t7 | t8 | t9 |
 
-The global order is implied by interleaving the partitions in a round robin: a1, b1, c1, ..., a2, b2, c2...
+Conceptually, there is one transaction for every tick of the clock on every slot.
+In practice the log will be extremely sparse.
 
 The rest of the database is *deterministic*, so once a transaction has been entered in the log, it is predestined to either commit or abort.
 
@@ -42,13 +38,13 @@ Each transaction also has a **write version** `u = t + delay`.
 
 The longer `delay`, the more transactions can be run concurrently. In this example, `delay` is 5, so 5 transactions can run concurrently:
 
-|  Transactions / Time | T+0 | T+1 | T+2 | T+3 | T+4 | T+5 | T+6 | T+7 | T+8 |
+|  Transaction / Time | T+0 | T+1 | T+2 | T+3 | T+4 | T+5 | T+6 | T+7 | T+8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-|  1 | Read | ... | Execute | Vote | ... |  |  |  |  |
-|  2 |  | R | ... | E | V | ... |  |  |  |
-|  3 |  |  | R | ... | E | V | ... |  |  |
-|  4 |  |  |  | R | ... | E | V | ... |  |
-|  5 |  |  |  |  | R | ... | E | V | ... |
+|  t1 | Read | ... | Execute | Vote | ... |  |  |  |  |
+|  t2 |  | R | ... | E | V | ... |  |  |  |
+|  t3 |  |  | R | ... | E | V | ... |  |  |
+|  t4 |  |  |  | R | ... | E | V | ... |  |
+|  t5 |  |  |  |  | R | ... | E | V | ... |
 
 ### Step 2: Shuffle transactions
 Once transactions have been durable stored in the log, we need to circulate each transaction to every participant in that transaction.
@@ -97,19 +93,26 @@ The remote read latency and the cold read latency can be estimated continuously 
 
 Finally, we have to convert the prediction from units of *time* to units of *transactions*. 
 
-## Balancing sequencers
+## Clock synchronization
 
-Because transactions are interleaved in a strictly round-robin manner, a "hole" in the sequencer will block progress:
+Because the clocks of different sequencers are always slightly out-of-sync,
+"fast" slots will have more transactions than "slow" slots:
 
-|  N / Partition | a | b | c |
+|  Time / Slot | a | b | c |
 | --- | --- | --- | --- |
 |  1 | t1 | t2 | t3 |
-|  2 | t4 | _ | t6 |
-|  3 | t7 | _  | _ |
+|  2 | t4 | - | t6 |
+|  3 | t7 | - | t9 |
 
-In this example, because partition `b` does not yet have a transaction `2`, `t6` and `t7` are blocked from proceeding. To prevent this problem, each sequencer inserts a blank transaction every 10ms if it has received no client transactions.
+In this example, slot `b` has a slow clock, so `t5` and `t8` have not yet been filled.
+The transaction processors consume transactions strictly in-order, 
+so each transaction processor will always wait for the slowest slot to catch up.
+This introduces a fixed latency to the system but does not affect correctness.
 
-A related problem occurs if the partitions accumulate transactions at different speeds.
+For this reason, all sequencers should always be placed in the same datacenter.
+As long as the underlying datastore is multi-regional, 
+the database can recover from a regional outage 
+by launching a new set of sequencers in a different region.
 
 ## Balancing transaction processors
 
