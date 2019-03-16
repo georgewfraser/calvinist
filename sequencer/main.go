@@ -20,12 +20,12 @@ func (s *Slot) handler(w http.ResponseWriter, r *http.Request) {
 		}
 		// Parse the query string
 		query := r.URL.Query()
-		sinceTxn, err := strconv.ParseUint(query.Get("sinceTxn"), 10, 64)
+		sinceTxn, err := strconv.ParseInt(query.Get("sinceTxn"), 10, 64)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		untilTxn, err := strconv.ParseUint(query.Get("untilTxn"), 10, 64)
+		untilTxn, err := strconv.ParseInt(query.Get("untilTxn"), 10, 64)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return

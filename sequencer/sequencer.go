@@ -3,54 +3,39 @@ package sequencer
 import (
 	"bytes"
 	"encoding/gob"
-	"time"
+	"sync"
 
 	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/georgewfraser/hobbes/kvsmock"
+	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/transactions"
 )
 
 // Slot is a single sequencer that writes one slot of the transaction log
 type Slot struct {
+	sync.Mutex
 	transactions kvs.Table
 	slot         byte
-	now          uint64
+	counter      *timer.Timer
 	recentBuffer struct {
-		since, until uint64
+		since, until int64
 		transactions []Transaction
-	}
-}
-
-func (s *Slot) global() uint64 {
-	return transactions.Global(s.slot, s.now)
-}
-
-func (s *Slot) tick() uint64 {
-	now := uint64(time.Now().UnixNano()) / transactions.TickSizeNs
-	if s.now < now {
-		s.now = now
-	} else {
-		s.now++
-	}
-	return s.global()
-}
-
-func (s *Slot) wait(global uint64) {
-	for s.global() < global {
-		// TODO this decision could get reversed by recovery,
-		// need to write a no-op transaction to the log to ensure tick never goes backwards
-		now := s.tick()
-		ns := transactions.Duration(now, global)
-		time.Sleep(ns)
 	}
 }
 
 // Connect to the backing key-value store
 func Connect(store kvs.Table, slot byte) *Slot {
-	var s Slot
-	s.transactions = kvsmock.Mem() // TODO
-	s.slot = slot
-	return &s
+	return &Slot{
+		transactions: kvsmock.Mem(),
+		slot:         slot,
+		counter:      timer.New(slot, timer.Now(slot)), // TODO recover from checkpoint
+	}
+}
+
+// Transaction is a single transaction that has been placed into the log
+type Transaction struct {
+	ReadVersion, WriteVersion int64
+	Serialized                []byte
 }
 
 func encodeTransaction(txn Transaction) []byte {
@@ -74,32 +59,28 @@ func decodeTransaction(serialized []byte) Transaction {
 }
 
 // Submit a single transaction for addition to the log
-func (s *Slot) Submit(serializedTransaction []byte) uint64 {
-	global := s.tick()
-	key := transactions.Key(global)
-	txn := encodeTransaction(Transaction{
-		ReadVersion:  global,
-		WriteVersion: global + 10,
-		ReadSet:      transactions.ReadSet(serializedTransaction),
-		WriteSet:     transactions.WriteSet(serializedTransaction),
+func (s *Slot) Submit(serializedTransaction []byte) Transaction {
+	s.Lock()
+	defer s.Unlock()
+
+	reads := s.counter.Tick()
+	writes := reads + timer.MaxTransactionDurationNs/timer.MaxSlots
+	key := timer.Key(reads)
+	txn := Transaction{
+		ReadVersion:  reads,
+		WriteVersion: writes,
 		Serialized:   serializedTransaction,
-	})
-	s.transactions.Put(key, txn, global)
-	return global
+	}
+	value := encodeTransaction(txn)
+	s.transactions.Put(key, value, reads)
+	return txn
 }
 
-// Transaction is a single transaction that has been placed into the log
-type Transaction struct {
-	ReadVersion, WriteVersion uint64
-	ReadSet, WriteSet         [][]byte
-	Serialized                []byte
-}
-
-func (s *Slot) fillRecentBuffer(sinceTxn, untilTxn uint64) {
+func (s *Slot) fillRecentBuffer(sinceTxn, untilTxn int64) {
 	if s.recentBuffer.since != sinceTxn || s.recentBuffer.until != untilTxn {
-		s.wait(untilTxn)
-		sinceKey := transactions.Key(sinceTxn)
-		untilKey := transactions.Key(untilTxn)
+		s.counter.Wait(untilTxn) // TODO this decision could get reversed by recovery
+		sinceKey := timer.Key(sinceTxn)
+		untilKey := timer.Key(untilTxn)
 		rows := s.transactions.Range(sinceKey, untilKey, untilTxn)
 		s.recentBuffer.since = sinceTxn
 		s.recentBuffer.until = untilTxn
@@ -111,13 +92,25 @@ func (s *Slot) fillRecentBuffer(sinceTxn, untilTxn uint64) {
 	}
 }
 
+func rangeContainsAny(fromKey, untilKey []byte, writes [][]byte) bool {
+	for _, key := range writes {
+		if bytes.Compare(fromKey, key) <= 0 && bytes.Compare(key, untilKey) < 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // Slice a batch of recent transactions based on transaction and key ranges.
-func (s *Slot) Slice(sinceTxn, untilTxn uint64, fromKey, untilKey []byte) []Transaction {
+func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []Transaction {
+	s.Lock()
+	defer s.Unlock()
+
 	s.fillRecentBuffer(sinceTxn, untilTxn)
 	filterTransactions := []Transaction{}
 	for _, txn := range s.recentBuffer.transactions {
 		writes := transactions.WriteSet(txn.Serialized)
-		if transactions.ContainsRange(writes, fromKey, untilKey) {
+		if rangeContainsAny(fromKey, untilKey, writes) {
 			filterTransactions = append(filterTransactions, txn)
 		}
 	}

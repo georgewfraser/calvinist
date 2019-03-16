@@ -1,0 +1,74 @@
+package timer
+
+import (
+	"encoding/binary"
+	"time"
+)
+
+// TickSizeNs is the target amount of time between transactions in a single slot
+const TickSizeNs = 100 * 1000
+
+// MaxSlots is the maximum number of slots allowed in the transaction log
+const MaxSlots = 256
+
+// MaxTransactionDurationNs is the maximum amount of time a transaction is allowed to execute for, in nanoseconds
+const MaxTransactionDurationNs = 10 * 1000 * 1000
+
+func Now(slot byte) int64 {
+	now := time.Now().UnixNano()
+	ticks := now / TickSizeNs
+	return ticks*MaxSlots + int64(slot)
+}
+
+type Timer struct {
+	slot byte
+	time int64
+}
+
+func New(slot byte, start int64) *Timer {
+	ticks := start / MaxSlots
+	time := ticks*MaxSlots + int64(slot)
+	return &Timer{time: time}
+}
+
+func (t *Timer) Peek() int64 {
+	return t.time
+}
+
+func (t *Timer) Tick() int64 {
+	now := Now(t.slot)
+	if t.time < now {
+		t.time = now
+	} else {
+		ticks := t.time / MaxSlots
+		ticks = ticks + 1
+		t.time = ticks*MaxSlots + int64(t.slot)
+	}
+	return t.time
+}
+
+func (t *Timer) Wait(until int64) {
+	for t.time < until {
+		time.Sleep(Duration(Now(t.slot), until))
+		t.Tick()
+	}
+}
+
+const maxTicks = 9223372036854775807 / MaxSlots
+
+func Key(txn int64) []byte {
+	ticks := uint64(txn) / MaxSlots
+	slot := uint64(txn) % MaxSlots
+	// Reverse order so consecutive transactions within a slot are next to each other,
+	// different slots are far apart in the keyspace
+	reverse := slot*maxTicks + ticks
+	bs := make([]byte, 8)
+	binary.BigEndian.PutUint64(bs, reverse)
+	return bs
+}
+
+func Duration(since, until int64) time.Duration {
+	ticks := (until - since) / MaxSlots
+	ns := ticks * TickSizeNs
+	return time.Duration(ns)
+}

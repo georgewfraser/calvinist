@@ -1,13 +1,14 @@
 package kvs
 
 type Row struct {
-	Key, Value []byte
-	Modified   uint64
+	Key      []byte
+	Modified int64
+	Value    []byte
 }
 
 type Table interface {
-	Get(key []byte, version uint64) ([]byte, uint64)
-	Range(fromKey, untilKey []byte, version uint64) []Row
-	Put(key, value []byte, version uint64)
-	Delete(key []byte, version uint64)
+	Get(key []byte, version int64) Row
+	Range(fromKey, untilKey []byte, version int64) []Row
+	Put(key, value []byte, version int64)
+	Delete(key []byte, version int64)
 }

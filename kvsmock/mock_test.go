@@ -10,31 +10,31 @@ func TestPutAndGet(t *testing.T) {
 	key, value := []byte("foo"), []byte("bar")
 	store.Put(key, value, 1)
 	// Get exact version
-	foundValue, foundVersion := store.Get(key, 1)
-	if !bytes.Equal(value, foundValue) {
+	found := store.Get(key, 1)
+	if !bytes.Equal(value, found.Value) {
 		t.Fail()
 	}
-	if foundVersion != 1 {
+	if found.Modified != 1 {
 		t.Fail()
 	}
 	// Get latest version
-	foundValue, foundVersion = store.Get(key, 2)
-	if !bytes.Equal(value, foundValue) {
+	found = store.Get(key, 2)
+	if !bytes.Equal(value, found.Value) {
 		t.Fail()
 	}
-	if foundVersion != 1 {
+	if found.Modified != 1 {
 		t.Fail()
 	}
 	// Get nonexistant version
-	foundValue, foundVersion = store.Get(key, 0)
-	if foundValue != nil {
-		t.Error("found", string(foundValue), "at version", foundVersion)
+	found = store.Get(key, 0)
+	if found.Value != nil {
+		t.Error("found", string(found.Value), "at version", found.Modified)
 	}
 	// Delete
 	store.Delete(key, 2)
-	foundValue, foundVersion = store.Get(key, 2)
-	if foundValue != nil {
-		t.Error(string(foundValue), "was not deleted")
+	found = store.Get(key, 2)
+	if found.Value != nil {
+		t.Error(string(found.Value), "was not deleted")
 	}
 }
 
