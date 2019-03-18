@@ -86,6 +86,10 @@ func (t *table) Put(key, value []byte, version int64) {
 	})
 }
 
+func (t *table) PutAsync(key, value []byte, version int64) {
+	t.Put(key, value, version)
+}
+
 func (t *table) Delete(key []byte, version int64) {
 	t.Put(key, nil, version)
 }
