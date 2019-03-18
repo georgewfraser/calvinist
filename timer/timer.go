@@ -11,8 +11,16 @@ const TickSizeNs = 100 * 1000
 // MaxSlots is the maximum number of slots allowed in the transaction log
 const MaxSlots = 256
 
-// MaxTransactionDurationNs is the maximum amount of time a transaction is allowed to execute for, in nanoseconds
-const MaxTransactionDurationNs = 10 * 1000 * 1000
+// TransactionDurationNs is the amount of time we allow a transaction to execute before attempting to read its results.
+// If this is too short, transactions will stall waiting for remote reads and we won't achieve TargetExecutionTimeNs.
+const TransactionDurationNs = 10 * 1000 * 1000
+
+// TargetExecutionTimeNs is the amount of time each transaction is expected to execute for, in nanoseconds.
+// Execution does not include remote reads or conflict detection.
+const TargetExecutionTimeNs = 100 * 1000
+
+// MaxPendingTransactions is the maximum number of transactions that can be pending on a single partition.
+const MaxPendingTransactions = TransactionDurationNs / TargetExecutionTimeNs
 
 func Now(slot byte) int64 {
 	now := time.Now().UnixNano()
@@ -71,4 +79,8 @@ func Duration(since, until int64) time.Duration {
 	ticks := (until - since) / MaxSlots
 	ns := ticks * TickSizeNs
 	return time.Duration(ns)
+}
+
+func Transactions(duration time.Duration) int64 {
+	return int64(duration / TickSizeNs * MaxSlots)
 }

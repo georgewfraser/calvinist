@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/georgewfraser/hobbes/kvsmock"
+	"github.com/georgewfraser/hobbes/timer"
 )
 
 func (s *Slot) handler(w http.ResponseWriter, r *http.Request) {
@@ -59,8 +60,9 @@ func main() {
 	slot := flag.Uint("slot", 0, "write to this slot of the log")
 	flag.Parse()
 	// Start listening on :8080
-	store := kvsmock.Mem() // TODO use real store
-	s := Connect(store, byte(*slot))
+	store := kvsmock.Mem()                      // TODO use real store
+	checkpoint := int64(timer.Now(byte(*slot))) // TODO recover
+	s := Connect(store, byte(*slot), checkpoint)
 	http.HandleFunc("/", s.handler)
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }

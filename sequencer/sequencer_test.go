@@ -24,6 +24,7 @@ func ks(ss ...string) [][]byte {
 }
 
 func TestPutAndGet(t *testing.T) {
+	checkpoint := timer.Now(0)
 	var txnA = transactions.NewMock(
 		ks("a"),
 		ks("a"),
@@ -39,20 +40,20 @@ func TestPutAndGet(t *testing.T) {
 		ks("c"),
 		func(reads []kvs.Row) (writes []kvs.Row, aborts bool) { return },
 	)
-	slot := Connect(kvsmock.Mem(), 1)
+	slot := Connect(kvsmock.Mem(), 1, checkpoint)
 	// Submit 3 transactions
-	start := slot.Submit(txnA).ReadVersion
+	start := slot.Submit(txnA).Number
 	slot.Submit(txnB)
-	finish := slot.Submit(txnC).ReadVersion
+	finish := slot.Submit(txnC).Number
 	// Fetch a batch of transactions, excluding keyspace c
 	batch := slot.Slice(start, finish+1, k("a"), k("c"))
 	if len(batch) != 2 {
 		t.Errorf("expected 2 transactions but got %d", len(batch))
 	}
 	// Submit 3 new transactions
-	start = slot.Submit(txnA).ReadVersion
+	start = slot.Submit(txnA).Number
 	slot.Submit(txnB)
-	finish = slot.Submit(txnC).ReadVersion
+	finish = slot.Submit(txnC).Number
 	// Fetch a batch of transactions, including keyspace c
 	batch = slot.Slice(start, finish+1, k("a"), k("d"))
 	if len(batch) != 3 {
@@ -65,16 +66,15 @@ func doNothing(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
 }
 
 func TestReadBatches(t *testing.T) {
-	x := 1
-	println(x)
-	slot := Connect(kvsmock.Mem(), 1)
+	checkpoint := timer.Now(0)
+	slot := Connect(kvsmock.Mem(), 1, checkpoint)
 	submitted := make(chan Transaction, 300)
 	go (func() {
 		for i := 0; i < 100; i++ {
 			a := slot.Submit(transactions.NewMock(ks("a"), ks("a"), doNothing))
 			b := slot.Submit(transactions.NewMock(ks("b"), ks("b"), doNothing))
 			c := slot.Submit(transactions.NewMock(ks("c"), ks("c"), doNothing))
-			t.Log("submit\t", a.ReadVersion, b.ReadVersion, c.ReadVersion)
+			t.Log("submit\t", a.Number, b.Number, c.Number)
 			submitted <- a
 			submitted <- b
 			submitted <- c
@@ -88,15 +88,15 @@ func TestReadBatches(t *testing.T) {
 		batch := slot.Slice(since, until, k("a"), k("d"))
 		join := make([]string, len(batch))
 		for i, txn := range batch {
-			join[i] = strconv.FormatInt(txn.ReadVersion, 10)
+			join[i] = strconv.FormatInt(txn.Number, 10)
 		}
 		t.Log("slice\t", since, "-", until, join)
 		for _, txn := range batch {
 			expect := <-submitted
-			if txn.ReadVersion != expect.ReadVersion {
-				t.Error("expected", expect.ReadVersion, "but found", txn.ReadVersion)
+			if txn.Number != expect.Number {
+				t.Error("expected", expect.Number, "but found", txn.Number)
 			} else {
-				t.Log("received\t", txn.ReadVersion)
+				t.Log("received\t", txn.Number)
 			}
 			count++
 		}

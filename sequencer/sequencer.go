@@ -13,6 +13,7 @@ import (
 
 // Slot is a single sequencer that writes one slot of the transaction log
 type Slot struct {
+	// TODO single mutex prevents new submits while reader is waiting on slice
 	sync.Mutex
 	transactions kvs.Table
 	slot         byte
@@ -24,18 +25,18 @@ type Slot struct {
 }
 
 // Connect to the backing key-value store
-func Connect(store kvs.Table, slot byte) *Slot {
+func Connect(store kvs.Table, slot byte, checkpoint int64) *Slot {
 	return &Slot{
 		transactions: kvsmock.Mem(),
 		slot:         slot,
-		counter:      timer.New(slot, timer.Now(slot)), // TODO recover from checkpoint
+		counter:      timer.New(slot, checkpoint), // TODO recover from checkpoint
 	}
 }
 
 // Transaction is a single transaction that has been placed into the log
 type Transaction struct {
-	ReadVersion, WriteVersion int64
-	Serialized                []byte
+	Number     int64
+	Serialized []byte
 }
 
 func encodeTransaction(txn Transaction) []byte {
@@ -63,22 +64,21 @@ func (s *Slot) Submit(serializedTransaction []byte) Transaction {
 	s.Lock()
 	defer s.Unlock()
 
-	reads := s.counter.Tick()
-	writes := reads + timer.MaxTransactionDurationNs/timer.MaxSlots
-	key := timer.Key(reads)
+	number := s.counter.Tick()
+	key := timer.Key(number)
 	txn := Transaction{
-		ReadVersion:  reads,
-		WriteVersion: writes,
-		Serialized:   serializedTransaction,
+		Number:     number,
+		Serialized: serializedTransaction,
 	}
 	value := encodeTransaction(txn)
-	s.transactions.Put(key, value, reads)
+	s.transactions.Put(key, value, number)
 	return txn
 }
 
 func (s *Slot) fillRecentBuffer(sinceTxn, untilTxn int64) {
 	if s.recentBuffer.since != sinceTxn || s.recentBuffer.until != untilTxn {
 		s.counter.Wait(untilTxn) // TODO this decision could get reversed by recovery
+		// TODO write end-of-batch
 		sinceKey := timer.Key(sinceTxn)
 		untilKey := timer.Key(untilTxn)
 		rows := s.transactions.Range(sinceKey, untilKey, untilTxn)
