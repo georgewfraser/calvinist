@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+// TODO eliminate ticks and use every ns
+
 // TickSizeNs is the target amount of time between transactions in a single slot
 const TickSizeNs = 100 * 1000
 
@@ -22,9 +24,12 @@ const TargetExecutionTimeNs = 100 * 1000
 // MaxPendingTransactions is the maximum number of transactions that can be pending on a single partition.
 const MaxPendingTransactions = TransactionDurationNs / TargetExecutionTimeNs
 
+var epoch = time.Unix(0, 0)
+
 func Now(slot byte) int64 {
-	now := time.Now().UnixNano()
-	ticks := now / TickSizeNs
+	now := time.Now()
+	ns := now.Sub(epoch) // Use the monotonic clock
+	ticks := int64(ns) / TickSizeNs
 	return ticks*MaxSlots + int64(slot)
 }
 
@@ -53,13 +58,6 @@ func (t *Timer) Tick() int64 {
 		t.time = ticks*MaxSlots + int64(t.slot)
 	}
 	return t.time
-}
-
-func (t *Timer) Wait(until int64) {
-	for t.time < until {
-		time.Sleep(Duration(Now(t.slot), until))
-		t.Tick()
-	}
 }
 
 const maxTicks = 9223372036854775807 / MaxSlots

@@ -2,6 +2,7 @@ package transactions
 
 import (
 	"encoding/binary"
+	"sync"
 
 	"github.com/georgewfraser/hobbes/kvs"
 )
@@ -14,8 +15,12 @@ type MockTransaction struct {
 }
 
 var knownTransactions = map[int]MockTransaction{}
+var knownTransactionsLock sync.Mutex
 
 func NewMock(reads, writes [][]byte, execute Exe) []byte {
+	knownTransactionsLock.Lock()
+	defer knownTransactionsLock.Unlock()
+
 	txn := MockTransaction{
 		id:      len(knownTransactions),
 		reads:   reads,
@@ -33,6 +38,9 @@ func Encode(txn MockTransaction) []byte {
 }
 
 func Decode(txn []byte) MockTransaction {
+	knownTransactionsLock.Lock()
+	defer knownTransactionsLock.Unlock()
+
 	id := int(binary.LittleEndian.Uint32(txn))
 	if _, present := knownTransactions[id]; !present {
 		panic("transaction not registered")

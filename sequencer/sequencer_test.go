@@ -2,6 +2,7 @@ package sequencer
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,44 +66,49 @@ func doNothing(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
 	return
 }
 
-func TestReadBatches(t *testing.T) {
-	checkpoint := timer.Now(0)
-	slot := Connect(kvsmock.Mem(), 1, checkpoint)
-	submitted := make(chan Transaction, 300)
-	go (func() {
-		for i := 0; i < 100; i++ {
-			a := slot.Submit(transactions.NewMock(ks("a"), ks("a"), doNothing))
-			b := slot.Submit(transactions.NewMock(ks("b"), ks("b"), doNothing))
-			c := slot.Submit(transactions.NewMock(ks("c"), ks("c"), doNothing))
-			t.Log("submit\t", a.Number, b.Number, c.Number)
-			submitted <- a
-			submitted <- b
-			submitted <- c
-			time.Sleep(10 * 1000 * 1000)
-		}
-	})()
+func submitTransactions(slot *Slot) {
+	for i := 0; i < 100; i++ {
+		a := slot.Submit(transactions.NewMock(ks("a"), ks("a"), doNothing))
+		b := slot.Submit(transactions.NewMock(ks("b"), ks("b"), doNothing))
+		c := slot.Submit(transactions.NewMock(ks("c"), ks("c"), doNothing))
+		println("submit\t", a.Number, b.Number, c.Number)
+		time.Sleep(10 * 1000 * 1000)
+	}
+}
+
+func sliceTransactions(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 	count := 0
-	counter := timer.New(0, 0)
-	for i := 0; i < 110; i++ {
-		since, until := counter.Peek(), counter.Tick()
+	since := checkpoint
+	batchSize := int64(10*1000*1000) / timer.TickSizeNs * timer.MaxSlots
+	for i := 0; i < 200; i++ {
+		until := since + batchSize
 		batch := slot.Slice(since, until, k("a"), k("d"))
 		join := make([]string, len(batch))
 		for i, txn := range batch {
 			join[i] = strconv.FormatInt(txn.Number, 10)
 		}
-		t.Log("slice\t", since, "-", until, join)
-		for _, txn := range batch {
-			expect := <-submitted
-			if txn.Number != expect.Number {
-				t.Error("expected", expect.Number, "but found", txn.Number)
-			} else {
-				t.Log("received\t", txn.Number)
-			}
-			count++
-		}
-		time.Sleep(10 * 1000 * 1000)
+		println("slice\t", since, "-", until, strings.Join(join, ", "))
+		count += len(batch)
+		since = until
+		println("total\t", count)
 	}
-	if count < 300 {
+	if count < expect {
 		t.Error("counted", count, "txns")
 	}
+}
+
+func TestReadBatches(t *testing.T) {
+	checkpoint := timer.Now(0)
+	slot := Connect(kvsmock.Mem(), 1, checkpoint)
+	go submitTransactions(slot)
+	sliceTransactions(t, slot, checkpoint, 300)
+}
+
+func TestManyClients(t *testing.T) {
+	checkpoint := timer.Now(0)
+	slot := Connect(kvsmock.Mem(), 1, checkpoint)
+	for i := 0; i < 5; i++ {
+		go submitTransactions(slot)
+	}
+	sliceTransactions(t, slot, checkpoint, 300*5)
 }

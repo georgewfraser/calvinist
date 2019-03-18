@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/gob"
 	"sync"
+	"time"
 
 	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/georgewfraser/hobbes/kvsmock"
@@ -13,7 +14,6 @@ import (
 
 // Slot is a single sequencer that writes one slot of the transaction log
 type Slot struct {
-	// TODO single mutex prevents new submits while reader is waiting on slice
 	sync.Mutex
 	transactions kvs.Table
 	slot         byte
@@ -29,7 +29,7 @@ func Connect(store kvs.Table, slot byte, checkpoint int64) *Slot {
 	return &Slot{
 		transactions: kvsmock.Mem(),
 		slot:         slot,
-		counter:      timer.New(slot, checkpoint), // TODO recover from checkpoint
+		counter:      timer.New(slot, checkpoint),
 	}
 }
 
@@ -75,23 +75,6 @@ func (s *Slot) Submit(serializedTransaction []byte) Transaction {
 	return txn
 }
 
-func (s *Slot) fillRecentBuffer(sinceTxn, untilTxn int64) {
-	if s.recentBuffer.since != sinceTxn || s.recentBuffer.until != untilTxn {
-		s.counter.Wait(untilTxn) // TODO this decision could get reversed by recovery
-		// TODO write end-of-batch
-		sinceKey := timer.Key(sinceTxn)
-		untilKey := timer.Key(untilTxn)
-		rows := s.transactions.Range(sinceKey, untilKey, untilTxn)
-		s.recentBuffer.since = sinceTxn
-		s.recentBuffer.until = untilTxn
-		s.recentBuffer.transactions = make([]Transaction, len(rows))
-		for i, row := range rows {
-			txn := decodeTransaction(row.Value)
-			s.recentBuffer.transactions[i] = txn
-		}
-	}
-}
-
 func rangeContainsAny(fromKey, untilKey []byte, writes [][]byte) bool {
 	for _, key := range writes {
 		if bytes.Compare(fromKey, key) <= 0 && bytes.Compare(key, untilKey) < 0 {
@@ -103,10 +86,32 @@ func rangeContainsAny(fromKey, untilKey []byte, writes [][]byte) bool {
 
 // Slice a batch of recent transactions based on transaction and key ranges.
 func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []Transaction {
+	// Wait for untilTxn to pass.
+	// Once untilTxn has passed, it's impossible for a new transaction to enter the time window [sinceTxn, untilTxn).
+	for s.counter.Peek() < untilTxn {
+		s.Lock()
+		s.counter.Tick()
+		s.Unlock()
+		time.Sleep(timer.Duration(s.counter.Peek(), untilTxn))
+	}
+
+	// Ensure that recentBuffer matches [sinceTxn, untilTxn)
 	s.Lock()
 	defer s.Unlock()
+	if s.recentBuffer.since != sinceTxn || s.recentBuffer.until != untilTxn {
+		sinceKey := timer.Key(sinceTxn)
+		untilKey := timer.Key(untilTxn)
+		rows := s.transactions.Range(sinceKey, untilKey, untilTxn)
+		s.recentBuffer.since = sinceTxn
+		s.recentBuffer.until = untilTxn
+		s.recentBuffer.transactions = make([]Transaction, len(rows))
+		for i, row := range rows {
+			txn := decodeTransaction(row.Value)
+			s.recentBuffer.transactions[i] = txn
+		}
+	}
 
-	s.fillRecentBuffer(sinceTxn, untilTxn)
+	// Select transactions in recentBuffer that match key range [fromKey, untilKey)
 	filterTransactions := []Transaction{}
 	for _, txn := range s.recentBuffer.transactions {
 		writes := transactions.WriteSet(txn.Serialized)
@@ -114,5 +119,6 @@ func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []Trans
 			filterTransactions = append(filterTransactions, txn)
 		}
 	}
+
 	return filterTransactions
 }
