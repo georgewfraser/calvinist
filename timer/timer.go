@@ -24,6 +24,8 @@ const TargetExecutionTimeNs = 100 * 1000
 // MaxPendingTransactions is the maximum number of transactions that can be pending on a single partition.
 const MaxPendingTransactions = TransactionDurationNs / TargetExecutionTimeNs
 
+const RetainHistory = 7 * 24 * time.Hour
+
 var epoch = time.Unix(0, 0)
 
 func Now(slot byte) int64 {

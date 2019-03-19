@@ -1,5 +1,7 @@
 package kvs
 
+import "time"
+
 type Row struct {
 	Key      []byte
 	Modified int64
@@ -12,4 +14,5 @@ type Table interface {
 	Put(key, value []byte, version int64)
 	PutAsync(key, value []byte, version int64)
 	Delete(key []byte, version int64)
+	Expire(key []byte, version int64, when time.Time)
 }

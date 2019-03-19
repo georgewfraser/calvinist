@@ -2,6 +2,7 @@ package kvsmock
 
 import (
 	"bytes"
+	"time"
 
 	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/google/btree"
@@ -92,6 +93,10 @@ func (t *table) PutAsync(key, value []byte, version int64) {
 
 func (t *table) Delete(key []byte, version int64) {
 	t.Put(key, nil, version)
+}
+
+func (t *table) Expire(key []byte, version int64, time time.Time) {
+	// Nothing to do
 }
 
 func Mem() kvs.Table {

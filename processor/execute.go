@@ -93,7 +93,7 @@ func (part *Partition) execute(txn *pendingTxn) {
 	for _, row := range writes {
 		if part.contains(row.Key) {
 			part.store.PutAsync(row.Key, row.Value, txn.Number)
-			// TODO set TTL on previous version
+			part.store.Expire(row.Key, txn.Number-1, time.Now().Add(timer.RetainHistory))
 		}
 	}
 	part.pending.progress = txn.Number

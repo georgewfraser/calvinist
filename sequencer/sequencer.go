@@ -89,10 +89,10 @@ func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []Trans
 	// Wait for untilTxn to pass.
 	// Once untilTxn has passed, it's impossible for a new transaction to enter the time window [sinceTxn, untilTxn).
 	for s.counter.Peek() < untilTxn {
+		time.Sleep(timer.Duration(s.counter.Peek(), untilTxn))
 		s.Lock()
 		s.counter.Tick()
 		s.Unlock()
-		time.Sleep(timer.Duration(s.counter.Peek(), untilTxn))
 	}
 
 	// Ensure that recentBuffer matches [sinceTxn, untilTxn)
