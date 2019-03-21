@@ -76,6 +76,6 @@ func (q *queue) deq() *pendingTxn {
 // wait until txn has completed
 func (q *queue) wait(txn int64) {
 	for q.progress < txn {
-		time.Sleep(timer.Duration(q.progress, txn))
+		time.Sleep(time.Duration(txn - q.progress))
 	}
 }

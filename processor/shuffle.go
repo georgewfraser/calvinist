@@ -4,7 +4,6 @@ import (
 	"sort"
 
 	"github.com/georgewfraser/hobbes/sequencer"
-	"github.com/georgewfraser/hobbes/timer"
 )
 
 // BatchSizeNs is the length of each transaction processing batch in nanoseconds
@@ -25,7 +24,7 @@ func (s txnSorter) Swap(i, j int) {
 func (part *Partition) startShuffling(sinceTxn int64) {
 	for {
 		// Fetch a batch of new transactions from each slot
-		untilTxn := sinceTxn + BatchSizeNs/timer.TickSizeNs*timer.MaxSlots
+		untilTxn := sinceTxn + BatchSizeNs
 		batch := []sequencer.Transaction{}
 		for _, slot := range part.slots {
 			slotBatch := slot.Slice(sinceTxn, untilTxn, part.fromKey, part.untilKey)

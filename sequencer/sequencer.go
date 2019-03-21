@@ -88,17 +88,18 @@ func rangeContainsAny(fromKey, untilKey []byte, writes [][]byte) bool {
 func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []Transaction {
 	// Wait for untilTxn to pass.
 	// Once untilTxn has passed, it's impossible for a new transaction to enter the time window [sinceTxn, untilTxn).
-	for s.counter.Peek() < untilTxn {
-		time.Sleep(timer.Duration(s.counter.Peek(), untilTxn))
-		s.Lock()
-		s.counter.Tick()
-		s.Unlock()
+	for timer.Now(s.slot) < untilTxn {
+		wait := time.Duration(untilTxn - timer.Now(s.slot))
+		println("sleep", wait)
+		time.Sleep(wait)
 	}
 
 	// Ensure that recentBuffer matches [sinceTxn, untilTxn)
 	s.Lock()
 	defer s.Unlock()
 	if s.recentBuffer.since != sinceTxn || s.recentBuffer.until != untilTxn {
+		sinceTxn := timer.Round(sinceTxn, s.slot)
+		untilTxn := timer.Round(untilTxn, s.slot)
 		sinceKey := timer.Key(sinceTxn)
 		untilKey := timer.Key(untilTxn)
 		rows := s.transactions.Range(sinceKey, untilKey, untilTxn)

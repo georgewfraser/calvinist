@@ -47,7 +47,7 @@ func TestPutAndGet(t *testing.T) {
 	slot.Submit(txnB)
 	finish := slot.Submit(txnC).Number
 	// Fetch a batch of transactions, excluding keyspace c
-	batch := slot.Slice(start, finish+1, k("a"), k("c"))
+	batch := slot.Slice(start, finish+timer.MaxSlots, k("a"), k("c"))
 	if len(batch) != 2 {
 		t.Errorf("expected 2 transactions but got %d", len(batch))
 	}
@@ -56,7 +56,7 @@ func TestPutAndGet(t *testing.T) {
 	slot.Submit(txnB)
 	finish = slot.Submit(txnC).Number
 	// Fetch a batch of transactions, including keyspace c
-	batch = slot.Slice(start, finish+1, k("a"), k("d"))
+	batch = slot.Slice(start, finish+timer.MaxSlots, k("a"), k("d"))
 	if len(batch) != 3 {
 		t.Errorf("expected 3 transactions but got %d", len(batch))
 	}
@@ -72,14 +72,14 @@ func submitTransactions(slot *Slot) {
 		b := slot.Submit(transactions.NewMock(ks("b"), ks("b"), doNothing))
 		c := slot.Submit(transactions.NewMock(ks("c"), ks("c"), doNothing))
 		println("submit\t", a.Number, b.Number, c.Number)
-		time.Sleep(10 * 1000 * 1000)
+		time.Sleep(1 * 1000 * 1000)
 	}
 }
 
 func sliceTransactions(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 	count := 0
 	since := checkpoint
-	batchSize := int64(10*1000*1000) / timer.TickSizeNs * timer.MaxSlots
+	batchSize := int64(1 * 1000 * 1000)
 	for i := 0; i < 200; i++ {
 		until := since + batchSize
 		batch := slot.Slice(since, until, k("a"), k("d"))
@@ -98,7 +98,7 @@ func sliceTransactions(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 }
 
 func TestReadBatches(t *testing.T) {
-	checkpoint := timer.Now(0)
+	checkpoint := timer.Now(0) / 1000000 * 1000000
 	slot := Connect(kvsmock.Mem(), 1, checkpoint)
 	go submitTransactions(slot)
 	sliceTransactions(t, slot, checkpoint, 300)

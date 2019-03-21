@@ -8,7 +8,7 @@ import (
 )
 
 func txn(slot byte, ticks int64) int64 {
-	return New(slot, ticks*MaxSlots+int64(slot)).Peek()
+	return New(slot, ticks*MaxSlots+int64(slot)).time
 }
 
 func TestDistinctKeys(t *testing.T) {
@@ -42,7 +42,7 @@ func TestNowIsMonotonic(t *testing.T) {
 				t.Error("now", now, "<", last)
 			}
 			last = now
-			time.Sleep(TickSizeNs)
+			time.Sleep(100 * 1000)
 		}
 	}
 }
@@ -82,8 +82,8 @@ func TestNumberWins(t *testing.T) {
 func TestDuration(t *testing.T) {
 	since := txn(1, 1)
 	until := txn(10, 2)
-	ns := Duration(since, until)
-	if ns != TickSizeNs {
+	ns := until - since
+	if ns != MaxSlots+10-1 {
 		t.Error("(1, 100) until (10, 200) was", ns)
 	}
 }
