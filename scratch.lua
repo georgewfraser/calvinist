@@ -3,14 +3,14 @@ Connection = {}
 History = {}
 
 function index(t, extract)
-    local idx = {}
-    for _, v in pairs(t) do 
-        local k = extract(v)
-        local list = idx[k] or {}
-        table.insert(list, v)
-        idx[k] = list 
-    end 
-    return idx 
+    return function(find)
+        local list = {}
+        for k, v in pairs(t) do 
+            local i = extract(v)
+            if i == find then list[k] = v end 
+        end
+        return pairs(list)
+    end
 end
 
 function range(t, start, stop) 
@@ -51,12 +51,12 @@ end
 HistoryByConnection = index(History, function(row) return row.Connection end)
 
 -- Indexed lookup
-for k, v in pairs(HistoryByConnection[1]) do
+for k, v in HistoryByConnection(1) do
     print('find', k, '=', v.Status)
 end
 
 -- Join
 conn = Connection[1]
-for _, hist in pairs(HistoryByConnection[1]) do
+for _, hist in HistoryByConnection(1) do
     print(conn.Name, hist.Status, hist.Time)
 end
