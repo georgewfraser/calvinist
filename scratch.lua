@@ -1,13 +1,11 @@
 Connection = {}
-Connection = {}
 History = {}
 
 function index(t, extract)
-    return function(find)
+    return function(i)
         local list = {}
         for k, v in pairs(t) do 
-            local i = extract(v)
-            if i == find then list[k] = v end 
+            if i == extract(v) then list[k] = v end 
         end
         return pairs(list)
     end
