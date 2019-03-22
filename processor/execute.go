@@ -32,9 +32,9 @@ func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads [][]byte) bool 
 	// TODO what if partitions are way out of sync?
 	for i := 0; i < part.pending.size; i++ {
 		txn := part.pending.get(i)
-		writes := txn.Number + timer.TargetExecutionTimeNs
+		writes := txn.number + timer.TargetExecutionTimeNs
 		if sinceTxn <= writes && writes < untilTxn {
-			if overlaps(reads, txn.WriteSet) {
+			if overlaps(reads, txn.writeSet) {
 				return true
 			}
 		}
@@ -43,9 +43,9 @@ func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads [][]byte) bool 
 }
 
 func (part *Partition) anyConflicts(txn *pendingTxn) bool {
-	since, until := txn.Number-timer.TransactionDurationNs, txn.Number
+	since, until := txn.number-timer.TransactionDurationNs, txn.number
 	for _, part := range part.partitions {
-		if part.containsAny(txn.ReadSet) && part.conflicts(since, until, txn.ReadSet) {
+		if part.containsAny(txn.readSet) && part.conflicts(since, until, txn.readSet) {
 			return true
 		}
 	}
@@ -53,13 +53,13 @@ func (part *Partition) anyConflicts(txn *pendingTxn) bool {
 }
 
 func (part *Partition) checkConflicts(txn *pendingTxn) {
-	txn.AbortedByConflicts <- part.anyConflicts(txn)
+	txn.abortedByConflicts <- part.anyConflicts(txn)
 }
 
 func (part *Partition) collectRemoteReads(txn *pendingTxn) {
-	reads := make([]kvs.Row, len(txn.ReadSet))
-	version := txn.Number - timer.TransactionDurationNs
-	for i, key := range txn.ReadSet {
+	reads := make([]kvs.Row, len(txn.readSet))
+	version := txn.number - timer.TransactionDurationNs
+	for i, key := range txn.readSet {
 		if part.contains(key) {
 			reads[i] = part.get(key, version)
 		} else { // TODO make this more efficient
@@ -70,21 +70,21 @@ func (part *Partition) collectRemoteReads(txn *pendingTxn) {
 			}
 		}
 	}
-	txn.RemoteReads <- reads
+	txn.remoteReads <- reads
 }
 
 func (part *Partition) execute(txn *pendingTxn) {
 	// Did any partition detect conflicts?
-	if <-txn.AbortedByConflicts {
+	if <-txn.abortedByConflicts {
 		return
 	}
 	// Wait for remote reads to arrive.
 	// Because of the delay between the read version and the write version,
 	// they should already have arrived and this should rarely block.
-	reads := <-txn.RemoteReads
+	reads := <-txn.remoteReads
 	// Execute transaction logic.
 	// This is the rate-limiting step!
-	writes, abortedByData := transactions.Execute(txn.Serialized, reads)
+	writes, abortedByData := transactions.Execute(txn.serialized, reads)
 	if abortedByData {
 		return
 	}
@@ -92,11 +92,11 @@ func (part *Partition) execute(txn *pendingTxn) {
 	// to durable storage asynchronously.
 	for _, row := range writes {
 		if part.contains(row.Key) {
-			part.store.PutAsync(row.Key, row.Value, txn.Number)
-			part.store.Expire(row.Key, txn.Number-1, time.Now().Add(timer.RetainHistory))
+			part.store.PutAsync(row.Key, row.Value, txn.number)
+			part.store.Expire(row.Key, txn.number-1, time.Now().Add(timer.RetainHistory))
 		}
 	}
-	part.pending.progress = txn.Number
+	part.pending.progress = txn.number
 }
 
 func (part *Partition) startExecuting() {

@@ -11,21 +11,21 @@ import (
 )
 
 type pendingTxn struct {
-	Number             int64
-	ReadSet, WriteSet  [][]byte
-	Serialized         []byte
-	RemoteReads        chan []kvs.Row
-	AbortedByConflicts chan bool
+	number             int64
+	readSet, writeSet  [][]byte
+	serialized         []byte
+	remoteReads        chan []kvs.Row
+	abortedByConflicts chan bool
 }
 
 func newPendingTxn(txn sequencer.Transaction) *pendingTxn {
 	return &pendingTxn{
-		Number:             txn.Number,
-		ReadSet:            transactions.ReadSet(txn.Serialized),
-		WriteSet:           transactions.WriteSet(txn.Serialized),
-		Serialized:         txn.Serialized,
-		RemoteReads:        make(chan []kvs.Row),
-		AbortedByConflicts: make(chan bool),
+		number:             txn.Number,
+		readSet:            transactions.ReadSet(txn.Serialized),
+		writeSet:           transactions.WriteSet(txn.Serialized),
+		serialized:         txn.Serialized,
+		remoteReads:        make(chan []kvs.Row),
+		abortedByConflicts: make(chan bool),
 	}
 }
 
