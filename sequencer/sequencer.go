@@ -35,8 +35,9 @@ func Connect(store kvs.Table, slot byte, checkpoint int64) *Slot {
 
 // Transaction is a single transaction that has been placed into the log
 type Transaction struct {
-	Number     int64
-	Serialized []byte
+	Number        int64
+	Reads, Writes []transactions.Range
+	Serialized    []byte
 }
 
 func encodeTransaction(txn Transaction) []byte {
@@ -68,6 +69,8 @@ func (s *Slot) Submit(serializedTransaction []byte) Transaction {
 	key := timer.Key(number)
 	txn := Transaction{
 		Number:     number,
+		Reads:      transactions.ReadSet(serializedTransaction),
+		Writes:     transactions.WriteSet(serializedTransaction),
 		Serialized: serializedTransaction,
 	}
 	value := encodeTransaction(txn)

@@ -9,10 +9,10 @@ import (
 )
 
 func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []transactions.Range) bool {
-	// TODO what if partitions are way out of sync?
+	// TODO what if partitions are way out of sync? Need to re-shuffle old transactions?
 	for i := 0; i < part.pending.size; i++ {
 		txn := part.pending.get(i)
-		writes := txn.number + timer.TargetExecutionTimeNs
+		writes := txn.number + timer.TransactionDurationNs
 		if sinceTxn <= writes && writes < untilTxn {
 			if transactions.Overlaps(reads, txn.writeSet) {
 				return true

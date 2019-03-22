@@ -21,8 +21,8 @@ type pendingTxn struct {
 func newPendingTxn(txn sequencer.Transaction) *pendingTxn {
 	return &pendingTxn{
 		number:             txn.Number,
-		readSet:            transactions.ReadSet(txn.Serialized),
-		writeSet:           transactions.WriteSet(txn.Serialized),
+		readSet:            txn.Reads,
+		writeSet:           txn.Writes,
 		serialized:         txn.Serialized,
 		remoteReads:        make(chan []kvs.Row),
 		abortedByConflicts: make(chan bool),

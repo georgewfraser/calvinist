@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-// TODO eliminate ticks and use every ns
-
 // MaxSlots is the maximum number of slots allowed in the transaction log
 const MaxSlots = 100
 
@@ -22,6 +20,7 @@ const TargetExecutionTimeNs = 100 * 1000
 // MaxPendingTransactions is the maximum number of transactions that can be pending on a single partition.
 const MaxPendingTransactions = TransactionDurationNs / TargetExecutionTimeNs
 
+// RetainHistory is the length of time we preserve old records so that we can query previous states of the database.
 const RetainHistory = 30 * 24 * time.Hour
 
 var epoch = time.Unix(0, 0)
