@@ -16,29 +16,35 @@ func k(s string) []byte {
 	return []byte(s)
 }
 
-func ks(ss ...string) [][]byte {
-	bs := make([][]byte, len(ss))
-	for i, s := range ss {
-		bs[i] = []byte(s)
+func conflicts(ss ...string) []transactions.Range {
+	if len(ss)%2 != 0 {
+		panic("len(ss) must be even")
 	}
-	return bs
+	ranges := make([]transactions.Range, len(ss)/2)
+	for i := 0; i < len(ss); i += 2 {
+		ranges[i/2] = transactions.Range{
+			Since: []byte(ss[i]),
+			Until: []byte(ss[i+1]),
+		}
+	}
+	return ranges
 }
 
 func TestPutAndGet(t *testing.T) {
 	checkpoint := timer.Now(0)
 	var txnA = transactions.NewMock(
-		ks("a"),
-		ks("a"),
+		conflicts("a", "b"),
+		conflicts("a", "b"),
 		func(reads []kvs.Row) (writes []kvs.Row, aborts bool) { return },
 	)
 	var txnB = transactions.NewMock(
-		ks("b"),
-		ks("b"),
+		conflicts("b", "c"),
+		conflicts("b", "c"),
 		func(reads []kvs.Row) (writes []kvs.Row, aborts bool) { return },
 	)
 	var txnC = transactions.NewMock(
-		ks("c"),
-		ks("c"),
+		conflicts("c", "d"),
+		conflicts("c", "d"),
 		func(reads []kvs.Row) (writes []kvs.Row, aborts bool) { return },
 	)
 	slot := Connect(kvsmock.Mem(), 1, checkpoint)
@@ -68,9 +74,9 @@ func doNothing(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
 
 func submitTransactions(slot *Slot) {
 	for i := 0; i < 100; i++ {
-		a := slot.Submit(transactions.NewMock(ks("a"), ks("a"), doNothing))
-		b := slot.Submit(transactions.NewMock(ks("b"), ks("b"), doNothing))
-		c := slot.Submit(transactions.NewMock(ks("c"), ks("c"), doNothing))
+		a := slot.Submit(transactions.NewMock(conflicts("a", "b"), conflicts("a", "b"), doNothing))
+		b := slot.Submit(transactions.NewMock(conflicts("b", "c"), conflicts("b", "c"), doNothing))
+		c := slot.Submit(transactions.NewMock(conflicts("c", "d"), conflicts("c", "d"), doNothing))
 		println("submit\t", a.Number, b.Number, c.Number)
 		time.Sleep(1 * 1000 * 1000)
 	}

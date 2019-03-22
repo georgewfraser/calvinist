@@ -75,9 +75,10 @@ func (s *Slot) Submit(serializedTransaction []byte) Transaction {
 	return txn
 }
 
-func rangeContainsAny(fromKey, untilKey []byte, writes [][]byte) bool {
-	for _, key := range writes {
-		if bytes.Compare(fromKey, key) <= 0 && bytes.Compare(key, untilKey) < 0 {
+func rangeContainsAny(fromKey, untilKey []byte, writes []transactions.Range) bool {
+	part := transactions.Range{Since: fromKey, Until: untilKey}
+	for _, w := range writes {
+		if part.Overlaps(w) {
 			return true
 		}
 	}
@@ -102,7 +103,7 @@ func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []Trans
 		untilTxn := timer.Round(untilTxn, s.slot)
 		sinceKey := timer.Key(sinceTxn)
 		untilKey := timer.Key(untilTxn)
-		rows := s.transactions.Range(sinceKey, untilKey, untilTxn)
+		rows := s.transactions.Scan(sinceKey, untilKey, untilTxn)
 		s.recentBuffer.since = sinceTxn
 		s.recentBuffer.until = untilTxn
 		s.recentBuffer.transactions = make([]Transaction, len(rows))

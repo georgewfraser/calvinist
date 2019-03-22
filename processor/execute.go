@@ -1,7 +1,6 @@
 package processor
 
 import (
-	"bytes"
 	"time"
 
 	"github.com/georgewfraser/hobbes/kvs"
@@ -9,32 +8,13 @@ import (
 	"github.com/georgewfraser/hobbes/transactions"
 )
 
-func overlaps(reads, writes [][]byte) bool {
-	var i, j int
-	for {
-		if i == len(reads) || j == len(writes) {
-			return false
-		}
-		switch bytes.Compare(reads[i], writes[j]) {
-		case 0:
-			return true
-		case -1:
-			i++
-		case 1:
-			j++
-		default:
-			panic("impossible!")
-		}
-	}
-}
-
-func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads [][]byte) bool {
+func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []transactions.Range) bool {
 	// TODO what if partitions are way out of sync?
 	for i := 0; i < part.pending.size; i++ {
 		txn := part.pending.get(i)
 		writes := txn.number + timer.TargetExecutionTimeNs
 		if sinceTxn <= writes && writes < untilTxn {
-			if overlaps(reads, txn.writeSet) {
+			if transactions.Overlaps(reads, txn.writeSet) {
 				return true
 			}
 		}
@@ -45,7 +25,7 @@ func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads [][]byte) bool 
 func (part *Partition) anyConflicts(txn *pendingTxn) bool {
 	since, until := txn.number-timer.TransactionDurationNs, txn.number
 	for _, part := range part.partitions {
-		if part.containsAny(txn.readSet) && part.conflicts(since, until, txn.readSet) {
+		if part.overlapsAny(txn.readSet) && part.conflicts(since, until, txn.readSet) {
 			return true
 		}
 	}
@@ -57,15 +37,15 @@ func (part *Partition) checkConflicts(txn *pendingTxn) {
 }
 
 func (part *Partition) collectRemoteReads(txn *pendingTxn) {
-	reads := make([]kvs.Row, len(txn.readSet))
+	reads := make([]kvs.Row, 0)
 	version := txn.number - timer.TransactionDurationNs
-	for i, key := range txn.readSet {
-		if part.contains(key) {
-			reads[i] = part.get(key, version)
+	for _, key := range txn.readSet {
+		if part.overlaps(key) {
+			reads = append(reads, part.scan(key, version)...)
 		} else { // TODO make this more efficient
 			for _, part := range part.partitions {
-				if part.contains(key) {
-					reads[i] = part.get(key, version)
+				if part.overlaps(key) {
+					reads = append(reads, part.scan(key, version)...)
 				}
 			}
 		}

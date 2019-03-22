@@ -14,12 +14,18 @@ func k(s string) []byte {
 	return []byte(s)
 }
 
-func ks(ss ...string) [][]byte {
-	bs := make([][]byte, len(ss))
-	for i, s := range ss {
-		bs[i] = []byte(s)
+func conflicts(ss ...string) []transactions.Range {
+	if len(ss)%2 != 0 {
+		panic("len(ss) must be even")
 	}
-	return bs
+	ranges := make([]transactions.Range, len(ss)/2)
+	for i := 0; i < len(ss); i += 2 {
+		ranges[i/2] = transactions.Range{
+			Since: []byte(ss[i]),
+			Until: []byte(ss[i+1]),
+		}
+	}
+	return ranges
 }
 
 func TestSingleUpdate(t *testing.T) {
@@ -35,7 +41,7 @@ func TestSingleUpdate(t *testing.T) {
 	// Prepopulate
 	store.Put(k("a"), k("a"), checkpoint)
 	// Submit one transaction
-	mock := transactions.NewMock(ks("a"), ks("a"), func(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
+	mock := transactions.NewMock(conflicts("a", "b"), conflicts("a", "b"), func(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
 		writes = []kvs.Row{
 			kvs.Row{
 				Key:   k("a"),

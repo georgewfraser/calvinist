@@ -45,7 +45,7 @@ func TestRange(t *testing.T) {
 	store.Put(a, x, 1)
 	store.Put(b, y, 2)
 	store.Put(c, z, 3)
-	tail := store.Range(a, c, 3)
+	tail := store.Scan(a, c, 3)
 	if len(tail) != 2 {
 		t.Error("tail has", len(tail), "elements")
 	}

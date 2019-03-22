@@ -47,7 +47,7 @@ func (t *table) Get(key []byte, version int64) kvs.Row {
 	}
 }
 
-func (t *table) Range(fromKey, untilKey []byte, version int64) []kvs.Row {
+func (t *table) Scan(fromKey, untilKey []byte, version int64) []kvs.Row {
 	current := row{
 		key:     fromKey,
 		version: 0,

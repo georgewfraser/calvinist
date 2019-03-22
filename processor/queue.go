@@ -12,7 +12,7 @@ import (
 
 type pendingTxn struct {
 	number             int64
-	readSet, writeSet  [][]byte
+	readSet, writeSet  []transactions.Range
 	serialized         []byte
 	remoteReads        chan []kvs.Row
 	abortedByConflicts chan bool
