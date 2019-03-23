@@ -5,16 +5,16 @@ import (
 
 	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/georgewfraser/hobbes/timer"
-	"github.com/georgewfraser/hobbes/transactions"
+	"github.com/georgewfraser/hobbes/txns"
 )
 
-func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []transactions.Range) bool {
-	// TODO what if partitions are way out of sync? Need to re-shuffle old transactions?
+func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []txns.Range) bool {
+	// TODO what if partitions are way out of sync? Need to re-shuffle old txns?
 	for i := 0; i < part.pending.size; i++ {
 		txn := part.pending.get(i)
-		writes := txn.txn.Number + timer.TransactionDurationNs
+		writes := txn.txn.Number + timer.TxnDurationNs
 		if sinceTxn <= writes && writes < untilTxn {
-			if transactions.Overlaps(reads, txn.txn.Writes) {
+			if txns.Overlaps(reads, txn.txn.Writes) {
 				return true
 			}
 		}
@@ -23,7 +23,7 @@ func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []transactions.
 }
 
 func (part *Partition) anyConflicts(txn *pendingTxn) bool {
-	since, until := txn.txn.Number-timer.TransactionDurationNs, txn.txn.Number
+	since, until := txn.txn.Number-timer.TxnDurationNs, txn.txn.Number
 	for _, part := range part.partitions {
 		if part.overlapsAny(txn.txn.Reads) && part.conflicts(since, until, txn.txn.Reads) {
 			return true
@@ -38,7 +38,7 @@ func (part *Partition) checkConflicts(txn *pendingTxn) {
 
 func (part *Partition) collectRemoteReads(txn *pendingTxn) {
 	reads := make([]kvs.Row, 0)
-	version := txn.txn.Number - timer.TransactionDurationNs
+	version := txn.txn.Number - timer.TxnDurationNs
 	for _, key := range txn.txn.Reads {
 		if part.overlaps(key) {
 			reads = append(reads, part.scan(key, version)...)
@@ -64,7 +64,7 @@ func (part *Partition) execute(txn *pendingTxn) {
 	reads := <-txn.remoteReads
 	// Execute transaction logic.
 	// This is the rate-limiting step!
-	writes, abortedByData := transactions.Execute(txn.txn.Serialized, reads)
+	writes, abortedByData := txns.Execute(txn.txn.Serialized, reads)
 	if abortedByData {
 		return
 	}
@@ -81,7 +81,7 @@ func (part *Partition) execute(txn *pendingTxn) {
 
 func (part *Partition) startExecuting() {
 	for {
-		// Accept waiting transactions until pending queue is full
+		// Accept waiting txns until pending queue is full
 		for len(part.incoming) > 0 && !part.pending.full() {
 			next := newPendingTxn(<-part.incoming)
 			go part.checkConflicts(next)

@@ -9,20 +9,20 @@ import (
 	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/georgewfraser/hobbes/kvsmock"
 	"github.com/georgewfraser/hobbes/timer"
-	"github.com/georgewfraser/hobbes/transactions"
+	"github.com/georgewfraser/hobbes/txns"
 )
 
 func k(s string) []byte {
 	return []byte(s)
 }
 
-func conflicts(ss ...string) []transactions.Range {
+func conflicts(ss ...string) []txns.Range {
 	if len(ss)%2 != 0 {
 		panic("len(ss) must be even")
 	}
-	ranges := make([]transactions.Range, len(ss)/2)
+	ranges := make([]txns.Range, len(ss)/2)
 	for i := 0; i < len(ss); i += 2 {
-		ranges[i/2] = transactions.Range{
+		ranges[i/2] = txns.Range{
 			Since: []byte(ss[i]),
 			Until: []byte(ss[i+1]),
 		}
@@ -32,23 +32,23 @@ func conflicts(ss ...string) []transactions.Range {
 
 func TestPutAndGet(t *testing.T) {
 	checkpoint := timer.Now(0)
-	var txnA = transactions.NewMock(
+	var txnA = txns.NewMock(
 		conflicts("a", "b"),
 		conflicts("a", "b"),
 		func(reads []kvs.Row) (writes []kvs.Row, aborts bool) { return },
 	)
-	var txnB = transactions.NewMock(
+	var txnB = txns.NewMock(
 		conflicts("b", "c"),
 		conflicts("b", "c"),
 		func(reads []kvs.Row) (writes []kvs.Row, aborts bool) { return },
 	)
-	var txnC = transactions.NewMock(
+	var txnC = txns.NewMock(
 		conflicts("c", "d"),
 		conflicts("c", "d"),
 		func(reads []kvs.Row) (writes []kvs.Row, aborts bool) { return },
 	)
 	slot := Connect(kvsmock.Mem(), 1, checkpoint)
-	// Submit 3 transactions
+	// Submit 3 txns
 	start := slot.Submit(txnA).Number
 	slot.Submit(txnB)
 	finish := slot.Submit(txnC).Number
@@ -64,7 +64,7 @@ func TestPutAndGet(t *testing.T) {
 	// Fetch a batch of transactions, including keyspace c
 	batch = slot.Slice(start, finish+timer.MaxSlots, k("a"), k("d"))
 	if len(batch) != 3 {
-		t.Errorf("expected 3 transactions but got %d", len(batch))
+		t.Errorf("expected 3 ttransactionsxns but got %d", len(batch))
 	}
 }
 
@@ -72,17 +72,17 @@ func doNothing(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
 	return
 }
 
-func submitTransactions(slot *Slot) {
+func submitTxns(slot *Slot) {
 	for i := 0; i < 100; i++ {
-		a := slot.Submit(transactions.NewMock(conflicts("a", "b"), conflicts("a", "b"), doNothing))
-		b := slot.Submit(transactions.NewMock(conflicts("b", "c"), conflicts("b", "c"), doNothing))
-		c := slot.Submit(transactions.NewMock(conflicts("c", "d"), conflicts("c", "d"), doNothing))
+		a := slot.Submit(txns.NewMock(conflicts("a", "b"), conflicts("a", "b"), doNothing))
+		b := slot.Submit(txns.NewMock(conflicts("b", "c"), conflicts("b", "c"), doNothing))
+		c := slot.Submit(txns.NewMock(conflicts("c", "d"), conflicts("c", "d"), doNothing))
 		println("submit\t", a.Number, b.Number, c.Number)
 		time.Sleep(1 * 1000 * 1000)
 	}
 }
 
-func sliceTransactions(t *testing.T, slot *Slot, checkpoint int64, expect int) {
+func sliceTxns(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 	count := 0
 	since := checkpoint
 	batchSize := int64(1 * 1000 * 1000)
@@ -106,15 +106,15 @@ func sliceTransactions(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 func TestReadBatches(t *testing.T) {
 	checkpoint := timer.Now(0) / 1000000 * 1000000
 	slot := Connect(kvsmock.Mem(), 1, checkpoint)
-	go submitTransactions(slot)
-	sliceTransactions(t, slot, checkpoint, 300)
+	go submitTxns(slot)
+	sliceTxns(t, slot, checkpoint, 300)
 }
 
 func TestManyClients(t *testing.T) {
 	checkpoint := timer.Now(0)
 	slot := Connect(kvsmock.Mem(), 1, checkpoint)
 	for i := 0; i < 5; i++ {
-		go submitTransactions(slot)
+		go submitTxns(slot)
 	}
-	sliceTransactions(t, slot, checkpoint, 300*5)
+	sliceTxns(t, slot, checkpoint, 300*5)
 }

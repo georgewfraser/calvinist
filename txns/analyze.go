@@ -1,4 +1,4 @@
-package transactions
+package txns
 
 import (
 	"bytes"
@@ -30,44 +30,44 @@ func Overlaps(xs, ys []Range) bool {
 }
 
 type Exe = func(reads []kvs.Row) (writes []kvs.Row, aborted bool)
-type MockTransaction struct {
+type MockTxn struct {
 	id            int
 	reads, writes []Range
 	execute       Exe
 }
 
-var knownTransactions = map[int]MockTransaction{}
-var knownTransactionsLock sync.Mutex
+var knownTxns = map[int]MockTxn{}
+var knownTxnsLock sync.Mutex
 
 func NewMock(reads, writes []Range, execute Exe) []byte {
-	knownTransactionsLock.Lock()
-	defer knownTransactionsLock.Unlock()
+	knownTxnsLock.Lock()
+	defer knownTxnsLock.Unlock()
 
-	txn := MockTransaction{
-		id:      len(knownTransactions),
+	txn := MockTxn{
+		id:      len(knownTxns),
 		reads:   reads,
 		writes:  writes,
 		execute: execute,
 	}
-	knownTransactions[txn.id] = txn
+	knownTxns[txn.id] = txn
 	return Encode(txn)
 }
 
-func Encode(txn MockTransaction) []byte {
+func Encode(txn MockTxn) []byte {
 	buf := make([]byte, 4)
 	binary.LittleEndian.PutUint32(buf, uint32(txn.id))
 	return buf
 }
 
-func Decode(txn []byte) MockTransaction {
-	knownTransactionsLock.Lock()
-	defer knownTransactionsLock.Unlock()
+func Decode(txn []byte) MockTxn {
+	knownTxnsLock.Lock()
+	defer knownTxnsLock.Unlock()
 
 	id := int(binary.LittleEndian.Uint32(txn))
-	if _, present := knownTransactions[id]; !present {
+	if _, present := knownTxns[id]; !present {
 		panic("transaction not registered")
 	}
-	return knownTransactions[id]
+	return knownTxns[id]
 }
 
 func ReadSet(txn []byte) []Range {

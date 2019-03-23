@@ -10,12 +10,12 @@ import (
 )
 
 type pendingTxn struct {
-	txn                sequencer.Transaction
+	txn                sequencer.Txn
 	remoteReads        chan []kvs.Row
 	abortedByConflicts chan bool
 }
 
-func newPendingTxn(txn sequencer.Transaction) *pendingTxn {
+func newPendingTxn(txn sequencer.Txn) *pendingTxn {
 	return &pendingTxn{
 		txn:                txn,
 		remoteReads:        make(chan []kvs.Row),
@@ -23,11 +23,11 @@ func newPendingTxn(txn sequencer.Transaction) *pendingTxn {
 	}
 }
 
-// queue of pending transactions.
+// queue of pending txns.
 // The head of the queue is oldest transaction, which we are currently trying to commit.
 // The tail of the queue is the youngest transaction.
 type queue struct {
-	pending    [timer.MaxPendingTransactions]*pendingTxn
+	pending    [timer.MaxPendingTxns]*pendingTxn
 	head, size int
 	progress   int64
 }
@@ -37,14 +37,14 @@ func (q *queue) empty() bool {
 }
 
 func (q *queue) full() bool {
-	return q.size == timer.MaxPendingTransactions
+	return q.size == timer.MaxPendingTxns
 }
 
 func (q *queue) get(i int) *pendingTxn {
 	if i >= q.size {
 		panic(fmt.Sprintf("index %d > size %d", i, q.size))
 	}
-	i = (q.head + i) % timer.MaxPendingTransactions
+	i = (q.head + i) % timer.MaxPendingTxns
 	return q.pending[i]
 }
 
@@ -52,7 +52,7 @@ func (q *queue) enq(txn *pendingTxn) {
 	if q.full() {
 		panic("pending transaction queue is full")
 	}
-	tail := (q.head + q.size) % timer.MaxPendingTransactions
+	tail := (q.head + q.size) % timer.MaxPendingTxns
 	q.pending[tail] = txn
 	q.size++
 }
@@ -62,7 +62,7 @@ func (q *queue) deq() *pendingTxn {
 		panic("pending transaction queue is empty")
 	}
 	evicted := q.pending[q.head]
-	q.head = (q.head + 1) % timer.MaxPendingTransactions
+	q.head = (q.head + 1) % timer.MaxPendingTxns
 	q.size--
 	return evicted
 }
