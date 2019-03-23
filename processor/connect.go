@@ -23,19 +23,6 @@ func (part *Partition) contains(key []byte) bool {
 	return bytes.Compare(part.fromKey, key) <= 0 && bytes.Compare(key, part.untilKey) < 0
 }
 
-func (part *Partition) overlaps(keys txns.Range) bool {
-	return txns.Range{Since: part.fromKey, Until: part.untilKey}.Overlaps(keys)
-}
-
-func (part *Partition) overlapsAny(keys []txns.Range) bool {
-	for _, key := range keys {
-		if part.overlaps(key) {
-			return true
-		}
-	}
-	return false
-}
-
 func (part *Partition) get(key []byte, version int64) kvs.Row {
 	part.pending.wait(version)
 	return part.store.Get(key, version)

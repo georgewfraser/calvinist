@@ -8,6 +8,19 @@ import (
 	"github.com/georgewfraser/hobbes/txns"
 )
 
+func (part *Partition) overlaps(keys txns.Range) bool {
+	return txns.Range{Since: part.fromKey, Until: part.untilKey}.Overlaps(keys)
+}
+
+func (part *Partition) overlapsAny(keys []txns.Range) bool {
+	for _, key := range keys {
+		if part.overlaps(key) {
+			return true
+		}
+	}
+	return false
+}
+
 func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []txns.Range) bool {
 	// TODO what if partitions are way out of sync? Need to re-shuffle old txns?
 	for i := 0; i < part.pending.size; i++ {
@@ -22,18 +35,15 @@ func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []txns.Range) b
 	return false
 }
 
-func (part *Partition) anyConflicts(txn *pendingTxn) bool {
+func (part *Partition) checkConflicts(txn *pendingTxn) {
 	since, until := txn.txn.Number-timer.TxnDurationNs, txn.txn.Number
 	for _, part := range part.partitions {
 		if part.overlapsAny(txn.txn.Reads) && part.conflicts(since, until, txn.txn.Reads) {
-			return true
+			txn.abortedByConflicts <- true
+			return
 		}
 	}
-	return false
-}
-
-func (part *Partition) checkConflicts(txn *pendingTxn) {
-	txn.abortedByConflicts <- part.anyConflicts(txn)
+	txn.abortedByConflicts <- false
 }
 
 func (part *Partition) collectRemoteReads(txn *pendingTxn) {
