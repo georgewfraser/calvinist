@@ -12,9 +12,9 @@ func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []transactions.
 	// TODO what if partitions are way out of sync? Need to re-shuffle old transactions?
 	for i := 0; i < part.pending.size; i++ {
 		txn := part.pending.get(i)
-		writes := txn.number + timer.TransactionDurationNs
+		writes := txn.txn.Number + timer.TransactionDurationNs
 		if sinceTxn <= writes && writes < untilTxn {
-			if transactions.Overlaps(reads, txn.writeSet) {
+			if transactions.Overlaps(reads, txn.txn.Writes) {
 				return true
 			}
 		}
@@ -23,9 +23,9 @@ func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []transactions.
 }
 
 func (part *Partition) anyConflicts(txn *pendingTxn) bool {
-	since, until := txn.number-timer.TransactionDurationNs, txn.number
+	since, until := txn.txn.Number-timer.TransactionDurationNs, txn.txn.Number
 	for _, part := range part.partitions {
-		if part.overlapsAny(txn.readSet) && part.conflicts(since, until, txn.readSet) {
+		if part.overlapsAny(txn.txn.Reads) && part.conflicts(since, until, txn.txn.Reads) {
 			return true
 		}
 	}
@@ -38,8 +38,8 @@ func (part *Partition) checkConflicts(txn *pendingTxn) {
 
 func (part *Partition) collectRemoteReads(txn *pendingTxn) {
 	reads := make([]kvs.Row, 0)
-	version := txn.number - timer.TransactionDurationNs
-	for _, key := range txn.readSet {
+	version := txn.txn.Number - timer.TransactionDurationNs
+	for _, key := range txn.txn.Reads {
 		if part.overlaps(key) {
 			reads = append(reads, part.scan(key, version)...)
 		} else { // TODO make this more efficient
@@ -64,7 +64,7 @@ func (part *Partition) execute(txn *pendingTxn) {
 	reads := <-txn.remoteReads
 	// Execute transaction logic.
 	// This is the rate-limiting step!
-	writes, abortedByData := transactions.Execute(txn.serialized, reads)
+	writes, abortedByData := transactions.Execute(txn.txn.Serialized, reads)
 	if abortedByData {
 		return
 	}
@@ -72,11 +72,11 @@ func (part *Partition) execute(txn *pendingTxn) {
 	// to durable storage asynchronously.
 	for _, row := range writes {
 		if part.contains(row.Key) {
-			part.store.PutAsync(row.Key, row.Value, txn.number)
-			part.store.Expire(row.Key, txn.number-1, time.Now().Add(timer.RetainHistory))
+			part.store.PutAsync(row.Key, row.Value, txn.txn.Number)
+			part.store.Expire(row.Key, txn.txn.Number-1, time.Now().Add(timer.RetainHistory))
 		}
 	}
-	part.pending.progress = txn.number
+	part.pending.progress = txn.txn.Number
 }
 
 func (part *Partition) startExecuting() {

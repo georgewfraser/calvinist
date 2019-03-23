@@ -7,23 +7,17 @@ import (
 	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/georgewfraser/hobbes/sequencer"
 	"github.com/georgewfraser/hobbes/timer"
-	"github.com/georgewfraser/hobbes/transactions"
 )
 
 type pendingTxn struct {
-	number             int64
-	readSet, writeSet  []transactions.Range
-	serialized         []byte
+	txn                sequencer.Transaction
 	remoteReads        chan []kvs.Row
 	abortedByConflicts chan bool
 }
 
 func newPendingTxn(txn sequencer.Transaction) *pendingTxn {
 	return &pendingTxn{
-		number:             txn.Number,
-		readSet:            txn.Reads,
-		writeSet:           txn.Writes,
-		serialized:         txn.Serialized,
+		txn:                txn,
 		remoteReads:        make(chan []kvs.Row),
 		abortedByConflicts: make(chan bool),
 	}
