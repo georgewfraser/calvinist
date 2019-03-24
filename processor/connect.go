@@ -40,6 +40,7 @@ func Connect(store kvs.Table, fromKey, untilKey []byte, slots []*sequencer.Slot,
 		partitions: partitions,
 		progress:   checkpoint,
 	}
+	// TODO we probably need more pending transactions to allow cache.getOrLoad to block; see what happens in load testing
 	todo := make(chan *pendingTxn, timer.PendingTxns)
 	go part.startShuffling(checkpoint, todo)
 	go part.startExecuting(todo)

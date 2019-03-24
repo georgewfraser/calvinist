@@ -15,14 +15,6 @@ type pendingTxn struct {
 	abortedByConflicts chan bool
 }
 
-func newPendingTxn(txn sequencer.Txn) *pendingTxn {
-	return &pendingTxn{
-		txn:                txn,
-		remoteReads:        make(chan []kvs.Row),
-		abortedByConflicts: make(chan bool),
-	}
-}
-
 func (part *Partition) overlaps(keys txns.Range) bool {
 	return txns.Range{Since: part.fromKey, Until: part.untilKey}.Overlaps(keys)
 }
@@ -36,45 +28,64 @@ func (part *Partition) overlapsAny(keys []txns.Range) bool {
 	return false
 }
 
-func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []txns.Range) bool {
-	if !part.overlapsAny(reads) {
-		return false
-	}
+func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []txns.Range, parallel chan bool) {
 	for _, batch := range part.batches(sinceTxn, untilTxn) {
-		// TODO could do binary search to find start and end of batch
 		for _, txn := range batch {
 			if sinceTxn <= txn.Number && txn.Number < untilTxn {
 				if txns.Overlaps(reads, txn.Writes) {
-					return true
+					parallel <- true
+					return
 				}
 			}
 		}
 	}
-	return false
+	parallel <- false
 }
 
-func (part *Partition) checkConflicts(txn *pendingTxn) {
-	since, until := txn.txn.Number-timer.TxnDurationNs, txn.txn.Number
+func (part *Partition) checkConflicts(txn sequencer.Txn, abortedByConflicts chan bool) {
+	// Read remote partitions asynchronously and in parallel
+	since, until := txn.Number-timer.TxnDurationNs, txn.Number
+	parallel := make(chan bool)
+	forks := 0
 	for _, part := range part.partitions {
-		if part.conflicts(since, until, txn.txn.Reads) {
-			txn.abortedByConflicts <- true
-			return
+		if part.overlapsAny(txn.Reads) {
+			go part.conflicts(since, until, txn.Reads, parallel)
+			forks++
 		}
 	}
-	txn.abortedByConflicts <- false
+	// Wait for all remote partitions to check for conflicts
+	combined := false
+	for i := 0; i < forks; i++ {
+		if <-parallel {
+			combined = true
+		}
+	}
+	abortedByConflicts <- combined
 }
 
-func (part *Partition) collectRemoteReads(txn *pendingTxn) {
-	reads := make([]kvs.Row, 0)
-	version := txn.txn.Number - timer.TxnDurationNs
-	for _, key := range txn.txn.Reads {
+func (part *Partition) fetchRemoteRead(key txns.Range, version int64, parallel chan []kvs.Row) {
+	parallel <- part.slice(key.Since, key.Until, version)
+}
+
+func (part *Partition) collectRemoteReads(txn sequencer.Txn, remoteReads chan []kvs.Row) {
+	// Read remote partitions asynchronously and in parallel
+	version := txn.Number - timer.TxnDurationNs
+	parallel := make(chan []kvs.Row)
+	forks := 0
+	for _, key := range txn.Reads {
 		for _, part := range part.partitions {
 			if part.overlaps(key) {
-				reads = append(reads, part.slice(key.Since, key.Until, version)...)
+				go part.fetchRemoteRead(key, version, parallel)
+				forks++
 			}
 		}
 	}
-	txn.remoteReads <- reads
+	// Wait for all remote reads to arrive
+	combined := []kvs.Row{}
+	for i := 0; i < forks; i++ {
+		combined = append(combined, <-parallel...)
+	}
+	remoteReads <- combined
 }
 
 func (part *Partition) execute(txn *pendingTxn) {
@@ -106,11 +117,20 @@ func (part *Partition) execute(txn *pendingTxn) {
 func (part *Partition) startShuffling(checkpoint int64, todo chan *pendingTxn) {
 	for since := checkpoint - checkpoint%timer.BatchSizeNs; true; since += timer.BatchSizeNs {
 		for _, txn := range part.batch(since) {
-			next := newPendingTxn(txn)
-			go part.checkConflicts(next)
-			go part.collectRemoteReads(next)
-			// todo is a queue of length timer.PendingTxns, to allow time for remote reads to complete.
-			todo <- next
+			// Check if transaction was aborted by conflicts on any partition
+			abortedByConflicts := make(chan bool)
+			go part.checkConflicts(txn, abortedByConflicts)
+			// Collect remote reads
+			remoteReads := make(chan []kvs.Row)
+			go part.collectRemoteReads(txn, remoteReads)
+			// Put transaction in a queue of length timer.PendingTxns.
+			// When the database is under load, this should be long enough for collectRemoteReads(_) to complete,
+			// so when we come back to this transaction it will be ready to execute.
+			todo <- &pendingTxn{
+				txn:                txn,
+				remoteReads:        remoteReads,
+				abortedByConflicts: abortedByConflicts,
+			}
 		}
 	}
 }

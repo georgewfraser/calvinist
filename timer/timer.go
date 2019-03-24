@@ -17,7 +17,8 @@ const TxnDurationNs = 10 * 1000 * 1000
 // Execution does not include remote reads or conflict detection.
 const TargetExecutionTimeNs = 100 * 1000
 
-// PendingTxns is the number of transactions that should be pending on a single partition under load.
+// PendingTxns is the number of transactions such that the oldest transaction is TxnDurationNs older than the youngest transaction,
+// assuming each transaction takes TargetExecutionTimeNs to execute.
 const PendingTxns = TxnDurationNs / TargetExecutionTimeNs
 
 // BatchSizeNs is the length of each transaction processing batch in nanoseconds.
