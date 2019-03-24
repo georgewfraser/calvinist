@@ -16,6 +16,7 @@ type Partition struct {
 	slots             []*sequencer.Slot
 	partitions        []*Partition
 	progress          int64
+	recentBatches     cache
 }
 
 func (part *Partition) contains(key []byte) bool {

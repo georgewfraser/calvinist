@@ -104,7 +104,7 @@ func (part *Partition) execute(txn *pendingTxn) {
 }
 
 func (part *Partition) startShuffling(checkpoint int64, todo chan *pendingTxn) {
-	for since := checkpoint - checkpoint%BatchSizeNs; true; since += BatchSizeNs {
+	for since := checkpoint - checkpoint%timer.BatchSizeNs; true; since += timer.BatchSizeNs {
 		for _, txn := range part.batch(since) {
 			next := newPendingTxn(txn)
 			go part.checkConflicts(next)

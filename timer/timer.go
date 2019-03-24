@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// MaxSlots is the maximum number of slots allowed in the transaction log
+// MaxSlots is the maximum number of slots allowed in the transaction log.
 const MaxSlots = 100
 
 // TxnDurationNs is the amount of time we allow a transaction to execute before attempting to read its results.
@@ -19,6 +19,9 @@ const TargetExecutionTimeNs = 100 * 1000
 
 // PendingTxns is the number of transactions that should be pending on a single partition under load.
 const PendingTxns = TxnDurationNs / TargetExecutionTimeNs
+
+// BatchSizeNs is the length of each transaction processing batch in nanoseconds.
+const BatchSizeNs = 10 * 1000 * 1000
 
 // RetainHistory is the length of time we preserve old records so that we can query previous states of the database.
 const RetainHistory = 30 * 24 * time.Hour
