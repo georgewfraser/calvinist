@@ -101,8 +101,8 @@ func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []Txn {
 	s.Lock()
 	defer s.Unlock()
 	if s.recentBuffer.since != sinceTxn || s.recentBuffer.until != untilTxn {
-		sinceTxn := timer.Round(sinceTxn, s.slot)
-		untilTxn := timer.Round(untilTxn, s.slot)
+		sinceTxn := timer.Floor(sinceTxn, s.slot)
+		untilTxn := timer.Ceil(untilTxn, s.slot)
 		sinceKey := timer.Key(sinceTxn)
 		untilKey := timer.Key(untilTxn)
 		rows := s.txns.Scan(sinceKey, untilKey, untilTxn)

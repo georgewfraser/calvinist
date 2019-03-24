@@ -25,15 +25,19 @@ const RetainHistory = 30 * 24 * time.Hour
 
 var epoch = time.Unix(0, 0)
 
-func Round(ns int64, slot byte) int64 {
+func Floor(ns int64, slot byte) int64 {
 	rem := (ns - int64(slot)) % MaxSlots
 	return ns - rem
+}
+
+func Ceil(ns int64, slot byte) int64 {
+	return Floor(ns+MaxSlots-1, slot)
 }
 
 func Now(slot byte) int64 {
 	now := time.Now()
 	ns := now.Sub(epoch).Nanoseconds() // Use the monotonic clock
-	return Round(ns, slot)
+	return Floor(ns, slot)
 }
 
 type Timer struct {
@@ -42,7 +46,7 @@ type Timer struct {
 }
 
 func New(slot byte, ns int64) *Timer {
-	ns = Round(ns, slot)
+	ns = Floor(ns, slot)
 	return &Timer{slot: slot, time: ns}
 }
 

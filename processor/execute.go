@@ -40,7 +40,7 @@ func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []txns.Range) b
 	if !part.overlapsAny(reads) {
 		return false
 	}
-	for _, batch := range (*Partition)(part).batches(sinceTxn, untilTxn) {
+	for _, batch := range part.batches(sinceTxn, untilTxn) {
 		// TODO could do binary search to find start and end of batch
 		for _, txn := range batch {
 			if sinceTxn <= txn.Number && txn.Number < untilTxn {
