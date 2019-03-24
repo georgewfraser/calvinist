@@ -99,7 +99,8 @@ func (t *table) Expire(key []byte, version int64, time time.Time) {
 	// Nothing to do
 }
 
-func Mem() kvs.Table {
+// Kvs creates an in-memory mock implementation of `kvs.Table`.
+func Kvs() kvs.Table {
 	return &table{
 		rows: btree.New(2),
 	}

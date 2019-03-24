@@ -6,7 +6,7 @@ import (
 )
 
 func TestPutAndGet(t *testing.T) {
-	store := Mem()
+	store := Kvs()
 	key, value := []byte("foo"), []byte("bar")
 	store.Put(key, value, 1)
 	// Get exact version
@@ -39,7 +39,7 @@ func TestPutAndGet(t *testing.T) {
 }
 
 func TestRange(t *testing.T) {
-	store := Mem()
+	store := Kvs()
 	a, b, c := []byte("a"), []byte("b"), []byte("c")
 	x, y, z := []byte("x"), []byte("y"), []byte("z")
 	store.Put(a, x, 1)

@@ -1,6 +1,6 @@
-# Bootstrapping multi-key txns
+# Bootstrapping multi-key transactions
 
-**Given** a durable key-value store, we'd like to perform multi-key txns using deterministic execution of a global, partitioned log:
+**Given** a durable key-value store, we'd like to perform multi-key transactions using deterministic execution of a global, partitioned log:
 
 |  Time / Slot | a | b | c |
 | --- | --- | --- | --- |
@@ -21,14 +21,14 @@ First, we need to durably enter a transaction in any slot of the log.
 1. A client submits a transaction to any sequencer.
 2. The sequencer appends the transaction to its slot in the log.
 
-## Phase 2: Shuffle txns
+## Phase 2: Shuffle transactions
 Once a transaction has been durably entered in the log, it needs to be circulated to all partitions that participate in the transaction.
 
-1. Every 10ms, each partition requests a batch of recent txns from every sequencer.
-2. Sequencers reply to each request with a micro-batch of txns that write the keyspace of that partition.
+1. Every 10ms, each partition requests a batch of recent transactions from every sequencer.
+2. Sequencers reply to each request with a micro-batch of transactions that write the keyspace of that partition.
 
-## Phase 3: Execute txns
-Each partition maintains a buffer of pending txns. 
+## Phase 3: Execute transactions
+Each partition maintains a buffer of pending transactions. 
 The oldest transaction in the buffer is `t` and the youngest is `u`.
 
 |Buffer| |

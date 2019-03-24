@@ -1,65 +1,45 @@
 package txns
 
 import (
-	"bytes"
 	"encoding/binary"
 	"sync"
 
 	"github.com/georgewfraser/hobbes/kvs"
 )
 
-// Range stores a range of keys.
-type Range struct {
-	Since, Until []byte
-}
-
-func (x Range) Overlaps(y Range) bool {
-	return bytes.Compare(x.Since, y.Until) < 0 && bytes.Compare(y.Since, x.Until) < 0
-}
-
-func Overlaps(xs, ys []Range) bool {
-	// TODO this can be sped up by sorting both sides
-	for _, x := range xs {
-		for _, y := range ys {
-			if x.Overlaps(y) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 type Exe = func(reads []kvs.Row) (writes []kvs.Row, aborted bool)
-type MockTxn struct {
+
+// Txn is a transaction that can analyzed and executed deterministically.
+type Txn struct {
 	id            int
 	reads, writes []Range
 	execute       Exe
 }
 
-var knownTxns = map[int]MockTxn{}
+var knownTxns = map[int]Txn{}
 var knownTxnsLock sync.Mutex
 
-func NewMock(reads, writes []Range, execute Exe) []byte {
+func New(reads, writes []Range, execute Exe) Txn {
 	knownTxnsLock.Lock()
 	defer knownTxnsLock.Unlock()
 
-	txn := MockTxn{
+	txn := Txn{
 		id:      len(knownTxns),
 		reads:   reads,
 		writes:  writes,
 		execute: execute,
 	}
 	knownTxns[txn.id] = txn
-	return Encode(txn)
+	return txn
 }
 
-func Encode(txn MockTxn) []byte {
+func (txn Txn) Encode() []byte {
 	buf := make([]byte, 4)
 	binary.LittleEndian.PutUint32(buf, uint32(txn.id))
 	return buf
 }
 
-func Decode(txn []byte) MockTxn {
+func Decode(txn []byte) Txn {
 	knownTxnsLock.Lock()
 	defer knownTxnsLock.Unlock()
 
@@ -70,14 +50,14 @@ func Decode(txn []byte) MockTxn {
 	return knownTxns[id]
 }
 
-func ReadSet(txn []byte) []Range {
-	return Decode(txn).reads
+func (txn Txn) ReadSet() []Range {
+	return txn.reads
 }
 
-func WriteSet(txn []byte) []Range {
-	return Decode(txn).writes
+func (txn Txn) WriteSet() []Range {
+	return txn.writes
 }
 
-func Execute(txn []byte, reads []kvs.Row) (writes []kvs.Row, aborted bool) {
-	return Decode(txn).execute(reads)
+func (txn Txn) Execute(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
+	return txn.execute(reads)
 }

@@ -2,7 +2,7 @@ package sequencer
 
 import (
 	"bytes"
-	"encoding/gob"
+	"encoding/binary"
 	"sync"
 	"time"
 
@@ -20,62 +20,55 @@ type Slot struct {
 	counter      *timer.Timer
 	recentBuffer struct {
 		since, until int64
-		txns         []Txn
+		txns         []OrderedTxn
 	}
 }
 
 // Connect to the backing key-value store
 func Connect(store kvs.Table, slot byte, checkpoint int64) *Slot {
 	return &Slot{
-		txns:    mocks.Mem(),
+		txns:    mocks.Kvs(),
 		slot:    slot,
 		counter: timer.New(slot, checkpoint),
 	}
 }
 
-// Txn is a single transaction that has been placed into the log
-type Txn struct {
-	Number        int64
-	Reads, Writes []txns.Range
-	Serialized    []byte
+// TODO rename OrderedTxn
+// OrderedTxn is a single transaction that has been placed into the log
+type OrderedTxn struct {
+	txns.Txn
+	Number int64
 }
 
-func encodeTxn(txn Txn) []byte {
-	buffer := bytes.Buffer{}
-	encode := gob.NewEncoder(&buffer)
-	err := encode.Encode(&txn)
-	if err != nil {
-		panic(err)
-	}
-	return buffer.Bytes()
+func encodeOrderedTxn(txn OrderedTxn) []byte {
+	buf := new(bytes.Buffer)
+	binary.Write(buf, binary.LittleEndian, txn.Number)
+	binary.Write(buf, binary.LittleEndian, txn.Encode())
+	return buf.Bytes()
 }
 
-func decodeTxn(serialized []byte) Txn {
-	var txn Txn
-	decode := gob.NewDecoder(bytes.NewReader(serialized))
-	err := decode.Decode(&txn)
-	if err != nil {
-		panic(err)
-	}
+func decodeOrderedTxn(serialized []byte) OrderedTxn {
+	var txn OrderedTxn
+	buf := bytes.NewReader(serialized)
+	binary.Read(buf, binary.LittleEndian, &txn.Number)
+	txn.Txn = txns.Decode(serialized[8:])
 	return txn
 }
 
 // Submit a single transaction for addition to the log
-func (s *Slot) Submit(serializedTxn []byte) Txn {
+func (s *Slot) Submit(txn txns.Txn) OrderedTxn {
 	s.Lock()
 	defer s.Unlock()
 
 	number := s.counter.Tick()
 	key := timer.Key(number)
-	txn := Txn{
-		Number:     number,
-		Reads:      txns.ReadSet(serializedTxn),
-		Writes:     txns.WriteSet(serializedTxn),
-		Serialized: serializedTxn,
+	next := OrderedTxn{
+		Number: number,
+		Txn:    txn,
 	}
-	value := encodeTxn(txn)
+	value := encodeOrderedTxn(next)
 	s.txns.Put(key, value, number)
-	return txn
+	return next
 }
 
 func rangeContainsAny(fromKey, untilKey []byte, writes []txns.Range) bool {
@@ -89,7 +82,7 @@ func rangeContainsAny(fromKey, untilKey []byte, writes []txns.Range) bool {
 }
 
 // Slice a batch of recent transactions based on transaction and key ranges.
-func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []Txn {
+func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []OrderedTxn {
 	// Wait for untilTxn to pass.
 	// Once untilTxn has passed, it's impossible for a new transaction to enter the time window [sinceTxn, untilTxn).
 	for timer.Now(s.slot) < untilTxn {
@@ -108,17 +101,17 @@ func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []Txn {
 		rows := s.txns.Scan(sinceKey, untilKey, untilTxn)
 		s.recentBuffer.since = sinceTxn
 		s.recentBuffer.until = untilTxn
-		s.recentBuffer.txns = make([]Txn, len(rows))
+		s.recentBuffer.txns = make([]OrderedTxn, len(rows))
 		for i, row := range rows {
-			txn := decodeTxn(row.Value)
+			txn := decodeOrderedTxn(row.Value)
 			s.recentBuffer.txns[i] = txn
 		}
 	}
 
 	// Select transactions in recentBuffer that match key range [fromKey, untilKey)
-	filterTxns := []Txn{}
+	filterTxns := []OrderedTxn{}
 	for _, txn := range s.recentBuffer.txns {
-		writes := txns.WriteSet(txn.Serialized)
+		writes := txn.WriteSet()
 		if rangeContainsAny(fromKey, untilKey, writes) {
 			filterTxns = append(filterTxns, txn)
 		}

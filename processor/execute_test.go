@@ -46,7 +46,7 @@ func get(part *Partition, k []byte, version int64) kvs.Row {
 
 func TestSingleUpdate(t *testing.T) {
 	checkpoint := timer.Now(0)
-	store := mocks.Mem()
+	store := mocks.Kvs()
 	// Create sequencers
 	slots := []*sequencer.Slot{
 		sequencer.Connect(store, 0, checkpoint),
@@ -57,7 +57,7 @@ func TestSingleUpdate(t *testing.T) {
 	// Prepopulate
 	store.Put(k("a"), k("a"), checkpoint)
 	// Submit one transaction
-	mock := txns.NewMock(conflicts("a", "b"), conflicts("a", "b"), func(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
+	mock := txns.New(conflicts("a", "b"), conflicts("a", "b"), func(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
 		writes = []kvs.Row{
 			kvs.Row{
 				Key:   k("a"),

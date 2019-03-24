@@ -32,22 +32,22 @@ func conflicts(ss ...string) []txns.Range {
 
 func TestPutAndGet(t *testing.T) {
 	checkpoint := timer.Now(0)
-	var txnA = txns.NewMock(
+	var txnA = txns.New(
 		conflicts("a", "b"),
 		conflicts("a", "b"),
 		func(reads []kvs.Row) (writes []kvs.Row, aborts bool) { return },
 	)
-	var txnB = txns.NewMock(
+	var txnB = txns.New(
 		conflicts("b", "c"),
 		conflicts("b", "c"),
 		func(reads []kvs.Row) (writes []kvs.Row, aborts bool) { return },
 	)
-	var txnC = txns.NewMock(
+	var txnC = txns.New(
 		conflicts("c", "d"),
 		conflicts("c", "d"),
 		func(reads []kvs.Row) (writes []kvs.Row, aborts bool) { return },
 	)
-	slot := Connect(mocks.Mem(), 1, checkpoint)
+	slot := Connect(mocks.Kvs(), 1, checkpoint)
 	// Submit 3 txns
 	start := slot.Submit(txnA).Number
 	slot.Submit(txnB)
@@ -74,9 +74,9 @@ func doNothing(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
 
 func submitTxns(t *testing.T, slot *Slot) {
 	for i := 0; i < 100; i++ {
-		a := slot.Submit(txns.NewMock(conflicts("a", "b"), conflicts("a", "b"), doNothing))
-		b := slot.Submit(txns.NewMock(conflicts("b", "c"), conflicts("b", "c"), doNothing))
-		c := slot.Submit(txns.NewMock(conflicts("c", "d"), conflicts("c", "d"), doNothing))
+		a := slot.Submit(txns.New(conflicts("a", "b"), conflicts("a", "b"), doNothing))
+		b := slot.Submit(txns.New(conflicts("b", "c"), conflicts("b", "c"), doNothing))
+		c := slot.Submit(txns.New(conflicts("c", "d"), conflicts("c", "d"), doNothing))
 		t.Log("submit\t", a.Number, b.Number, c.Number)
 		time.Sleep(1 * 1000 * 1000)
 	}
@@ -105,14 +105,14 @@ func sliceTxns(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 
 func TestReadBatches(t *testing.T) {
 	checkpoint := timer.Now(0) / 1000000 * 1000000
-	slot := Connect(mocks.Mem(), 1, checkpoint)
+	slot := Connect(mocks.Kvs(), 1, checkpoint)
 	go submitTxns(t, slot)
 	sliceTxns(t, slot, checkpoint, 300)
 }
 
 func TestManyClients(t *testing.T) {
 	checkpoint := timer.Now(0)
-	slot := Connect(mocks.Mem(), 1, checkpoint)
+	slot := Connect(mocks.Kvs(), 1, checkpoint)
 	for i := 0; i < 5; i++ {
 		go submitTxns(t, slot)
 	}

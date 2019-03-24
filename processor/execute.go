@@ -10,7 +10,7 @@ import (
 )
 
 type pendingTxn struct {
-	txn                sequencer.Txn
+	sequencer.OrderedTxn
 	remoteReads        chan []kvs.Row
 	abortedByConflicts chan bool
 }
@@ -32,7 +32,7 @@ func doRemoteConflict(part *Partition, sinceTxn, untilTxn int64, reads []txns.Ra
 	for _, batch := range part.batches(sinceTxn, untilTxn) {
 		for _, txn := range batch {
 			if sinceTxn <= txn.Number && txn.Number < untilTxn {
-				if txns.Overlaps(reads, txn.Writes) {
+				if txns.Overlaps(reads, txn.WriteSet()) {
 					parallel <- true
 					return
 				}
@@ -42,14 +42,14 @@ func doRemoteConflict(part *Partition, sinceTxn, untilTxn int64, reads []txns.Ra
 	parallel <- false
 }
 
-func (part *Partition) checkConflicts(txn sequencer.Txn, abortedByConflicts chan bool) {
+func (part *Partition) checkConflicts(txn sequencer.OrderedTxn, abortedByConflicts chan bool) {
 	// Read remote partitions asynchronously and in parallel
 	since, until := txn.Number-timer.TxnDurationNs, txn.Number
 	parallel := make(chan bool)
 	forks := 0
 	for _, part := range part.partitions {
-		if part.overlapsAny(txn.Reads) {
-			go doRemoteConflict(part, since, until, txn.Reads, parallel)
+		if part.overlapsAny(txn.ReadSet()) {
+			go doRemoteConflict(part, since, until, txn.ReadSet(), parallel)
 			forks++
 		}
 	}
@@ -67,12 +67,12 @@ func doRemoteRead(part *Partition, key txns.Range, version int64, parallel chan 
 	parallel <- part.slice(key.Since, key.Until, version)
 }
 
-func (part *Partition) collectRemoteReads(txn sequencer.Txn, remoteReads chan []kvs.Row) {
+func (part *Partition) collectRemoteReads(txn sequencer.OrderedTxn, remoteReads chan []kvs.Row) {
 	// Read remote partitions asynchronously and in parallel
 	version := txn.Number - timer.TxnDurationNs
 	parallel := make(chan []kvs.Row)
 	forks := 0
-	for _, key := range txn.Reads {
+	for _, key := range txn.ReadSet() {
 		for _, part := range part.partitions {
 			if part.overlaps(key) {
 				go doRemoteRead(part, key, version, parallel)
@@ -99,7 +99,7 @@ func (part *Partition) execute(txn *pendingTxn) {
 	reads := <-txn.remoteReads
 	// Execute transaction logic.
 	// This is the rate-limiting step!
-	writes, abortedByData := txns.Execute(txn.txn.Serialized, reads)
+	writes, abortedByData := txn.Execute(reads)
 	if abortedByData {
 		return
 	}
@@ -107,11 +107,11 @@ func (part *Partition) execute(txn *pendingTxn) {
 	// to durable storage asynchronously.
 	for _, row := range writes {
 		if part.contains(row.Key) {
-			part.store.PutAsync(row.Key, row.Value, txn.txn.Number)
-			part.store.Expire(row.Key, txn.txn.Number-1, time.Now().Add(timer.RetainHistory))
+			part.store.PutAsync(row.Key, row.Value, txn.Number)
+			part.store.Expire(row.Key, txn.Number-1, time.Now().Add(timer.RetainHistory))
 		}
 	}
-	part.progress = txn.txn.Number
+	part.progress = txn.Number
 }
 
 func (part *Partition) startShuffling(checkpoint int64, todo chan *pendingTxn) {
@@ -127,7 +127,7 @@ func (part *Partition) startShuffling(checkpoint int64, todo chan *pendingTxn) {
 			// When the database is under load, this should be long enough for collectRemoteReads(_) to complete,
 			// so when we come back to this transaction it will be ready to execute.
 			todo <- &pendingTxn{
-				txn:                txn,
+				OrderedTxn:         txn,
 				remoteReads:        remoteReads,
 				abortedByConflicts: abortedByConflicts,
 			}
