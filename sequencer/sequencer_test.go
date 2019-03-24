@@ -72,12 +72,12 @@ func doNothing(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
 	return
 }
 
-func submitTxns(slot *Slot) {
+func submitTxns(t *testing.T, slot *Slot) {
 	for i := 0; i < 100; i++ {
 		a := slot.Submit(txns.NewMock(conflicts("a", "b"), conflicts("a", "b"), doNothing))
 		b := slot.Submit(txns.NewMock(conflicts("b", "c"), conflicts("b", "c"), doNothing))
 		c := slot.Submit(txns.NewMock(conflicts("c", "d"), conflicts("c", "d"), doNothing))
-		println("submit\t", a.Number, b.Number, c.Number)
+		t.Log("submit\t", a.Number, b.Number, c.Number)
 		time.Sleep(1 * 1000 * 1000)
 	}
 }
@@ -93,10 +93,10 @@ func sliceTxns(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 		for i, txn := range batch {
 			join[i] = strconv.FormatInt(txn.Number, 10)
 		}
-		println("slice\t", since, "-", until, strings.Join(join, ", "))
+		t.Log("slice\t", since, "-", until, strings.Join(join, ", "))
 		count += len(batch)
 		since = until
-		println("total\t", count)
+		t.Log("total\t", count)
 	}
 	if count < expect {
 		t.Error("counted", count, "txns")
@@ -106,7 +106,7 @@ func sliceTxns(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 func TestReadBatches(t *testing.T) {
 	checkpoint := timer.Now(0) / 1000000 * 1000000
 	slot := Connect(kvsmock.Mem(), 1, checkpoint)
-	go submitTxns(slot)
+	go submitTxns(t, slot)
 	sliceTxns(t, slot, checkpoint, 300)
 }
 
@@ -114,7 +114,7 @@ func TestManyClients(t *testing.T) {
 	checkpoint := timer.Now(0)
 	slot := Connect(kvsmock.Mem(), 1, checkpoint)
 	for i := 0; i < 5; i++ {
-		go submitTxns(slot)
+		go submitTxns(t, slot)
 	}
 	sliceTxns(t, slot, checkpoint, 300*5)
 }
