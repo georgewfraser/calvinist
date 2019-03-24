@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/georgewfraser/hobbes/kvs"
-	"github.com/georgewfraser/hobbes/kvsmock"
+	"github.com/georgewfraser/hobbes/mocks"
 	"github.com/georgewfraser/hobbes/sequencer"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
@@ -46,7 +46,7 @@ func get(part *Partition, k []byte, version int64) kvs.Row {
 
 func TestSingleUpdate(t *testing.T) {
 	checkpoint := timer.Now(0)
-	store := kvsmock.Mem()
+	store := mocks.Mem()
 	// Create sequencers
 	slots := []*sequencer.Slot{
 		sequencer.Connect(store, 0, checkpoint),

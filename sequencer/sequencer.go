@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/georgewfraser/hobbes/kvs"
-	"github.com/georgewfraser/hobbes/kvsmock"
+	"github.com/georgewfraser/hobbes/mocks"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
 )
@@ -27,7 +27,7 @@ type Slot struct {
 // Connect to the backing key-value store
 func Connect(store kvs.Table, slot byte, checkpoint int64) *Slot {
 	return &Slot{
-		txns:    kvsmock.Mem(),
+		txns:    mocks.Mem(),
 		slot:    slot,
 		counter: timer.New(slot, checkpoint),
 	}

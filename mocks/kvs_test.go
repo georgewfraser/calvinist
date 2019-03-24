@@ -1,4 +1,4 @@
-package kvsmock
+package mocks
 
 import (
 	"bytes"

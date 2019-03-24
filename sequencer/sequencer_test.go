@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/georgewfraser/hobbes/kvs"
-	"github.com/georgewfraser/hobbes/kvsmock"
+	"github.com/georgewfraser/hobbes/mocks"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
 )
@@ -47,7 +47,7 @@ func TestPutAndGet(t *testing.T) {
 		conflicts("c", "d"),
 		func(reads []kvs.Row) (writes []kvs.Row, aborts bool) { return },
 	)
-	slot := Connect(kvsmock.Mem(), 1, checkpoint)
+	slot := Connect(mocks.Mem(), 1, checkpoint)
 	// Submit 3 txns
 	start := slot.Submit(txnA).Number
 	slot.Submit(txnB)
@@ -105,14 +105,14 @@ func sliceTxns(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 
 func TestReadBatches(t *testing.T) {
 	checkpoint := timer.Now(0) / 1000000 * 1000000
-	slot := Connect(kvsmock.Mem(), 1, checkpoint)
+	slot := Connect(mocks.Mem(), 1, checkpoint)
 	go submitTxns(t, slot)
 	sliceTxns(t, slot, checkpoint, 300)
 }
 
 func TestManyClients(t *testing.T) {
 	checkpoint := timer.Now(0)
-	slot := Connect(kvsmock.Mem(), 1, checkpoint)
+	slot := Connect(mocks.Mem(), 1, checkpoint)
 	for i := 0; i < 5; i++ {
 		go submitTxns(t, slot)
 	}
