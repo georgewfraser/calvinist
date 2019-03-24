@@ -1,6 +1,7 @@
 package processor
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/georgewfraser/hobbes/kvs"
@@ -28,6 +29,21 @@ func conflicts(ss ...string) []txns.Range {
 	return ranges
 }
 
+func get(part *Partition, k []byte, version int64) kvs.Row {
+	until := make([]byte, len(k))
+	copy(until, k)
+	until[len(until)-1]++
+	rows := part.slice(k, until, version)
+	switch len(rows) {
+	case 0:
+		panic(fmt.Sprint(string(k), "-", string(k), " is empty"))
+	case 1:
+		return rows[0]
+	default:
+		panic(fmt.Sprint(string(k), "-", string(k), " has", len(rows), "rows"))
+	}
+}
+
 func TestSingleUpdate(t *testing.T) {
 	checkpoint := timer.Now(0)
 	store := kvsmock.Mem()
@@ -52,7 +68,7 @@ func TestSingleUpdate(t *testing.T) {
 	})
 	txn := slots[0].Submit(mock)
 	// Wait for transaction to write
-	a := parts[0].get(k("a"), txn.Number)
+	a := get(parts[0], k("a"), txn.Number)
 	if string(a.Value) != "A" {
 		panic("expected A but found " + string(a.Value))
 	}

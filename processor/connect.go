@@ -2,11 +2,11 @@ package processor
 
 import (
 	"bytes"
+	"time"
 
 	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/georgewfraser/hobbes/sequencer"
 	"github.com/georgewfraser/hobbes/timer"
-	"github.com/georgewfraser/hobbes/txns"
 )
 
 // A Partition is a single process that manages a part of the keyspace.
@@ -15,22 +15,18 @@ type Partition struct {
 	fromKey, untilKey []byte
 	slots             []*sequencer.Slot
 	partitions        []*Partition
-	incoming          chan sequencer.Txn
-	pending           queue
+	progress          int64
 }
 
 func (part *Partition) contains(key []byte) bool {
 	return bytes.Compare(part.fromKey, key) <= 0 && bytes.Compare(key, part.untilKey) < 0
 }
 
-func (part *Partition) get(key []byte, version int64) kvs.Row {
-	part.pending.wait(version)
-	return part.store.Get(key, version)
-}
-
-func (part *Partition) scan(key txns.Range, version int64) []kvs.Row {
-	part.pending.wait(version)
-	return part.store.Scan(key.Since, key.Until, version)
+func (part *Partition) slice(fromKey, untilKey []byte, version int64) []kvs.Row {
+	for part.progress < version {
+		time.Sleep(time.Duration(version - part.progress))
+	}
+	return part.store.Scan(fromKey, untilKey, version)
 }
 
 // Connect to the backing key-value store
@@ -41,13 +37,11 @@ func Connect(store kvs.Table, fromKey, untilKey []byte, slots []*sequencer.Slot,
 		untilKey:   untilKey,
 		slots:      slots,
 		partitions: partitions,
-		incoming:   make(chan sequencer.Txn, timer.MaxPendingTxns),
-		pending: queue{
-			progress: checkpoint,
-		},
+		progress:   checkpoint,
 	}
-	go part.startShuffling(checkpoint)
-	go part.startExecuting()
+	todo := make(chan *pendingTxn, timer.PendingTxns)
+	go part.startShuffling(checkpoint, todo)
+	go part.startExecuting(todo)
 
 	return &part
 }

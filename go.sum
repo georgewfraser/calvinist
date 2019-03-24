@@ -1,2 +1,4 @@
+github.com/bunnylang/gofork v0.0.0-20180825202805-3f64bb9750d2 h1:VfzX0uWdPhUdtQovDzDLjTwc1AB0Bj8zFblbThHGqtA=
+github.com/bunnylang/gofork v0.0.0-20180825202805-3f64bb9750d2/go.mod h1:IObuewEqBat81B+m7R7S2sCKYNT2rh+qf+6ONZlpT7E=
 github.com/google/btree v0.0.0-20180813153112-4030bb1f1f0c h1:964Od4U6p2jUkFxvCydnIczKteheJEzHRToSGK3Bnlw=
 github.com/google/btree v0.0.0-20180813153112-4030bb1f1f0c/go.mod h1:lNA+9X1NB3Zf8V7Ke586lFgjr2dZNuvo3lPJSGZ5JPQ=

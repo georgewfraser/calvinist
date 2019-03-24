@@ -17,8 +17,8 @@ const TxnDurationNs = 10 * 1000 * 1000
 // Execution does not include remote reads or conflict detection.
 const TargetExecutionTimeNs = 100 * 1000
 
-// MaxPendingTxns is the maximum number of transactions that can be pending on a single partition.
-const MaxPendingTxns = TxnDurationNs / TargetExecutionTimeNs
+// PendingTxns is the number of transactions that should be pending on a single partition under load.
+const PendingTxns = TxnDurationNs / TargetExecutionTimeNs
 
 // RetainHistory is the length of time we preserve old records so that we can query previous states of the database.
 const RetainHistory = 30 * 24 * time.Hour

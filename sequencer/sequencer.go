@@ -94,7 +94,6 @@ func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []Txn {
 	// Once untilTxn has passed, it's impossible for a new transaction to enter the time window [sinceTxn, untilTxn).
 	for timer.Now(s.slot) < untilTxn {
 		wait := time.Duration(untilTxn - timer.Now(s.slot))
-		println("sleep", wait)
 		time.Sleep(wait)
 	}
 
