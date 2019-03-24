@@ -28,7 +28,7 @@ func (part *Partition) overlapsAny(keys []txns.Range) bool {
 	return false
 }
 
-func (part *Partition) conflicts(sinceTxn, untilTxn int64, reads []txns.Range, parallel chan bool) {
+func doRemoteConflict(part *Partition, sinceTxn, untilTxn int64, reads []txns.Range, parallel chan bool) {
 	for _, batch := range part.batches(sinceTxn, untilTxn) {
 		for _, txn := range batch {
 			if sinceTxn <= txn.Number && txn.Number < untilTxn {
@@ -49,7 +49,7 @@ func (part *Partition) checkConflicts(txn sequencer.Txn, abortedByConflicts chan
 	forks := 0
 	for _, part := range part.partitions {
 		if part.overlapsAny(txn.Reads) {
-			go part.conflicts(since, until, txn.Reads, parallel)
+			go doRemoteConflict(part, since, until, txn.Reads, parallel)
 			forks++
 		}
 	}
@@ -63,7 +63,7 @@ func (part *Partition) checkConflicts(txn sequencer.Txn, abortedByConflicts chan
 	abortedByConflicts <- combined
 }
 
-func (part *Partition) fetchRemoteRead(key txns.Range, version int64, parallel chan []kvs.Row) {
+func doRemoteRead(part *Partition, key txns.Range, version int64, parallel chan []kvs.Row) {
 	parallel <- part.slice(key.Since, key.Until, version)
 }
 
@@ -75,7 +75,7 @@ func (part *Partition) collectRemoteReads(txn sequencer.Txn, remoteReads chan []
 	for _, key := range txn.Reads {
 		for _, part := range part.partitions {
 			if part.overlaps(key) {
-				go part.fetchRemoteRead(key, version, parallel)
+				go doRemoteRead(part, key, version, parallel)
 				forks++
 			}
 		}
