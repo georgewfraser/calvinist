@@ -5,14 +5,15 @@ import (
 
 	"github.com/Azure/golua/lua"
 	"github.com/Azure/golua/std"
-	"github.com/georgewfraser/hobbes/kvs"
 )
 
+type Row struct {
+	Key, Value lua.Value
+}
+
 type pseudoTable struct {
-	reads   map[lua.Value]lua.Value
-	writes  []kvs.Row
-	state   *lua.State
-	version int64
+	reads  map[lua.Value]lua.Value
+	writes *[]Row
 }
 
 func (table *pseudoTable) Index(key lua.Value) (lua.Value, error) {
@@ -25,10 +26,9 @@ func (table *pseudoTable) Index(key lua.Value) (lua.Value, error) {
 
 func (table *pseudoTable) SetIndex(key, value lua.Value) error {
 	// Buffered writes will get flushed if transaction commits
-	table.writes = append(table.writes, kvs.Row{
-		Key:      key,
-		Value:    value,
-		Modified: table.version,
+	*table.writes = append(*table.writes, Row{
+		Key:   key,
+		Value: value,
 	})
 	// Modify in-memory copy of readset, so that I read my own writes
 	table.reads[key] = value
@@ -36,47 +36,33 @@ func (table *pseudoTable) SetIndex(key, value lua.Value) error {
 	return nil
 }
 
-func execute(src string, reads map[lua.Value]lua.Value) (writes []kvs.Row, aborted bool) {
+func asMap(reads []Row) map[lua.Value]lua.Value {
+	acc := map[lua.Value]lua.Value{}
+	for _, row := range reads {
+		acc[row.Key] = row.Value
+	}
+	return acc
+}
+
+func execute(src string, reads []Row) ([]Row, bool) {
+	// Create a new interpreter
 	state := lua.NewState(lua.WithTrace(false), lua.WithVerbose(false))
 	defer state.Close()
 	std.Open(state)
 	// Create a single table named 'Test'
+	var writes []Row
 	test := pseudoTable{
-		reads: reads,
-		state: state,
+		reads:  asMap(reads),
+		writes: &writes,
 	}
 	state.Push(&test)
 	state.SetGlobal("Test")
+	// Execute against the tables in the read set
 	err := state.ExecText(src)
 	if err != nil {
 		panic(err)
 	}
-	return test.writes, false
-}
-
-func Simple(value interface{}) lua.Value {
-	switch value := value.(type) {
-	case float64:
-		return lua.Float(value)
-	case float32:
-		return lua.Float(float64(value))
-	case string:
-		return lua.String(value)
-	case int64:
-		return lua.Int(value)
-	case int32:
-		return lua.Int(int64(value))
-	case int:
-		return lua.Int(int64(value))
-	case bool:
-		return lua.Bool(value)
-	case lua.Value:
-		return value
-	case nil:
-		return lua.Nil(1)
-	default:
-		panic(fmt.Sprint(value, "is not Simple"))
-	}
+	return writes, false
 }
 
 const ReadWriteAB = `Test["a"] = "A"; Test["b"] = "B"; print(Test["a"]); print(Test["b"])`
@@ -90,29 +76,29 @@ func analyzeReads(src string) []Range {
 	case ReadWriteAB:
 		return []Range{
 			Range{
-				Since: Simple("a"),
-				Until: Simple("c"),
+				Since: lua.String("a"),
+				Until: lua.String("c"),
 			},
 		}
 	case ReadWriteBC:
 		return []Range{
 			Range{
-				Since: Simple("b"),
-				Until: Simple("d"),
+				Since: lua.String("b"),
+				Until: lua.String("d"),
 			},
 		}
 	case ReadWriteCD:
 		return []Range{
 			Range{
-				Since: Simple("c"),
-				Until: Simple("e"),
+				Since: lua.String("c"),
+				Until: lua.String("e"),
 			},
 		}
 	case Hello:
 		return []Range{
 			Range{
-				Since: Simple("a"),
-				Until: Simple("b"),
+				Since: lua.String("a"),
+				Until: lua.String("b"),
 			},
 		}
 	default:

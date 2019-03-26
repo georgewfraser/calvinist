@@ -1,12 +1,16 @@
 package txns
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Azure/golua/lua"
+)
 
 func TestOverlaps(t *testing.T) {
-	a := Simple("a")
-	b := Simple("b")
-	c := Simple("c")
-	d := Simple("d")
+	a := lua.String("a")
+	b := lua.String("b")
+	c := lua.String("c")
+	d := lua.String("d")
 	if !(Range{Since: a, Until: b}).Overlaps(Range{Since: a, Until: b}) {
 		t.Fail()
 	}

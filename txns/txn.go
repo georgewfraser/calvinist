@@ -1,10 +1,5 @@
 package txns
 
-import (
-	"github.com/Azure/golua/lua"
-	"github.com/georgewfraser/hobbes/kvs"
-)
-
 // Txn is a transaction that can analyzed and executed deterministically.
 type Txn struct {
 	src           string
@@ -39,11 +34,6 @@ func (txn Txn) Writes() []Range {
 	return txn.writes
 }
 
-// TODO use map[lua.Value]lua.Value instead of []kvs.Row
-func (txn Txn) Execute(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
-	readsm := map[lua.Value]lua.Value{}
-	for _, row := range reads {
-		readsm[row.Key] = row.Value
-	}
-	return execute(txn.src, readsm)
+func (txn Txn) Execute(reads []Row) (writes []Row, aborted bool) {
+	return execute(txn.src, reads)
 }
