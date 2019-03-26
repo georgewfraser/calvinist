@@ -4,16 +4,13 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/Azure/golua/lua"
 	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/georgewfraser/hobbes/mocks"
 	"github.com/georgewfraser/hobbes/sequencer"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
 )
-
-func k(s string) []byte {
-	return []byte(s)
-}
 
 func conflicts(ss ...string) []txns.Range {
 	if len(ss)%2 != 0 {
@@ -22,18 +19,16 @@ func conflicts(ss ...string) []txns.Range {
 	ranges := make([]txns.Range, len(ss)/2)
 	for i := 0; i < len(ss); i += 2 {
 		ranges[i/2] = txns.Range{
-			Since: []byte(ss[i]),
-			Until: []byte(ss[i+1]),
+			Since: lua.String(ss[i]),
+			Until: lua.String(ss[i+1]),
 		}
 	}
 	return ranges
 }
 
-func get(part *Partition, k []byte, version int64) kvs.Row {
-	until := make([]byte, len(k))
-	copy(until, k)
-	until[len(until)-1]++
-	rows := part.slice(k, until, version)
+func get(part *Partition, k string, version int64) kvs.Row {
+	until := k + " "
+	rows := part.slice(lua.String(k), lua.String(until), version)
 	switch len(rows) {
 	case 0:
 		panic(fmt.Sprint(string(k), "-", string(k), " is empty"))
@@ -53,23 +48,15 @@ func TestSingleUpdate(t *testing.T) {
 	}
 	// Create processors
 	parts := []*Partition{nil}
-	parts[0] = Connect(store, k("a"), k("z"), slots, parts, checkpoint)
+	parts[0] = Connect(store, lua.String("a"), lua.String("z"), slots, parts, checkpoint)
 	// Prepopulate
-	store.Put(k("a"), k("a"), checkpoint)
+	store.Put(lua.String("a"), lua.String("a"), checkpoint)
 	// Submit one transaction
-	mock := txns.New(conflicts("a", "b"), conflicts("a", "b"), func(reads []kvs.Row) (writes []kvs.Row, aborted bool) {
-		writes = []kvs.Row{
-			kvs.Row{
-				Key:   k("a"),
-				Value: k("A"),
-			},
-		}
-		return
-	})
+	mock := txns.New(txns.ReadWriteAB)
 	txn := slots[0].Submit(mock)
 	// Wait for transaction to write
-	a := get(parts[0], k("a"), txn.Number)
-	if string(a.Value) != "A" {
-		panic("expected A but found " + string(a.Value))
+	a := get(parts[0], "a", txn.Number)
+	if string(a.Value.(lua.String)) != "A" {
+		t.Error("expected A but found " + string(a.Value.(lua.String)))
 	}
 }

@@ -1,13 +1,13 @@
 package sequencer
 
 import (
-	"encoding/base64"
 	"encoding/gob"
 	"flag"
 	"log"
 	"net/http"
 	"strconv"
 
+	"github.com/Azure/golua/lua"
 	"github.com/georgewfraser/hobbes/mocks"
 	"github.com/georgewfraser/hobbes/timer"
 )
@@ -31,18 +31,18 @@ func (s *Slot) handler(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		fromKey, err := base64.StdEncoding.DecodeString(query.Get("fromKey"))
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		fromKey := query.Get("fromKey")
+		if fromKey == "" {
+			http.Error(w, "missing fromKey", http.StatusBadRequest)
 			return
 		}
-		untilKey, err := base64.StdEncoding.DecodeString(query.Get("untilKey"))
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		untilKey := query.Get("untilKey")
+		if untilKey == "" {
+			http.Error(w, "missing untilKey", http.StatusBadRequest)
 			return
 		}
 		// Fetch a batch of recent transactions
-		batch := s.Slice(sinceTxn, untilTxn, fromKey, untilKey)
+		batch := s.Slice(sinceTxn, untilTxn, lua.String(fromKey), lua.String(untilKey))
 		// Write the batch to the response
 		w.Header().Set("Content-Type", "application/x-gob")
 		encode := gob.NewEncoder(w)

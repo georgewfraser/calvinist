@@ -1,10 +1,11 @@
 package timer
 
 import (
-	"bytes"
-	"encoding/base64"
 	"testing"
 	"time"
+
+	"github.com/Azure/golua/lua"
+	"github.com/georgewfraser/hobbes/txns"
 )
 
 func txn(slot byte, ticks int64) int64 {
@@ -12,9 +13,9 @@ func txn(slot byte, ticks int64) int64 {
 }
 
 func TestDistinctKeys(t *testing.T) {
-	distincts := map[string]bool{}
+	distincts := map[int64]bool{}
 	for i := int64(0); i < 100*1000; i++ {
-		key := base64.StdEncoding.EncodeToString(Key(i))
+		key := int64(Key(i).(lua.Int))
 		if distincts[key] {
 			t.Error(key, "is already present")
 		}
@@ -27,7 +28,7 @@ func TestKeyOrder(t *testing.T) {
 		now := Now(slot)
 		before := Key(txn(slot, now))
 		after := Key(txn(slot, now+1))
-		if bytes.Compare(before, after) >= 0 {
+		if !txns.Less(before, after) {
 			t.Fail()
 		}
 	}

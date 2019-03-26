@@ -3,10 +3,10 @@ package txns
 import "testing"
 
 func TestOverlaps(t *testing.T) {
-	a := []byte("a")
-	b := []byte("b")
-	c := []byte("c")
-	d := []byte("d")
+	a := Simple("a")
+	b := Simple("b")
+	c := Simple("c")
+	d := Simple("d")
 	if !(Range{Since: a, Until: b}).Overlaps(Range{Since: a, Until: b}) {
 		t.Fail()
 	}

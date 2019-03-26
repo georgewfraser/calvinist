@@ -1,38 +1,32 @@
 package mocks
 
 import (
-	"bytes"
 	"time"
 
+	"github.com/Azure/golua/lua"
 	"github.com/georgewfraser/hobbes/kvs"
+	"github.com/georgewfraser/hobbes/txns"
 	"github.com/google/btree"
 )
 
 type row struct {
-	key     []byte
+	key     lua.Value
 	version int64
-	value   []byte
+	value   lua.Value
 }
 
 func (r row) Less(s btree.Item) bool {
-	switch bytes.Compare(r.key, s.(row).key) {
-	case -1:
-		return true
-	case 0:
-		return r.version < s.(row).version
-	default:
-		return false
-	}
+	return txns.Less(r.key, s.(row).key)
 }
 
 type table struct {
 	rows *btree.BTree
 }
 
-func (t *table) Get(key []byte, version int64) kvs.Row {
+func (t *table) Get(key lua.Value, version int64) kvs.Row {
 	var last row
 	t.rows.AscendGreaterOrEqual(row{key: key, version: 0}, func(i btree.Item) bool {
-		if !bytes.Equal(i.(row).key, key) {
+		if i.(row).key != key {
 			return false
 		}
 		if i.(row).version <= version {
@@ -47,14 +41,14 @@ func (t *table) Get(key []byte, version int64) kvs.Row {
 	}
 }
 
-func (t *table) Scan(fromKey, untilKey []byte, version int64) []kvs.Row {
+func (t *table) Scan(fromKey, untilKey lua.Value, version int64) []kvs.Row {
 	current := row{
 		key:     fromKey,
 		version: 0,
 		value:   nil,
 	}
 	filter := []kvs.Row{}
-	emit := func(newKey []byte) {
+	emit := func(newKey lua.Value) {
 		if current.value != nil {
 			filter = append(filter, kvs.Row{
 				Key:      current.key,
@@ -67,7 +61,7 @@ func (t *table) Scan(fromKey, untilKey []byte, version int64) []kvs.Row {
 	}
 	t.rows.AscendRange(row{key: fromKey, version: 0}, row{key: untilKey, version: 0}, func(i btree.Item) bool {
 		// Encountered new key
-		if !bytes.Equal(i.(row).key, current.key) {
+		if i.(row).key != current.key {
 			emit(i.(row).key)
 		}
 		if i.(row).version <= version {
@@ -79,7 +73,7 @@ func (t *table) Scan(fromKey, untilKey []byte, version int64) []kvs.Row {
 	return filter
 }
 
-func (t *table) Put(key, value []byte, version int64) {
+func (t *table) Put(key, value lua.Value, version int64) {
 	t.rows.ReplaceOrInsert(row{
 		key:     key,
 		version: version,
@@ -87,15 +81,15 @@ func (t *table) Put(key, value []byte, version int64) {
 	})
 }
 
-func (t *table) PutAsync(key, value []byte, version int64) {
+func (t *table) PutAsync(key, value lua.Value, version int64) {
 	t.Put(key, value, version)
 }
 
-func (t *table) Delete(key []byte, version int64) {
+func (t *table) Delete(key lua.Value, version int64) {
 	t.Put(key, nil, version)
 }
 
-func (t *table) Expire(key []byte, version int64, time time.Time) {
+func (t *table) Expire(key lua.Value, version int64, time time.Time) {
 	// Nothing to do
 }
 

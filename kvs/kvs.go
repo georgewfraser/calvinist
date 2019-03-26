@@ -1,18 +1,22 @@
 package kvs
 
-import "time"
+import (
+	"time"
+
+	"github.com/Azure/golua/lua"
+)
 
 type Row struct {
-	Key      []byte
+	Key      lua.Value
 	Modified int64
-	Value    []byte
+	Value    lua.Value
 }
 
 type Table interface {
-	Get(key []byte, version int64) Row
-	Scan(fromKey, untilKey []byte, version int64) []Row
-	Put(key, value []byte, version int64)
-	PutAsync(key, value []byte, version int64)
-	Delete(key []byte, version int64)
-	Expire(key []byte, version int64, when time.Time)
+	Get(key lua.Value, version int64) Row
+	Scan(fromKey, untilKey lua.Value, version int64) []Row
+	Put(key, value lua.Value, version int64)
+	PutAsync(key, value lua.Value, version int64)
+	Delete(key lua.Value, version int64)
+	Expire(key lua.Value, version int64, when time.Time)
 }

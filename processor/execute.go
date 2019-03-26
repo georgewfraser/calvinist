@@ -32,7 +32,7 @@ func doRemoteConflict(part *Partition, sinceTxn, untilTxn int64, reads []txns.Ra
 	for _, batch := range part.batches(sinceTxn, untilTxn) {
 		for _, txn := range batch {
 			if sinceTxn <= txn.Number && txn.Number < untilTxn {
-				if txns.Overlaps(reads, txn.WriteSet()) {
+				if txns.Overlaps(reads, txn.Writes()) {
 					parallel <- true
 					return
 				}
@@ -48,8 +48,8 @@ func (part *Partition) checkConflicts(txn sequencer.OrderedTxn, abortedByConflic
 	parallel := make(chan bool)
 	forks := 0
 	for _, part := range part.partitions {
-		if part.overlapsAny(txn.ReadSet()) {
-			go doRemoteConflict(part, since, until, txn.ReadSet(), parallel)
+		if part.overlapsAny(txn.Reads()) {
+			go doRemoteConflict(part, since, until, txn.Reads(), parallel)
 			forks++
 		}
 	}
@@ -72,7 +72,7 @@ func (part *Partition) collectRemoteReads(txn sequencer.OrderedTxn, remoteReads 
 	version := txn.Number - timer.TxnDurationNs
 	parallel := make(chan []kvs.Row)
 	forks := 0
-	for _, key := range txn.ReadSet() {
+	for _, key := range txn.Reads() {
 		for _, part := range part.partitions {
 			if part.overlaps(key) {
 				go doRemoteRead(part, key, version, parallel)
