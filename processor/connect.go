@@ -28,7 +28,7 @@ func (part *Partition) slice(fromKey, untilKey lua.Value, version int64) []kvs.R
 	for part.progress < version {
 		time.Sleep(time.Duration(version - part.progress))
 	}
-	return part.store.Scan(fromKey, untilKey, version)
+	return part.store.Range(fromKey, untilKey, version)
 }
 
 // Connect to the backing key-value store

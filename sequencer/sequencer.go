@@ -94,7 +94,7 @@ func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey lua.Value) []Or
 		untilTxn := timer.Ceil(untilTxn, s.slot)
 		sinceKey := timer.Key(sinceTxn)
 		untilKey := timer.Key(untilTxn)
-		rows := s.txns.Scan(sinceKey, untilKey, untilTxn)
+		rows := s.txns.Range(sinceKey, untilKey, untilTxn)
 		s.recentBuffer.since = sinceTxn
 		s.recentBuffer.until = untilTxn
 		s.recentBuffer.txns = make([]OrderedTxn, len(rows))

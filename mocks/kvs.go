@@ -41,7 +41,7 @@ func (t *table) Get(key lua.Value, version int64) kvs.Row {
 	}
 }
 
-func (t *table) Scan(fromKey, untilKey lua.Value, version int64) []kvs.Row {
+func (t *table) Range(fromKey, untilKey lua.Value, version int64) []kvs.Row {
 	current := row{
 		key:     fromKey,
 		version: 0,
