@@ -8,10 +8,12 @@ import (
 )
 
 type Row struct {
+	Table      string
 	Key, Value lua.Value
 }
 
 type pseudoTable struct {
+	name   string
 	reads  map[lua.Value]lua.Value
 	writes *[]Row
 }
@@ -27,6 +29,7 @@ func (table *pseudoTable) Index(key lua.Value) (lua.Value, error) {
 func (table *pseudoTable) SetIndex(key, value lua.Value) error {
 	// Buffered writes will get flushed if transaction commits
 	*table.writes = append(*table.writes, Row{
+		Table: table.name,
 		Key:   key,
 		Value: value,
 	})
@@ -52,6 +55,7 @@ func execute(src string, reads []Row) ([]Row, bool) {
 	// Create a single table named 'Test'
 	var writes []Row
 	test := pseudoTable{
+		name:   "Test",
 		reads:  asMap(reads),
 		writes: &writes,
 	}
