@@ -14,7 +14,7 @@ import (
 // Slot is a single sequencer that writes one slot of the transaction log
 type Slot struct {
 	sync.Mutex
-	txns         kvs.Table
+	txns         kvs.Store
 	slot         byte
 	counter      *timer.Timer
 	recentBuffer struct {
@@ -24,7 +24,7 @@ type Slot struct {
 }
 
 // Connect to the backing key-value store
-func Connect(store kvs.Table, slot byte, checkpoint int64) *Slot {
+func Connect(store kvs.Store, slot byte, checkpoint int64) *Slot {
 	return &Slot{
 		txns:    mocks.Kvs(),
 		slot:    slot,
@@ -32,7 +32,6 @@ func Connect(store kvs.Table, slot byte, checkpoint int64) *Slot {
 	}
 }
 
-// TODO rename OrderedTxn
 // OrderedTxn is a single transaction that has been placed into the log
 type OrderedTxn struct {
 	txns.Txn

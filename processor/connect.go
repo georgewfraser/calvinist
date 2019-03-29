@@ -12,7 +12,7 @@ import (
 
 // A Partition is a single process that manages a part of the keyspace.
 type Partition struct {
-	store             kvs.Table
+	store             kvs.Store
 	fromKey, untilKey lua.Value
 	slots             []*sequencer.Slot
 	partitions        []*Partition
@@ -32,7 +32,7 @@ func (part *Partition) slice(table string, fromKey, untilKey lua.Value, version 
 }
 
 // Connect to the backing key-value store
-func Connect(store kvs.Table, fromKey, untilKey lua.Value, slots []*sequencer.Slot, partitions []*Partition, checkpoint int64) *Partition {
+func Connect(store kvs.Store, fromKey, untilKey lua.Value, slots []*sequencer.Slot, partitions []*Partition, checkpoint int64) *Partition {
 	part := Partition{
 		store:      store,
 		fromKey:    fromKey,

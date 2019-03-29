@@ -19,21 +19,20 @@ func (r row) Less(s btree.Item) bool {
 	return txns.Less(r.key, s.(row).key)
 }
 
-// TODO rename store
-type table struct {
+type store struct {
 	tables map[string]*btree.BTree
 }
 
-func (t *table) table(name string) *btree.BTree {
-	if t.tables[name] == nil {
-		t.tables[name] = btree.New(2)
+func (s *store) table(name string) *btree.BTree {
+	if s.tables[name] == nil {
+		s.tables[name] = btree.New(2)
 	}
-	return t.tables[name]
+	return s.tables[name]
 }
 
-func (t *table) Get(table string, key lua.Value, version int64) kvs.Row {
+func (s *store) Get(table string, key lua.Value, version int64) kvs.Row {
 	var last row
-	t.table(table).AscendGreaterOrEqual(row{key: key, version: 0}, func(i btree.Item) bool {
+	s.table(table).AscendGreaterOrEqual(row{key: key, version: 0}, func(i btree.Item) bool {
 		if i.(row).key != key {
 			return false
 		}
@@ -50,7 +49,7 @@ func (t *table) Get(table string, key lua.Value, version int64) kvs.Row {
 	}
 }
 
-func (t *table) Range(table string, fromKey, untilKey lua.Value, version int64) []kvs.Row {
+func (s *store) Range(table string, fromKey, untilKey lua.Value, version int64) []kvs.Row {
 	current := row{
 		key:     fromKey,
 		version: 0,
@@ -69,7 +68,7 @@ func (t *table) Range(table string, fromKey, untilKey lua.Value, version int64) 
 		current.key = newKey
 		current.value = nil
 	}
-	t.table(table).AscendRange(row{key: fromKey, version: 0}, row{key: untilKey, version: 0}, func(i btree.Item) bool {
+	s.table(table).AscendRange(row{key: fromKey, version: 0}, row{key: untilKey, version: 0}, func(i btree.Item) bool {
 		// Encountered new key
 		if i.(row).key != current.key {
 			emit(i.(row).key)
@@ -83,29 +82,29 @@ func (t *table) Range(table string, fromKey, untilKey lua.Value, version int64) 
 	return filter
 }
 
-func (t *table) Put(table string, key, value lua.Value, version int64) {
-	t.table(table).ReplaceOrInsert(row{
+func (s *store) Put(table string, key, value lua.Value, version int64) {
+	s.table(table).ReplaceOrInsert(row{
 		key:     key,
 		version: version,
 		value:   value,
 	})
 }
 
-func (t *table) PutAsync(table string, key, value lua.Value, version int64) {
-	t.Put(table, key, value, version)
+func (s *store) PutAsync(table string, key, value lua.Value, version int64) {
+	s.Put(table, key, value, version)
 }
 
-func (t *table) Delete(table string, key lua.Value, version int64) {
-	t.Put(table, key, nil, version)
+func (s *store) Delete(table string, key lua.Value, version int64) {
+	s.Put(table, key, nil, version)
 }
 
-func (t *table) Expire(table string, key lua.Value, version int64, time time.Time) {
+func (s *store) Expire(table string, key lua.Value, version int64, time time.Time) {
 	// Nothing to do
 }
 
-// Kvs creates an in-memory mock implementation of `kvs.Table`.
-func Kvs() kvs.Table {
-	return &table{
+// Kvs creates an in-memory mock implementation of `kvs.Store`.
+func Kvs() kvs.Store {
+	return &store{
 		tables: map[string]*btree.BTree{},
 	}
 }

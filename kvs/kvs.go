@@ -14,9 +14,8 @@ type Row struct {
 	Value    lua.Value
 }
 
-// TODO rename Store
-// Table is an interface to a single table of a multiversion key-value store.
-type Table interface {
+// Store is an interface to a multiversion key-value store.
+type Store interface {
 	Get(table string, key lua.Value, version int64) Row
 	Range(table string, fromKey, untilKey lua.Value, version int64) []Row
 	Put(table string, key, value lua.Value, version int64)
