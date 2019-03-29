@@ -24,11 +24,11 @@ func (part *Partition) contains(key lua.Value) bool {
 	return txns.LessEq(part.fromKey, key) && txns.Less(key, part.untilKey)
 }
 
-func (part *Partition) slice(fromKey, untilKey lua.Value, version int64) []kvs.Row {
+func (part *Partition) slice(table string, fromKey, untilKey lua.Value, version int64) []kvs.Row {
 	for part.progress < version {
 		time.Sleep(time.Duration(version - part.progress))
 	}
-	return part.store.Range(fromKey, untilKey, version)
+	return part.store.Range(table, fromKey, untilKey, version)
 }
 
 // Connect to the backing key-value store

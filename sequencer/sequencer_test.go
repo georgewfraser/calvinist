@@ -34,7 +34,7 @@ func TestPutAndGet(t *testing.T) {
 	// Fetch a batch of transactions, including keyspace c
 	batch = slot.Slice(start, finish+timer.MaxSlots, lua.String("a"), lua.String("d"))
 	if len(batch) != 3 {
-		t.Errorf("expected 3 ttransactionsxns but got %d", len(batch))
+		t.Errorf("expected 3 transactions but got %d", len(batch))
 	}
 }
 

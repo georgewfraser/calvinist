@@ -52,15 +52,36 @@ func execute(src string, reads []Row) ([]Row, bool) {
 	state := lua.NewState(lua.WithTrace(false), lua.WithVerbose(false))
 	defer state.Close()
 	std.Open(state)
-	// Create a single table named 'Test'
-	var writes []Row
-	test := pseudoTable{
-		name:   "Test",
-		reads:  asMap(reads),
-		writes: &writes,
+	// Identify all tables in the read and write set
+	distinctTables := map[string]bool{}
+	for _, r := range analyzeReads(src) {
+		distinctTables[r.Table] = true
 	}
-	state.Push(&test)
-	state.SetGlobal("Test")
+	for _, r := range analyzeWrites(src) {
+		distinctTables[r.Table] = true
+	}
+	// Create tables in the global scope
+	var writes []Row
+	globals := map[string]*pseudoTable{}
+	for table := range distinctTables {
+		if table == "" {
+			panic("table name is empty")
+		}
+		globals[table] = &pseudoTable{
+			name:   table,
+			reads:  map[lua.Value]lua.Value{},
+			writes: &writes,
+		}
+	}
+	// Populate tables with reads
+	for _, row := range reads {
+		globals[row.Table].reads[row.Key] = row.Value
+	}
+	// Add tables to global scope
+	for _, table := range globals {
+		state.Push(table)
+		state.SetGlobal(table.name)
+	}
 	// Execute against the tables in the read set
 	err := state.ExecText(src)
 	if err != nil {
@@ -80,6 +101,7 @@ func analyzeReads(src string) []Range {
 	case ReadWriteAB:
 		return []Range{
 			Range{
+				Table: "Test",
 				Since: lua.String("a"),
 				Until: lua.String("c"),
 			},
@@ -87,6 +109,7 @@ func analyzeReads(src string) []Range {
 	case ReadWriteBC:
 		return []Range{
 			Range{
+				Table: "Test",
 				Since: lua.String("b"),
 				Until: lua.String("d"),
 			},
@@ -94,6 +117,7 @@ func analyzeReads(src string) []Range {
 	case ReadWriteCD:
 		return []Range{
 			Range{
+				Table: "Test",
 				Since: lua.String("c"),
 				Until: lua.String("e"),
 			},
@@ -101,6 +125,7 @@ func analyzeReads(src string) []Range {
 	case Hello:
 		return []Range{
 			Range{
+				Table: "Test",
 				Since: lua.String("a"),
 				Until: lua.String("b"),
 			},

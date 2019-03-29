@@ -16,7 +16,7 @@ type pendingTxn struct {
 }
 
 func (part *Partition) overlaps(keys txns.Range) bool {
-	return txns.Range{Since: part.fromKey, Until: part.untilKey}.Overlaps(keys)
+	return txns.Range{Table: keys.Table, Since: part.fromKey, Until: part.untilKey}.Overlaps(keys)
 }
 
 func (part *Partition) overlapsAny(keys []txns.Range) bool {
@@ -63,8 +63,8 @@ func (part *Partition) checkConflicts(txn sequencer.OrderedTxn, abortedByConflic
 	abortedByConflicts <- combined
 }
 
-func doRemoteRead(part *Partition, key txns.Range, version int64, parallel chan []kvs.Row) {
-	parallel <- part.slice(key.Since, key.Until, version)
+func doRemoteRead(part *Partition, keys txns.Range, version int64, parallel chan []kvs.Row) {
+	parallel <- part.slice(keys.Table, keys.Since, keys.Until, version)
 }
 
 func (part *Partition) collectRemoteReads(txn sequencer.OrderedTxn, remoteReads chan []kvs.Row) {
@@ -101,6 +101,7 @@ func (part *Partition) execute(txn *pendingTxn) {
 	rereads := make([]txns.Row, len(reads))
 	for i, row := range reads {
 		rereads[i] = txns.Row{
+			Table: row.Table,
 			Key:   row.Key,
 			Value: row.Value,
 		}
@@ -115,8 +116,8 @@ func (part *Partition) execute(txn *pendingTxn) {
 	// to durable storage asynchronously.
 	for _, row := range writes {
 		if part.contains(row.Key) {
-			part.store.PutAsync(row.Key, row.Value, txn.Number)
-			part.store.Expire(row.Key, txn.Number-1, time.Now().Add(timer.RetainHistory))
+			part.store.PutAsync(row.Table, row.Key, row.Value, txn.Number)
+			part.store.Expire(row.Table, row.Key, txn.Number-1, time.Now().Add(timer.RetainHistory))
 		}
 	}
 	part.progress = txn.Number

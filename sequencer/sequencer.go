@@ -63,13 +63,13 @@ func (s *Slot) Submit(txn txns.Txn) OrderedTxn {
 		Txn:    txn,
 	}
 	value := encodeOrderedTxn(next)
-	s.txns.Put(key, value, number)
+	s.txns.Put("Transactions", key, value, number)
 	return next
 }
 
 func rangeContainsAny(fromKey, untilKey lua.Value, writes []txns.Range) bool {
-	part := txns.Range{Since: fromKey, Until: untilKey}
 	for _, w := range writes {
+		part := txns.Range{Table: w.Table, Since: fromKey, Until: untilKey}
 		if part.Overlaps(w) {
 			return true
 		}
@@ -94,7 +94,7 @@ func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey lua.Value) []Or
 		untilTxn := timer.Ceil(untilTxn, s.slot)
 		sinceKey := timer.Key(sinceTxn)
 		untilKey := timer.Key(untilTxn)
-		rows := s.txns.Range(sinceKey, untilKey, untilTxn)
+		rows := s.txns.Range("Transactions", sinceKey, untilKey, untilTxn)
 		s.recentBuffer.since = sinceTxn
 		s.recentBuffer.until = untilTxn
 		s.recentBuffer.txns = make([]OrderedTxn, len(rows))

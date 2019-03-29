@@ -6,6 +6,7 @@ import (
 
 // Range stores a range of keys.
 type Range struct {
+	Table        string
 	Since, Until lua.Value
 }
 
@@ -73,7 +74,7 @@ func LessEq(x, y lua.Value) bool {
 
 // Overlaps checks if two ranges [x.Since, x.Until) and [y.Since, y.Until) overlap.
 func (x Range) Overlaps(y Range) bool {
-	return Less(x.Since, y.Until) && Less(y.Since, x.Until)
+	return x.Table == y.Table && Less(x.Since, y.Until) && Less(y.Since, x.Until)
 }
 
 // Overlaps checks if any pair of ranges overlaps
