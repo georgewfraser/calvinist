@@ -4,11 +4,12 @@ import (
 	"testing"
 
 	"github.com/Azure/golua/lua"
+	"github.com/georgewfraser/hobbes/kvs"
 )
 
 func TestHello(t *testing.T) {
-	reads := []Row{
-		Row{
+	reads := []kvs.Row{
+		kvs.Row{
 			Table: "Test",
 			Key:   lua.String("a"),
 			Value: lua.Int(1),

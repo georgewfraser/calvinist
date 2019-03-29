@@ -5,17 +5,13 @@ import (
 
 	"github.com/Azure/golua/lua"
 	"github.com/Azure/golua/std"
+	"github.com/georgewfraser/hobbes/kvs"
 )
-
-type Row struct {
-	Table      string
-	Key, Value lua.Value
-}
 
 type pseudoTable struct {
 	name   string
 	reads  map[lua.Value]lua.Value
-	writes *[]Row
+	writes *[]kvs.Row
 }
 
 func (table *pseudoTable) Index(key lua.Value) (lua.Value, error) {
@@ -28,10 +24,11 @@ func (table *pseudoTable) Index(key lua.Value) (lua.Value, error) {
 
 func (table *pseudoTable) SetIndex(key, value lua.Value) error {
 	// Buffered writes will get flushed if transaction commits
-	*table.writes = append(*table.writes, Row{
-		Table: table.name,
-		Key:   key,
-		Value: value,
+	*table.writes = append(*table.writes, kvs.Row{
+		Table:    table.name,
+		Key:      key,
+		Value:    value,
+		Modified: -1,
 	})
 	// Modify in-memory copy of readset, so that I read my own writes
 	table.reads[key] = value
@@ -39,7 +36,7 @@ func (table *pseudoTable) SetIndex(key, value lua.Value) error {
 	return nil
 }
 
-func asMap(reads []Row) map[lua.Value]lua.Value {
+func asMap(reads []kvs.Row) map[lua.Value]lua.Value {
 	acc := map[lua.Value]lua.Value{}
 	for _, row := range reads {
 		acc[row.Key] = row.Value
@@ -47,7 +44,7 @@ func asMap(reads []Row) map[lua.Value]lua.Value {
 	return acc
 }
 
-func execute(src string, reads []Row) ([]Row, bool) {
+func execute(src string, reads []kvs.Row) ([]kvs.Row, bool) {
 	// Create a new interpreter
 	state := lua.NewState(lua.WithTrace(false), lua.WithVerbose(false))
 	defer state.Close()
@@ -61,7 +58,7 @@ func execute(src string, reads []Row) ([]Row, bool) {
 		distinctTables[r.Table] = true
 	}
 	// Create tables in the global scope
-	var writes []Row
+	var writes []kvs.Row
 	globals := map[string]*pseudoTable{}
 	for table := range distinctTables {
 		if table == "" {

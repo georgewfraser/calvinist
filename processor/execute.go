@@ -97,18 +97,9 @@ func (part *Partition) execute(txn *pendingTxn) {
 	// Because of the delay between the read version and the write version,
 	// they should already have arrived and this should rarely block.
 	reads := <-txn.remoteReads
-	// TODO upstream?
-	rereads := make([]txns.Row, len(reads))
-	for i, row := range reads {
-		rereads[i] = txns.Row{
-			Table: row.Table,
-			Key:   row.Key,
-			Value: row.Value,
-		}
-	}
 	// Execute transaction logic.
 	// This is the rate-limiting step!
-	writes, abortedByData := txn.Execute(rereads)
+	writes, abortedByData := txn.Execute(reads)
 	if abortedByData {
 		return
 	}
