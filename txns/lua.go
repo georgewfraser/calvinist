@@ -1,37 +1,52 @@
 package txns
 
 import (
-	"fmt"
-
 	"github.com/Azure/golua/lua"
 	"github.com/Azure/golua/std"
 	"github.com/georgewfraser/hobbes/kvs"
 )
 
-type pseudoTable struct {
-	name   string
-	reads  map[lua.Value]lua.Value
+// Read allows an executing transaction to get values from a backing key-value store.
+type Read interface {
+	Get(table string, key lua.Value) lua.Value
+	Range(table string, since, until lua.Value) []kvs.Row
+}
+
+type global struct {
+	state  *lua.State
+	read   Read
 	writes *[]kvs.Row
 }
 
-func (table *pseudoTable) Index(key lua.Value) (lua.Value, error) {
-	value, present := table.reads[key]
-	if !present {
-		panic(fmt.Sprint("key", key, "not present"))
+func (g global) Index(key lua.Value) (lua.Value, error) {
+	goTable := &table{
+		name:   key.String(),
+		global: g,
 	}
+	luaTable := lua.ValueOf(g.state, goTable)
+	return luaTable, nil
+}
+
+type table struct {
+	name   string
+	global global
+}
+
+func (table *table) Index(key lua.Value) (lua.Value, error) {
+	value := table.global.read.Get(table.name, key)
 	return value, nil
 }
 
-func (table *pseudoTable) SetIndex(key, value lua.Value) error {
+func (table *table) SetIndex(key, value lua.Value) error {
 	// Buffered writes will get flushed if transaction commits
-	*table.writes = append(*table.writes, kvs.Row{
+	*table.global.writes = append(*table.global.writes, kvs.Row{
 		Table:    table.name,
 		Key:      key,
 		Value:    value,
 		Modified: -1,
 	})
 	// Modify in-memory copy of readset, so that I read my own writes
-	table.reads[key] = value
+	// TODO
 
 	return nil
 }
@@ -44,41 +59,22 @@ func asMap(reads []kvs.Row) map[lua.Value]lua.Value {
 	return acc
 }
 
-func execute(src string, reads []kvs.Row) ([]kvs.Row, bool) {
+// Execute runs a lua transaction against a key-value store.
+func Execute(src string, read Read) ([]kvs.Row, bool) {
 	// Create a new interpreter
 	state := lua.NewState(lua.WithTrace(false), lua.WithVerbose(false))
 	defer state.Close()
 	std.Open(state)
-	// Identify all tables in the read and write set
-	distinctTables := map[string]bool{}
-	for _, r := range analyzeReads(src) {
-		distinctTables[r.Table] = true
-	}
-	for _, r := range analyzeWrites(src) {
-		distinctTables[r.Table] = true
-	}
 	// Create tables in the global scope
 	var writes []kvs.Row
-	globals := map[string]*pseudoTable{}
-	for table := range distinctTables {
-		if table == "" {
-			panic("table name is empty")
-		}
-		globals[table] = &pseudoTable{
-			name:   table,
-			reads:  map[lua.Value]lua.Value{},
-			writes: &writes,
-		}
-	}
-	// Populate tables with reads
-	for _, row := range reads {
-		globals[row.Table].reads[row.Key] = row.Value
-	}
-	// Add tables to global scope
-	for _, table := range globals {
-		state.Push(table)
-		state.SetGlobal(table.name)
-	}
+	// state.PushGlobals()
+	state.Push(global{
+		state:  state,
+		read:   read,
+		writes: &writes,
+	})
+	state.SetGlobal("globals")
+	state.ExecText(`setmetatable(_G, getmetatable(globals))`)
 	// Execute against the tables in the read set
 	err := state.ExecText(src)
 	if err != nil {
@@ -92,7 +88,7 @@ const ReadWriteBC = `Test["b"] = "B"; Test["c"] = "C"; print(Test["b"]); print(T
 const ReadWriteCD = `Test["c"] = "C"; Test["d"] = "D"; print(Test["c"]); print(Test["d"])`
 const Hello = `Test["a"] = "Hello, world!"; print(Test["a"])`
 
-func analyzeReads(src string) []Range {
+func Reads(src string) []Range {
 	// TODO
 	switch src {
 	case ReadWriteAB:
@@ -132,7 +128,7 @@ func analyzeReads(src string) []Range {
 	}
 }
 
-func analyzeWrites(src string) []Range {
+func Writes(src string) []Range {
 	// TODO
-	return analyzeReads(src)
+	return Reads(src)
 }

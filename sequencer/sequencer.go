@@ -19,7 +19,7 @@ type Slot struct {
 	counter      *timer.Timer
 	recentBuffer struct {
 		since, until int64
-		txns         []OrderedTxn
+		txns         []Txn
 	}
 }
 
@@ -32,44 +32,33 @@ func Connect(store kvs.Store, slot byte, checkpoint int64) *Slot {
 	}
 }
 
-// OrderedTxn is a single transaction that has been placed into the log
-type OrderedTxn struct {
-	txns.Txn
+// Txn is a single transaction that has been placed into the log
+type Txn struct {
+	Source string
 	Number int64
 }
 
-func encodeOrderedTxn(txn OrderedTxn) lua.Value {
-	return lua.String(txn.Encode())
-}
-
-func decodeOrderedTxn(key, value lua.Value) OrderedTxn {
-	source := value.(lua.String)
-	return OrderedTxn{
-		Txn:    txns.Decode(string(source)),
+func decodeOrderedTxn(key, value lua.Value) Txn {
+	return Txn{
+		Source: string(value.(lua.String)),
 		Number: timer.Txn(key),
 	}
 }
 
 // Submit a single transaction for addition to the log
-func (s *Slot) Submit(txn txns.Txn) OrderedTxn {
+func (s *Slot) Submit(txn string) int64 {
 	s.Lock()
 	defer s.Unlock()
 
 	number := s.counter.Tick()
 	key := timer.Key(number)
-	next := OrderedTxn{
-		Number: number,
-		Txn:    txn,
-	}
-	value := encodeOrderedTxn(next)
-	s.txns.Put("Transactions", key, value, number)
-	return next
+	s.txns.Put("Transactions", key, lua.String(txn), number)
+	return number
 }
 
 func rangeContainsAny(fromKey, untilKey lua.Value, writes []txns.Range) bool {
 	for _, w := range writes {
-		part := txns.Range{Table: w.Table, Since: fromKey, Until: untilKey}
-		if part.Overlaps(w) {
+		if txns.Less(fromKey, w.Until) && txns.Less(w.Since, untilKey) {
 			return true
 		}
 	}
@@ -77,7 +66,7 @@ func rangeContainsAny(fromKey, untilKey lua.Value, writes []txns.Range) bool {
 }
 
 // Slice a batch of recent transactions based on transaction and key ranges.
-func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey lua.Value) []OrderedTxn {
+func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey lua.Value) []Txn {
 	// Wait for untilTxn to pass.
 	// Once untilTxn has passed, it's impossible for a new transaction to enter the time window [sinceTxn, untilTxn).
 	for timer.Now(s.slot) < untilTxn {
@@ -96,7 +85,7 @@ func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey lua.Value) []Or
 		rows := s.txns.Range("Transactions", sinceKey, untilKey, untilTxn)
 		s.recentBuffer.since = sinceTxn
 		s.recentBuffer.until = untilTxn
-		s.recentBuffer.txns = make([]OrderedTxn, len(rows))
+		s.recentBuffer.txns = make([]Txn, len(rows))
 		for i, row := range rows {
 			txn := decodeOrderedTxn(row.Key, row.Value)
 			s.recentBuffer.txns[i] = txn
@@ -104,9 +93,9 @@ func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey lua.Value) []Or
 	}
 
 	// Select transactions in recentBuffer that match key range [fromKey, untilKey)
-	filterTxns := []OrderedTxn{}
+	filterTxns := []Txn{}
 	for _, txn := range s.recentBuffer.txns {
-		writes := txn.Writes()
+		writes := txns.Writes(txn.Source)
 		if rangeContainsAny(fromKey, untilKey, writes) {
 			filterTxns = append(filterTxns, txn)
 		}

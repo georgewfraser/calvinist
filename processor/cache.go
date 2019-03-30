@@ -11,7 +11,7 @@ const maxCachedBatches = timer.TxnDurationNs/timer.BatchSizeNs*2 + 1
 
 type cacheEntry struct {
 	since int64
-	batch []sequencer.OrderedTxn
+	batch []sequencer.Txn
 }
 
 // Ring buffer of cached batches of transactions.
@@ -21,7 +21,7 @@ type cache struct {
 	head, size int
 }
 
-func (c *cache) getOrLoad(since int64, loader func() []sequencer.OrderedTxn) []sequencer.OrderedTxn {
+func (c *cache) getOrLoad(since int64, loader func() []sequencer.Txn) []sequencer.Txn {
 	// All batch-fetching operations are serialized, to avoid fetching the same batch multiple times.
 	// Fetches originate from startShuffling(_), which fetches the most recent batch and adds it to the todo queue.
 	// Fetches also originate from checkConflicts(_), which checks recent batches for conflicts with the transaction we are trying to commit.

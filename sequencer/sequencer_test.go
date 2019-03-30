@@ -14,23 +14,23 @@ import (
 
 func TestPutAndGet(t *testing.T) {
 	checkpoint := timer.Now(0)
-	var txnA = txns.New(txns.ReadWriteAB)
-	var txnB = txns.New(txns.ReadWriteBC)
-	var txnC = txns.New(txns.ReadWriteCD)
+	var txnA = txns.ReadWriteAB
+	var txnB = txns.ReadWriteBC
+	var txnC = txns.ReadWriteCD
 	slot := Connect(mocks.Kvs(), 1, checkpoint)
 	// Submit 3 txns
-	start := slot.Submit(txnA).Number
+	start := slot.Submit(txnA)
 	slot.Submit(txnB)
-	finish := slot.Submit(txnC).Number
+	finish := slot.Submit(txnC)
 	// Fetch a batch of transactions, excluding keyspace c
 	batch := slot.Slice(start, finish+timer.MaxSlots, lua.String("a"), lua.String("c"))
 	if len(batch) != 2 {
 		t.Errorf("expected 2 transactions but got %d", len(batch))
 	}
 	// Submit 3 new transactions
-	start = slot.Submit(txnA).Number
+	start = slot.Submit(txnA)
 	slot.Submit(txnB)
-	finish = slot.Submit(txnC).Number
+	finish = slot.Submit(txnC)
 	// Fetch a batch of transactions, including keyspace c
 	batch = slot.Slice(start, finish+timer.MaxSlots, lua.String("a"), lua.String("d"))
 	if len(batch) != 3 {
@@ -40,10 +40,10 @@ func TestPutAndGet(t *testing.T) {
 
 func submitTxns(t *testing.T, slot *Slot) {
 	for i := 0; i < 100; i++ {
-		a := slot.Submit(txns.New(txns.ReadWriteAB))
-		b := slot.Submit(txns.New(txns.ReadWriteBC))
-		c := slot.Submit(txns.New(txns.ReadWriteCD))
-		t.Log("submit\t", a.Number, b.Number, c.Number)
+		a := slot.Submit(txns.ReadWriteAB)
+		b := slot.Submit(txns.ReadWriteBC)
+		c := slot.Submit(txns.ReadWriteCD)
+		t.Log("submit\t", a, b, c)
 		time.Sleep(1 * 1000 * 1000)
 	}
 }

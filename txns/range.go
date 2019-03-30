@@ -10,6 +10,7 @@ type Range struct {
 	Since, Until lua.Value
 }
 
+// Less checks if x < y
 func Less(x, y lua.Value) bool {
 	switch x := x.(type) {
 	case lua.Nil:
@@ -68,6 +69,7 @@ func Less(x, y lua.Value) bool {
 	}
 }
 
+// LessEq checks if x <= y
 func LessEq(x, y lua.Value) bool {
 	return Less(x, y) || x == y
 }
