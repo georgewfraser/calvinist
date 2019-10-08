@@ -1,3 +1,4 @@
 {
-    "go.testTimeout": "5s"
+    "go.testTimeout": "30s",
+    "go.testFlags": ["-v"]
 }
