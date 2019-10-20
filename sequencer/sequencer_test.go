@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Azure/golua/lua"
 	"github.com/georgewfraser/hobbes/mocks"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
@@ -23,7 +22,7 @@ func TestPutAndGet(t *testing.T) {
 	slot.Submit(txnB)
 	finish := slot.Submit(txnC)
 	// Fetch a batch of transactions, excluding keyspace c
-	batch := slot.Slice(start, finish+timer.MaxSlots, lua.String("a"), lua.String("c"))
+	batch := slot.Slice(start, finish+timer.MaxSlots, []byte("a"), []byte("c"))
 	if len(batch) != 2 {
 		t.Errorf("expected 2 transactions but got %d", len(batch))
 	}
@@ -32,7 +31,7 @@ func TestPutAndGet(t *testing.T) {
 	slot.Submit(txnB)
 	finish = slot.Submit(txnC)
 	// Fetch a batch of transactions, including keyspace c
-	batch = slot.Slice(start, finish+timer.MaxSlots, lua.String("a"), lua.String("d"))
+	batch = slot.Slice(start, finish+timer.MaxSlots, []byte("a"), []byte("d"))
 	if len(batch) != 3 {
 		t.Errorf("expected 3 transactions but got %d", len(batch))
 	}
@@ -54,7 +53,7 @@ func sliceTxns(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 	batchSize := int64(1 * 1000 * 1000)
 	for i := 0; i < 200; i++ {
 		until := since + batchSize
-		batch := slot.Slice(since, until, lua.String("a"), lua.String("d"))
+		batch := slot.Slice(since, until, []byte("a"), []byte("d"))
 		join := make([]string, len(batch))
 		for i, txn := range batch {
 			join[i] = strconv.FormatInt(txn.Number, 10)

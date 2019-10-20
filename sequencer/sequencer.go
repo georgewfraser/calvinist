@@ -4,7 +4,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Azure/golua/lua"
 	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/georgewfraser/hobbes/mocks"
 	"github.com/georgewfraser/hobbes/timer"
@@ -34,29 +33,29 @@ func Connect(store kvs.Store, slot byte, checkpoint int64) *Slot {
 
 // Txn is a single transaction that has been placed into the log
 type Txn struct {
-	Source string
+	Source txns.Txn
 	Number int64
 }
 
-func decodeOrderedTxn(key, value lua.Value) Txn {
+func decodeOrderedTxn(key, value []byte) Txn {
 	return Txn{
-		Source: string(value.(lua.String)),
+		Source: txns.Decode(value),
 		Number: timer.Txn(key),
 	}
 }
 
 // Submit a single transaction for addition to the log
-func (s *Slot) Submit(txn string) int64 {
+func (s *Slot) Submit(txn txns.Txn) int64 {
 	s.Lock()
 	defer s.Unlock()
 
 	number := s.counter.Tick()
 	key := timer.Key(number)
-	s.txns.Put("Transactions", key, lua.String(txn), number)
+	s.txns.Put("Transactions", key, txns.Encode(txn), number)
 	return number
 }
 
-func rangeContainsAny(fromKey, untilKey lua.Value, writes []txns.Range) bool {
+func rangeContainsAny(fromKey, untilKey []byte, writes []txns.Range) bool {
 	for _, w := range writes {
 		if txns.Less(fromKey, w.Until) && txns.Less(w.Since, untilKey) {
 			return true
@@ -66,7 +65,7 @@ func rangeContainsAny(fromKey, untilKey lua.Value, writes []txns.Range) bool {
 }
 
 // Slice a batch of recent transactions based on transaction and key ranges.
-func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey lua.Value) []Txn {
+func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []Txn {
 	// Wait for untilTxn to pass.
 	// Once untilTxn has passed, it's impossible for a new transaction to enter the time window [sinceTxn, untilTxn).
 	for timer.Now(s.slot) < untilTxn {

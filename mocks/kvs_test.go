@@ -1,18 +1,17 @@
 package mocks
 
 import (
+	"bytes"
 	"testing"
-
-	"github.com/Azure/golua/lua"
 )
 
 func TestPutAndGet(t *testing.T) {
 	store := Kvs()
-	key, value := lua.String("foo"), lua.String("bar")
+	key, value := []byte("foo"), []byte("bar")
 	store.Put("Test", key, value, 1)
 	// Get exact version
 	found := store.Get("Test", key, 1)
-	if value != found.Value {
+	if !bytes.Equal(value, found.Value) {
 		t.Fail()
 	}
 	if found.Modified != 1 {
@@ -20,7 +19,7 @@ func TestPutAndGet(t *testing.T) {
 	}
 	// Get latest version
 	found = store.Get("Test", key, 2)
-	if value != found.Value {
+	if !bytes.Equal(value, found.Value) {
 		t.Fail()
 	}
 	if found.Modified != 1 {
@@ -41,8 +40,8 @@ func TestPutAndGet(t *testing.T) {
 
 func TestRange(t *testing.T) {
 	store := Kvs()
-	a, b, c := lua.String("a"), lua.String("b"), lua.String("c")
-	x, y, z := lua.String("x"), lua.String("y"), lua.String("z")
+	a, b, c := []byte("a"), []byte("b"), []byte("c")
+	x, y, z := []byte("x"), []byte("y"), []byte("z")
 	store.Put("Test", a, x, 1)
 	store.Put("Test", b, y, 2)
 	store.Put("Test", c, z, 3)

@@ -1,10 +1,9 @@
 package timer
 
 import (
+	"encoding/binary"
 	"math"
 	"time"
-
-	"github.com/Azure/golua/lua"
 )
 
 // MaxSlots is the maximum number of slots allowed in the transaction log.
@@ -71,17 +70,19 @@ func (t *Timer) Tick() int64 {
 
 const maxTicks = math.MaxInt64 / MaxSlots
 
-func Key(txn int64) lua.Value {
+func Key(txn int64) []byte {
 	ticks := txn / MaxSlots
 	slot := txn % MaxSlots
 	// Reverse order so consecutive transactions within a slot are next to each other,
 	// different slots are far apart in the keyspace.
 	reverse := slot*maxTicks + ticks
-	return lua.Int(reverse)
+	slice := make([]byte, 8)
+	binary.LittleEndian.PutUint64(slice, uint64(reverse))
+	return slice
 }
 
-func Txn(key lua.Value) int64 {
-	txn := int64(key.(lua.Int))
+func Txn(key []byte) int64 {
+	txn := int64(binary.LittleEndian.Uint64(key))
 	slot := txn / maxTicks
 	ticks := txn % maxTicks
 	return ticks*MaxSlots + slot

@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Azure/golua/lua"
 	"github.com/georgewfraser/hobbes/txns"
 )
 
@@ -14,8 +13,7 @@ func txn(slot byte, ticks int64) int64 {
 
 func TestDistinctKeys(t *testing.T) {
 	distincts := map[int64]bool{}
-	for i := int64(0); i < 100*1000; i++ {
-		key := int64(Key(i).(lua.Int))
+	for key := int64(0); key < 100*1000; key++ {
 		if distincts[key] {
 			t.Error(key, "is already present")
 		}

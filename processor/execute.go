@@ -1,9 +1,9 @@
 package processor
 
 import (
+	"bytes"
 	"time"
 
-	"github.com/Azure/golua/lua"
 	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/georgewfraser/hobbes/sequencer"
 	"github.com/georgewfraser/hobbes/timer"
@@ -18,15 +18,15 @@ type pendingTxn struct {
 
 type remoteReads []kvs.Row
 
-func (rows remoteReads) Get(table string, key lua.Value) lua.Value {
+func (rows remoteReads) Get(table string, key []byte) []byte {
 	for _, row := range rows {
-		if row.Table == table && row.Key == key {
+		if row.Table == table && bytes.Equal(row.Key, key) {
 			return row.Value
 		}
 	}
 	return nil
 }
-func (rows remoteReads) Range(table string, since, until lua.Value) []kvs.Row {
+func (rows remoteReads) Range(table string, since, until []byte) []kvs.Row {
 	var acc []kvs.Row
 	for _, row := range rows {
 		if row.Table == table && txns.LessEq(since, row.Key) && txns.Less(row.Key, until) {

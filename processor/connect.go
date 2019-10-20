@@ -3,7 +3,6 @@ package processor
 import (
 	"time"
 
-	"github.com/Azure/golua/lua"
 	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/georgewfraser/hobbes/sequencer"
 	"github.com/georgewfraser/hobbes/timer"
@@ -13,29 +12,29 @@ import (
 // A Partition is a single process that manages a part of the keyspace.
 type Partition struct {
 	store             kvs.Store
-	fromKey, untilKey lua.Value
+	fromKey, untilKey []byte
 	slots             []*sequencer.Slot
 	partitions        []*Partition
 	progress          int64
 	recentBatches     cache
 }
 
-func (part *Partition) contains(key lua.Value) bool {
+func (part *Partition) contains(key []byte) bool {
 	return txns.LessEq(part.fromKey, key) && txns.Less(key, part.untilKey)
 }
 
-func (part *Partition) overlaps(since, until lua.Value) bool {
+func (part *Partition) overlaps(since, until []byte) bool {
 	return txns.Less(part.fromKey, until) && txns.Less(since, part.untilKey)
 }
 
-func (part *Partition) get(table string, key lua.Value, version int64) lua.Value {
+func (part *Partition) get(table string, key []byte, version int64) []byte {
 	for part.progress < version {
 		time.Sleep(time.Duration(version - part.progress))
 	}
 	return part.store.Get(table, key, version).Value
 }
 
-func (part *Partition) slice(table string, fromKey, untilKey lua.Value, version int64) []kvs.Row {
+func (part *Partition) slice(table string, fromKey, untilKey []byte, version int64) []kvs.Row {
 	for part.progress < version {
 		time.Sleep(time.Duration(version - part.progress))
 	}
@@ -43,7 +42,7 @@ func (part *Partition) slice(table string, fromKey, untilKey lua.Value, version 
 }
 
 // Connect to the backing key-value store
-func Connect(store kvs.Store, fromKey, untilKey lua.Value, slots []*sequencer.Slot, partitions []*Partition, checkpoint int64) *Partition {
+func Connect(store kvs.Store, fromKey, untilKey []byte, slots []*sequencer.Slot, partitions []*Partition, checkpoint int64) *Partition {
 	part := Partition{
 		store:      store,
 		fromKey:    fromKey,
