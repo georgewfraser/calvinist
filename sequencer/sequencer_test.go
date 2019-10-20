@@ -12,26 +12,27 @@ import (
 )
 
 func TestPutAndGet(t *testing.T) {
+	LaunchEmbeddedEtcd()
 	checkpoint := timer.Now(0)
 	var txnA = txns.ReadWriteAB
 	var txnB = txns.ReadWriteBC
 	var txnC = txns.ReadWriteCD
 	slot := Connect(mocks.Kvs(), 1, checkpoint)
 	// Submit 3 txns
-	start := slot.Submit(txnA)
+	slot.Submit(txnA)
 	slot.Submit(txnB)
 	finish := slot.Submit(txnC)
 	// Fetch a batch of transactions, excluding keyspace c
-	batch := slot.Slice(start, finish+timer.MaxSlots, []byte("a"), []byte("c"))
+	batch := slot.Slice(finish+timer.MaxSlots, []byte("a"), []byte("c"))
 	if len(batch) != 2 {
 		t.Errorf("expected 2 transactions but got %d", len(batch))
 	}
 	// Submit 3 new transactions
-	start = slot.Submit(txnA)
+	slot.Submit(txnA)
 	slot.Submit(txnB)
 	finish = slot.Submit(txnC)
 	// Fetch a batch of transactions, including keyspace c
-	batch = slot.Slice(start, finish+timer.MaxSlots, []byte("a"), []byte("d"))
+	batch = slot.Slice(finish+timer.MaxSlots, []byte("a"), []byte("d"))
 	if len(batch) != 3 {
 		t.Errorf("expected 3 transactions but got %d", len(batch))
 	}
@@ -53,7 +54,7 @@ func sliceTxns(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 	batchSize := int64(1 * 1000 * 1000)
 	for i := 0; i < 200; i++ {
 		until := since + batchSize
-		batch := slot.Slice(since, until, []byte("a"), []byte("d"))
+		batch := slot.Slice(until, []byte("a"), []byte("d"))
 		join := make([]string, len(batch))
 		for i, txn := range batch {
 			join[i] = strconv.FormatInt(txn.Number, 10)

@@ -3,15 +3,15 @@ package processor
 import (
 	"sync"
 
-	"github.com/georgewfraser/hobbes/sequencer"
 	"github.com/georgewfraser/hobbes/timer"
+	"github.com/georgewfraser/hobbes/txns"
 )
 
 const maxCachedBatches = timer.TxnDurationNs/timer.BatchSizeNs*2 + 1
 
 type cacheEntry struct {
 	since int64
-	batch []sequencer.Txn
+	batch []txns.Txn
 }
 
 // Ring buffer of cached batches of transactions.
@@ -21,7 +21,7 @@ type cache struct {
 	head, size int
 }
 
-func (c *cache) getOrLoad(since int64, loader func() []sequencer.Txn) []sequencer.Txn {
+func (c *cache) getOrLoad(since int64, loader func() []txns.Txn) []txns.Txn {
 	// All batch-fetching operations are serialized, to avoid fetching the same batch multiple times.
 	// Fetches originate from startShuffling(_), which fetches the most recent batch and adds it to the todo queue.
 	// Fetches also originate from checkConflicts(_), which checks recent batches for conflicts with the transaction we are trying to commit.

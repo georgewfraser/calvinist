@@ -5,13 +5,12 @@ import (
 	"time"
 
 	"github.com/georgewfraser/hobbes/kvs"
-	"github.com/georgewfraser/hobbes/sequencer"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
 )
 
 type pendingTxn struct {
-	sequencer.Txn
+	txns.Txn
 	remoteReads        chan remoteReads
 	abortedByConflicts chan bool
 }
@@ -49,7 +48,7 @@ func doRemoteConflict(part *Partition, sinceTxn, untilTxn int64, reads []txns.Ra
 	for _, batch := range part.batches(sinceTxn, untilTxn) {
 		for _, txn := range batch {
 			if sinceTxn <= txn.Number && txn.Number < untilTxn {
-				if txns.Overlaps(reads, txns.Writes(txn.Source)) {
+				if txns.Overlaps(reads, txns.Writes(txn)) {
 					parallel <- true
 					return
 				}
@@ -59,14 +58,14 @@ func doRemoteConflict(part *Partition, sinceTxn, untilTxn int64, reads []txns.Ra
 	parallel <- false
 }
 
-func (part *Partition) checkConflicts(txn sequencer.Txn, abortedByConflicts chan bool) {
+func (part *Partition) checkConflicts(txn txns.Txn, abortedByConflicts chan bool) {
 	// Read remote partitions asynchronously and in parallel
 	since, until := txn.Number-timer.TxnDurationNs, txn.Number
 	parallel := make(chan bool)
 	forks := 0
 	for _, part := range part.partitions {
-		if part.overlapsAny(txns.Reads(txn.Source)) {
-			go doRemoteConflict(part, since, until, txns.Reads(txn.Source), parallel)
+		if part.overlapsAny(txns.Reads(txn)) {
+			go doRemoteConflict(part, since, until, txns.Reads(txn), parallel)
 			forks++
 		}
 	}
@@ -84,12 +83,12 @@ func doRemoteRead(part *Partition, keys txns.Range, version int64, parallel chan
 	parallel <- part.slice(keys.Table, keys.Since, keys.Until, version)
 }
 
-func (part *Partition) collectRemoteReads(txn sequencer.Txn, remoteReads chan remoteReads) {
+func (part *Partition) collectRemoteReads(txn txns.Txn, remoteReads chan remoteReads) {
 	// Read remote partitions asynchronously and in parallel
 	version := txn.Number - timer.TxnDurationNs
 	parallel := make(chan []kvs.Row)
 	forks := 0
-	reads := txns.Reads(txn.Source)
+	reads := txns.Reads(txn)
 	for _, r := range reads {
 		for _, part := range part.partitions {
 			if part.overlaps(r.Since, r.Until) {
@@ -117,7 +116,7 @@ func (part *Partition) execute(txn *pendingTxn) {
 	reads := <-txn.remoteReads
 	// Execute transaction logic.
 	// This is the rate-limiting step!
-	writes, abortedByData := txns.Execute(txn.Source, reads)
+	writes, abortedByData := txns.Execute(txn.Txn, reads)
 	if abortedByData {
 		return
 	}

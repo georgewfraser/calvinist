@@ -1,6 +1,8 @@
 package txns
 
 import (
+	"encoding/json"
+
 	"github.com/georgewfraser/hobbes/kvs"
 )
 
@@ -22,25 +24,35 @@ func writeTest(values ...string) []kvs.Row {
 	return result
 }
 
-type Txn string
-
-const ReadWriteAB = Txn(`Test["a"] = "A"; Test["b"] = "B"; print(Test["a"]); print(Test["b"])`)
-const ReadWriteBC = Txn(`Test["b"] = "B"; Test["c"] = "C"; print(Test["b"]); print(Test["c"])`)
-const ReadWriteCD = Txn(`Test["c"] = "C"; Test["d"] = "D"; print(Test["c"]); print(Test["d"])`)
-const Hello = Txn(`Test["a"] = "Hello, world!"; print(Test["a"])`)
-
-func Encode(txn Txn) []byte {
-	return []byte(string(txn))
+type Txn struct {
+	Src    string
+	Number int64
 }
 
-func Decode(txn []byte) Txn {
-	return Txn(string(txn))
+var ReadWriteAB = Txn{Src: `Test["a"] = "A"; Test["b"] = "B"; print(Test["a"]); print(Test["b"])`}
+var ReadWriteBC = Txn{Src: `Test["b"] = "B"; Test["c"] = "C"; print(Test["b"]); print(Test["c"])`}
+var ReadWriteCD = Txn{Src: `Test["c"] = "C"; Test["d"] = "D"; print(Test["c"]); print(Test["d"])`}
+var Hello = Txn{Src: `Test["a"] = "Hello, world!"; print(Test["a"])`}
+
+// TODO these should be methods
+
+func Encode(txns []Txn) string {
+	bs, err := json.Marshal(txns)
+	if err != nil {
+		panic(err)
+	}
+	return string(bs)
 }
 
-func Reads(src Txn) []Range {
-	// TODO
-	switch src {
-	case ReadWriteAB:
+func Decode(text string) []Txn {
+	var txns []Txn
+	json.Unmarshal([]byte(text), &txns)
+	return txns
+}
+
+func Reads(txn Txn) []Range {
+	switch txn.Src {
+	case ReadWriteAB.Src:
 		return []Range{
 			Range{
 				Table: "Test",
@@ -48,7 +60,7 @@ func Reads(src Txn) []Range {
 				Until: []byte("c"),
 			},
 		}
-	case ReadWriteBC:
+	case ReadWriteBC.Src:
 		return []Range{
 			Range{
 				Table: "Test",
@@ -56,7 +68,7 @@ func Reads(src Txn) []Range {
 				Until: []byte("d"),
 			},
 		}
-	case ReadWriteCD:
+	case ReadWriteCD.Src:
 		return []Range{
 			Range{
 				Table: "Test",
@@ -64,7 +76,7 @@ func Reads(src Txn) []Range {
 				Until: []byte("e"),
 			},
 		}
-	case Hello:
+	case Hello.Src:
 		return []Range{
 			Range{
 				Table: "Test",
@@ -73,28 +85,28 @@ func Reads(src Txn) []Range {
 			},
 		}
 	default:
-		panic("don't know transaction " + src)
+		panic("don't know transaction " + txn.Src)
 	}
 }
 
-func Writes(src Txn) []Range {
+func Writes(txn Txn) []Range {
 	// TODO
-	return Reads(src)
+	return Reads(txn)
 }
 
-// Execute runs a lua transaction against a key-value store.
-func Execute(src Txn, read Read) ([]kvs.Row, bool) {
+// Execute runs a transaction against a key-value store.
+func Execute(txn Txn, read Read) ([]kvs.Row, bool) {
 	// TODO
-	switch src {
-	case ReadWriteAB:
+	switch txn.Src {
+	case ReadWriteAB.Src:
 		return writeTest("a", "A", "b", "B"), false
-	case ReadWriteBC:
+	case ReadWriteBC.Src:
 		return writeTest("b", "B", "c", "C"), false
-	case ReadWriteCD:
+	case ReadWriteCD.Src:
 		return writeTest("c", "C", "d", "D"), false
-	case Hello:
+	case Hello.Src:
 		return writeTest("a", "A"), false
 	default:
-		panic("don't know transaction " + src)
+		panic("don't know transaction " + txn.Src)
 	}
 }

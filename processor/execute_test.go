@@ -25,6 +25,7 @@ func get(part *Partition, k string, version int64) kvs.Row {
 }
 
 func TestSingleUpdate(t *testing.T) {
+	sequencer.LaunchEmbeddedEtcd()
 	checkpoint := timer.Now(0)
 	store := mocks.Kvs()
 	// Create sequencers

@@ -7,7 +7,7 @@ import (
 	"github.com/georgewfraser/hobbes/txns"
 )
 
-func txn(slot byte, ticks int64) int64 {
+func txn(slot int, ticks int64) int64 {
 	return New(slot, ticks*MaxSlots+int64(slot)).time
 }
 
@@ -22,7 +22,7 @@ func TestDistinctKeys(t *testing.T) {
 }
 
 func TestKeyOrder(t *testing.T) {
-	for slot := byte(0); slot < 3; slot++ {
+	for slot := 0; slot < 3; slot++ {
 		now := Now(slot)
 		before := Key(txn(slot, now))
 		after := Key(txn(slot, now+1))
@@ -33,7 +33,7 @@ func TestKeyOrder(t *testing.T) {
 }
 
 func TestNowIsMonotonic(t *testing.T) {
-	for slot := byte(0); slot < 3; slot++ {
+	for slot := 0; slot < 3; slot++ {
 		last := Now(slot)
 		for i := 0; i < 100; i++ {
 			now := Now(slot)

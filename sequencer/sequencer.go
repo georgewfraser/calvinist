@@ -1,46 +1,39 @@
 package sequencer
 
 import (
+	"context"
+	"strconv"
 	"sync"
 	"time"
 
 	"github.com/georgewfraser/hobbes/kvs"
-	"github.com/georgewfraser/hobbes/mocks"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
+	"go.etcd.io/etcd/client"
 )
+
+const maxBatchSize = timer.BatchSizeNs / timer.TargetExecutionTimeNs
 
 // Slot is a single sequencer that writes one slot of the transaction log
 type Slot struct {
 	sync.Mutex
-	txns         kvs.Store
-	slot         byte
-	counter      *timer.Timer
-	recentBuffer struct {
-		since, until int64
-		txns         []Txn
+	etcd      client.KeysAPI
+	slot      int
+	counter   *timer.Timer
+	nextBatch []txns.Txn
+	prevBatch struct {
+		until int64
+		txns  []txns.Txn
 	}
 }
 
 // Connect to the backing key-value store
-func Connect(store kvs.Store, slot byte, checkpoint int64) *Slot {
+func Connect(store kvs.Store, slot int, checkpoint int64) *Slot {
+	etcdClient := connectToEtcd()
 	return &Slot{
-		txns:    mocks.Kvs(),
+		etcd:    client.NewKeysAPI(etcdClient),
 		slot:    slot,
 		counter: timer.New(slot, checkpoint),
-	}
-}
-
-// Txn is a single transaction that has been placed into the log
-type Txn struct {
-	Source txns.Txn
-	Number int64
-}
-
-func decodeOrderedTxn(key, value []byte) Txn {
-	return Txn{
-		Source: txns.Decode(value),
-		Number: timer.Txn(key),
 	}
 }
 
@@ -49,10 +42,41 @@ func (s *Slot) Submit(txn txns.Txn) int64 {
 	s.Lock()
 	defer s.Unlock()
 
-	number := s.counter.Tick()
-	key := timer.Key(number)
-	s.txns.Put("Transactions", key, txns.Encode(txn), number)
-	return number
+	txn.Number = s.counter.Tick()
+	s.nextBatch = append(s.nextBatch, txn)
+	return txn.Number
+}
+
+var deleteAfter1Hour = client.SetOptions{
+	TTL: time.Hour,
+}
+
+// Flush waiting transactions up to untilTxn
+func (s *Slot) flush(untilTxn int64) {
+	// Wait for untilTxn to pass.
+	// Once untilTxn has passed, it's impossible for a new transaction to enter the time window [sinceTxn, untilTxn).
+	for timer.Now(s.slot) < untilTxn {
+		wait := time.Duration(untilTxn - timer.Now(s.slot))
+		time.Sleep(wait)
+	}
+
+	// Slice out transactions up to untilTxn
+	s.Lock()
+	defer s.Unlock()
+	i := 0
+	for i < len(s.nextBatch) && s.nextBatch[i].Number < untilTxn {
+		i++
+	}
+	currentBatch := s.nextBatch[:i]
+	s.nextBatch = s.nextBatch[i:]
+
+	// Store batch of transactions in etcd
+	key := strconv.FormatInt(untilTxn, 10)
+	value := string(txns.Encode(currentBatch))
+	_, err := s.etcd.Set(context.Background(), key, value, &deleteAfter1Hour)
+	if err != nil {
+		panic(err)
+	}
 }
 
 func rangeContainsAny(fromKey, untilKey []byte, writes []txns.Range) bool {
@@ -65,40 +89,29 @@ func rangeContainsAny(fromKey, untilKey []byte, writes []txns.Range) bool {
 }
 
 // Slice a batch of recent transactions based on transaction and key ranges.
-func (s *Slot) Slice(sinceTxn, untilTxn int64, fromKey, untilKey []byte) []Txn {
-	// Wait for untilTxn to pass.
-	// Once untilTxn has passed, it's impossible for a new transaction to enter the time window [sinceTxn, untilTxn).
-	for timer.Now(s.slot) < untilTxn {
-		wait := time.Duration(untilTxn - timer.Now(s.slot))
-		time.Sleep(wait)
-	}
+func (s *Slot) Slice(untilTxn int64, fromKey, untilKey []byte) []txns.Txn {
+	// Flush waiting transactions to etcd
+	s.flush(untilTxn)
 
-	// Ensure that recentBuffer matches [sinceTxn, untilTxn)
-	s.Lock()
-	defer s.Unlock()
-	if s.recentBuffer.since != sinceTxn || s.recentBuffer.until != untilTxn {
-		sinceTxn := timer.Floor(sinceTxn, s.slot)
-		untilTxn := timer.Ceil(untilTxn, s.slot)
-		sinceKey := timer.Key(sinceTxn)
-		untilKey := timer.Key(untilTxn)
-		rows := s.txns.Range("Transactions", sinceKey, untilKey, untilTxn)
-		s.recentBuffer.since = sinceTxn
-		s.recentBuffer.until = untilTxn
-		s.recentBuffer.txns = make([]Txn, len(rows))
-		for i, row := range rows {
-			txn := decodeOrderedTxn(row.Key, row.Value)
-			s.recentBuffer.txns[i] = txn
+	// Fetch block of transactions from etcd
+	if s.prevBatch.until != untilTxn {
+		key := strconv.FormatInt(untilTxn, 10)
+		resp, err := s.etcd.Get(context.Background(), key, nil)
+		if err != nil {
+			panic(err)
 		}
+		s.prevBatch.until = untilTxn
+		s.prevBatch.txns = txns.Decode(resp.Node.Value)
 	}
 
 	// Select transactions in recentBuffer that match key range [fromKey, untilKey)
-	filterTxns := []Txn{}
-	for _, txn := range s.recentBuffer.txns {
-		writes := txns.Writes(txn.Source)
+	var filter []txns.Txn
+	for _, txn := range s.prevBatch.txns {
+		writes := txns.Writes(txn)
 		if rangeContainsAny(fromKey, untilKey, writes) {
-			filterTxns = append(filterTxns, txn)
+			filter = append(filter, txn)
 		}
 	}
 
-	return filterTxns
+	return filter
 }
