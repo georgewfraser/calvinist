@@ -35,6 +35,6 @@ func TestEtcd(t *testing.T) {
 }
 
 func TestLaunchTwice(t *testing.T) {
-	doLaunchEmbeddedEtcd()
-	doLaunchEmbeddedEtcd()
+	LaunchEmbeddedEtcd()
+	LaunchEmbeddedEtcd()
 }
