@@ -2,7 +2,6 @@ package sequencer
 
 import (
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -23,7 +22,8 @@ func TestPutAndGet(t *testing.T) {
 	slot.Submit(txnB)
 	finish := slot.Submit(txnC)
 	// Fetch a batch of transactions, excluding keyspace c
-	batch := slot.Slice(finish+timer.MaxSlots, []byte("a"), []byte("c"))
+	until := (finish/timer.BatchSizeNs+1)*timer.BatchSizeNs + int64(slot.slot)
+	batch := slot.Slice(until, []byte("a"), []byte("c"))
 	if len(batch) != 2 {
 		t.Errorf("expected 2 transactions but got %d", len(batch))
 	}
@@ -32,7 +32,8 @@ func TestPutAndGet(t *testing.T) {
 	slot.Submit(txnB)
 	finish = slot.Submit(txnC)
 	// Fetch a batch of transactions, including keyspace c
-	batch = slot.Slice(finish+timer.MaxSlots, []byte("a"), []byte("d"))
+	until = (finish/timer.BatchSizeNs+1)*timer.BatchSizeNs + int64(slot.slot)
+	batch = slot.Slice(until, []byte("a"), []byte("d"))
 	if len(batch) != 3 {
 		t.Errorf("expected 3 transactions but got %d", len(batch))
 	}
@@ -40,36 +41,33 @@ func TestPutAndGet(t *testing.T) {
 
 func submitTxns(t *testing.T, slot *Slot) {
 	for i := 0; i < 100; i++ {
-		a := slot.Submit(txns.ReadWriteAB)
-		b := slot.Submit(txns.ReadWriteBC)
-		c := slot.Submit(txns.ReadWriteCD)
-		t.Log("submit\t", a, b, c)
+		slot.Submit(txns.ReadWriteAB)
+		slot.Submit(txns.ReadWriteBC)
+		slot.Submit(txns.ReadWriteCD)
 		time.Sleep(1 * 1000 * 1000)
 	}
 }
 
 func sliceTxns(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 	count := 0
-	since := checkpoint
-	batchSize := int64(1 * 1000 * 1000)
-	for i := 0; i < 200; i++ {
-		until := since + batchSize
+	for i := 0; i < 100; i++ {
+		// Find the edge of the next batch of transactions
+		until := (slot.counter.Peek()/timer.BatchSizeNs+1)*timer.BatchSizeNs + int64(slot.slot)
+		// Fetch a batch of transactions
 		batch := slot.Slice(until, []byte("a"), []byte("d"))
 		join := make([]string, len(batch))
 		for i, txn := range batch {
 			join[i] = strconv.FormatInt(txn.Number, 10)
 		}
-		t.Log("slice\t", since, "-", until, strings.Join(join, ", "))
 		count += len(batch)
-		since = until
-		t.Log("total\t", count)
 	}
 	if count < expect {
-		t.Error("counted", count, "txns")
+		t.Error("counted", count, "txns < ", expect)
 	}
 }
 
 func TestReadBatches(t *testing.T) {
+	LaunchEmbeddedEtcd()
 	checkpoint := timer.Now(0) / 1000000 * 1000000
 	slot := Connect(mocks.Kvs(), 1, checkpoint)
 	go submitTxns(t, slot)
@@ -77,6 +75,7 @@ func TestReadBatches(t *testing.T) {
 }
 
 func TestManyClients(t *testing.T) {
+	LaunchEmbeddedEtcd()
 	checkpoint := timer.Now(0)
 	slot := Connect(mocks.Kvs(), 1, checkpoint)
 	for i := 0; i < 5; i++ {
