@@ -33,3 +33,8 @@ func TestEtcd(t *testing.T) {
 		log.Printf("%q key has %q value\n", resp.Node.Key, resp.Node.Value)
 	}
 }
+
+func TestLaunchTwice(t *testing.T) {
+	doLaunchEmbeddedEtcd()
+	doLaunchEmbeddedEtcd()
+}
