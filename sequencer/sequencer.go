@@ -3,11 +3,9 @@ package sequencer
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"sync"
 	"time"
 
-	"github.com/georgewfraser/hobbes/kvs"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
 	"go.etcd.io/etcd/client"
@@ -29,7 +27,7 @@ type Slot struct {
 }
 
 // Connect to the backing key-value store
-func Connect(store kvs.Store, slot int, checkpoint int64) *Slot {
+func Connect(slot int, checkpoint int64) *Slot {
 	etcdClient := connectToEtcd()
 	return &Slot{
 		etcd:    client.NewKeysAPI(etcdClient),
@@ -72,11 +70,13 @@ func (s *Slot) flush(untilTxn int64) {
 	s.nextBatch = s.nextBatch[i:]
 
 	// Store batch of transactions in etcd
-	key := strconv.FormatInt(untilTxn, 10)
-	value := string(txns.Encode(currentBatch))
-	_, err := s.etcd.Set(context.Background(), key, value, &deleteAfter1Hour)
-	if err != nil {
-		panic(err)
+	if len(currentBatch) > 0 {
+		key := fmt.Sprintf("%d/%d", s.slot, untilTxn)
+		value := string(txns.Encode(currentBatch))
+		_, err := s.etcd.Set(context.Background(), key, value, &deleteAfter1Hour)
+		if err != nil {
+			panic(err)
+		}
 	}
 }
 
@@ -94,18 +94,24 @@ func (s *Slot) Slice(untilTxn int64, fromKey, untilKey []byte) []txns.Txn {
 	if untilTxn%timer.BatchSizeNs != int64(s.slot) {
 		panic(fmt.Sprint(untilTxn, " is not a batch edge for slot ", s.slot))
 	}
-	// Flush waiting transactions to etcd
-	s.flush(untilTxn)
 
-	// Fetch block of transactions from etcd
 	if s.prevBatch.until != untilTxn {
-		key := strconv.FormatInt(untilTxn, 10)
+		// Flush waiting transactions to etcd
+		s.flush(untilTxn)
+
+		// Fetch block of transactions from etcd
+		key := fmt.Sprintf("%d/%d", s.slot, untilTxn)
 		resp, err := s.etcd.Get(context.Background(), key, nil)
-		if err != nil {
+		if client.IsKeyNotFound(err) {
+			s.prevBatch.txns = nil
+		} else if err != nil {
 			panic(err)
+		} else {
+			s.prevBatch.txns = txns.Decode(resp.Node.Value)
 		}
+
+		// Update cache cursor
 		s.prevBatch.until = untilTxn
-		s.prevBatch.txns = txns.Decode(resp.Node.Value)
 	}
 
 	// Select transactions in recentBuffer that match key range [fromKey, untilKey)

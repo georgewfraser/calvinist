@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgewfraser/hobbes/mocks"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
 )
@@ -16,7 +15,7 @@ func TestPutAndGet(t *testing.T) {
 	var txnA = txns.ReadWriteAB
 	var txnB = txns.ReadWriteBC
 	var txnC = txns.ReadWriteCD
-	slot := Connect(mocks.Kvs(), 1, checkpoint)
+	slot := Connect(1, checkpoint)
 	// Submit 3 txns
 	slot.Submit(txnA)
 	slot.Submit(txnB)
@@ -66,10 +65,17 @@ func sliceTxns(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 	}
 }
 
+func TestReadNothing(t *testing.T) {
+	LaunchEmbeddedEtcd()
+	checkpoint := timer.Now(0) / 1000000 * 1000000
+	slot := Connect(1, checkpoint)
+	sliceTxns(t, slot, checkpoint, 0)
+}
+
 func TestReadBatches(t *testing.T) {
 	LaunchEmbeddedEtcd()
 	checkpoint := timer.Now(0) / 1000000 * 1000000
-	slot := Connect(mocks.Kvs(), 1, checkpoint)
+	slot := Connect(1, checkpoint)
 	go submitTxns(t, slot)
 	sliceTxns(t, slot, checkpoint, 300)
 }
@@ -77,7 +83,7 @@ func TestReadBatches(t *testing.T) {
 func TestManyClients(t *testing.T) {
 	LaunchEmbeddedEtcd()
 	checkpoint := timer.Now(0)
-	slot := Connect(mocks.Kvs(), 1, checkpoint)
+	slot := Connect(1, checkpoint)
 	for i := 0; i < 5; i++ {
 		go submitTxns(t, slot)
 	}

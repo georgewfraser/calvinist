@@ -23,7 +23,7 @@ func CreateTestDb() *pebble.DB {
 		Comparer: pebble.DefaultComparer,
 		Merger:   pebble.DefaultMerger,
 	}
-	db, err := pebble.Open("../testdb", cfg)
+	db, err := pebble.Open("../.rocksdb", cfg)
 	if err != nil {
 		panic(err)
 	}

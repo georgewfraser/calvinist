@@ -6,7 +6,7 @@ import (
 
 // Range stores a range of keys.
 type Range struct {
-	Table        string
+	Table        int32
 	Since, Until []byte
 }
 

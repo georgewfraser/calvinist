@@ -28,7 +28,7 @@ var etcdServer sync.Once
 func LaunchEmbeddedEtcd() {
 	etcdServer.Do(func() {
 		cfg := embed.NewConfig()
-		cfg.Dir = "../default.etcd"
+		cfg.Dir = "../.etcd"
 		e, err := embed.StartEtcd(cfg)
 		if err != nil {
 			panic(err)

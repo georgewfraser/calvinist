@@ -3,21 +3,23 @@ package txns
 import (
 	"encoding/json"
 
-	"github.com/georgewfraser/hobbes/kvs"
+	"github.com/georgewfraser/hobbes/storage"
 )
 
 // Read allows an executing transaction to get values from a backing key-value store.
 type Read interface {
-	Get(table string, key []byte) []byte
-	Range(table string, since, until []byte) []kvs.Row
+	Get(table int32, key []byte) []byte
+	Range(table int32, since, until []byte) []storage.Row
 }
 
-func writeTest(values ...string) []kvs.Row {
-	result := make([]kvs.Row, len(values)/2)
+func writeTest(values ...string) []storage.Row {
+	result := make([]storage.Row, len(values)/2)
 	for i := 0; i < len(values); i += 2 {
-		result[i/2] = kvs.Row{
-			Table: "Test",
-			Key:   []byte(values[i]),
+		result[i/2] = storage.Row{
+			Key: storage.Key{
+				Table: 1,
+				Key:   []byte(values[i]),
+			},
 			Value: []byte(values[i+1]),
 		}
 	}
@@ -37,6 +39,7 @@ var Hello = Txn{Src: `Test["a"] = "Hello, world!"; print(Test["a"])`}
 // TODO these should be methods
 
 func Encode(txns []Txn) string {
+	// TODO JSON is not a very efficient format
 	bs, err := json.Marshal(txns)
 	if err != nil {
 		panic(err)
@@ -55,7 +58,7 @@ func Reads(txn Txn) []Range {
 	case ReadWriteAB.Src:
 		return []Range{
 			Range{
-				Table: "Test",
+				Table: 1,
 				Since: []byte("a"),
 				Until: []byte("c"),
 			},
@@ -63,7 +66,7 @@ func Reads(txn Txn) []Range {
 	case ReadWriteBC.Src:
 		return []Range{
 			Range{
-				Table: "Test",
+				Table: 1,
 				Since: []byte("b"),
 				Until: []byte("d"),
 			},
@@ -71,7 +74,7 @@ func Reads(txn Txn) []Range {
 	case ReadWriteCD.Src:
 		return []Range{
 			Range{
-				Table: "Test",
+				Table: 1,
 				Since: []byte("c"),
 				Until: []byte("e"),
 			},
@@ -79,7 +82,7 @@ func Reads(txn Txn) []Range {
 	case Hello.Src:
 		return []Range{
 			Range{
-				Table: "Test",
+				Table: 1,
 				Since: []byte("a"),
 				Until: []byte("b"),
 			},
@@ -95,7 +98,7 @@ func Writes(txn Txn) []Range {
 }
 
 // Execute runs a transaction against a key-value store.
-func Execute(txn Txn, read Read) ([]kvs.Row, bool) {
+func Execute(txn Txn, store Read) ([]storage.Row, bool) {
 	// TODO
 	switch txn.Src {
 	case ReadWriteAB.Src:

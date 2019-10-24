@@ -2,9 +2,8 @@ package processor
 
 import (
 	"bytes"
-	"time"
 
-	"github.com/georgewfraser/hobbes/kvs"
+	"github.com/georgewfraser/hobbes/storage"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
 )
@@ -15,20 +14,20 @@ type pendingTxn struct {
 	abortedByConflicts chan bool
 }
 
-type remoteReads []kvs.Row
+type remoteReads []storage.Row
 
-func (rows remoteReads) Get(table string, key []byte) []byte {
+func (rows remoteReads) Get(table int32, key []byte) []byte {
 	for _, row := range rows {
-		if row.Table == table && bytes.Equal(row.Key, key) {
+		if row.Table == table && bytes.Equal(row.Key.Key, key) {
 			return row.Value
 		}
 	}
 	return nil
 }
-func (rows remoteReads) Range(table string, since, until []byte) []kvs.Row {
-	var acc []kvs.Row
+func (rows remoteReads) Range(table int32, since, until []byte) []storage.Row {
+	var acc []storage.Row
 	for _, row := range rows {
-		if row.Table == table && txns.LessEq(since, row.Key) && txns.Less(row.Key, until) {
+		if row.Table == table && txns.LessEq(since, row.Key.Key) && txns.Less(row.Key.Key, until) {
 			acc = append(acc, row)
 		}
 	}
@@ -79,14 +78,14 @@ func (part *Partition) checkConflicts(txn txns.Txn, abortedByConflicts chan bool
 	abortedByConflicts <- combined
 }
 
-func doRemoteRead(part *Partition, keys txns.Range, version int64, parallel chan []kvs.Row) {
+func doRemoteRead(part *Partition, keys txns.Range, version int64, parallel chan []storage.Row) {
 	parallel <- part.slice(keys.Table, keys.Since, keys.Until, version)
 }
 
 func (part *Partition) collectRemoteReads(txn txns.Txn, remoteReads chan remoteReads) {
 	// Read remote partitions asynchronously and in parallel
 	version := txn.Number - timer.TxnDurationNs
-	parallel := make(chan []kvs.Row)
+	parallel := make(chan []storage.Row)
 	forks := 0
 	reads := txns.Reads(txn)
 	for _, r := range reads {
@@ -98,7 +97,7 @@ func (part *Partition) collectRemoteReads(txn txns.Txn, remoteReads chan remoteR
 		}
 	}
 	// Wait for all remote reads to arrive
-	combined := []kvs.Row{}
+	combined := []storage.Row{}
 	for i := 0; i < forks; i++ {
 		combined = append(combined, <-parallel...)
 	}
@@ -120,12 +119,11 @@ func (part *Partition) execute(txn *pendingTxn) {
 	if abortedByData {
 		return
 	}
-	// Flush buffered writes to memory immediately,
-	// to durable storage asynchronously.
+	// Flush buffered writes to storage
 	for _, row := range writes {
-		if part.contains(row.Key) {
-			part.store.PutAsync(row.Table, row.Key, row.Value, txn.Number)
-			part.store.Expire(row.Table, row.Key, txn.Number-1, time.Now().Add(timer.RetainHistory))
+		if part.contains(row.Key.Key) {
+			part.store.Set(row.Key.Encode(), row.Value, nil)
+			// TODO expire previous version after time.Now().Add(timer.RetainHistory)
 		}
 	}
 	part.progress = txn.Number
