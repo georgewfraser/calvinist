@@ -53,7 +53,7 @@ func Decode(text string) []Txn {
 	return txns
 }
 
-func Reads(txn Txn) []Range {
+func (txn Txn) Reads() []Range {
 	switch txn.Src {
 	case ReadWriteAB.Src:
 		return []Range{
@@ -92,13 +92,13 @@ func Reads(txn Txn) []Range {
 	}
 }
 
-func Writes(txn Txn) []Range {
+func (txn Txn) Writes() []Range {
 	// TODO
-	return Reads(txn)
+	return txn.Reads()
 }
 
 // Execute runs a transaction against a key-value store.
-func Execute(txn Txn, store Read) ([]storage.Row, bool) {
+func (txn Txn) Execute(store Read) ([]storage.Row, bool) {
 	// TODO
 	switch txn.Src {
 	case ReadWriteAB.Src:

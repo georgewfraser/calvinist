@@ -5,5 +5,5 @@ import (
 )
 
 func TestHello(t *testing.T) {
-	Execute(Hello, nil)
+	Hello.Execute(nil)
 }

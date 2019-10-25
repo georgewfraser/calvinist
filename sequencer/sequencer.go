@@ -117,7 +117,7 @@ func (s *Slot) Slice(untilTxn int64, fromKey, untilKey []byte) []txns.Txn {
 	// Select transactions in recentBuffer that match key range [fromKey, untilKey)
 	var filter []txns.Txn
 	for _, txn := range s.prevBatch.txns {
-		writes := txns.Writes(txn)
+		writes := txn.Writes()
 		if rangeContainsAny(fromKey, untilKey, writes) {
 			filter = append(filter, txn)
 		}

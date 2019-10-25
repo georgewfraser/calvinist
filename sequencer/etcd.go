@@ -22,9 +22,9 @@ func connectToEtcd() client.Client {
 	return c
 }
 
-// TODO it would be better to do this in a fork
 var etcdServer sync.Once
 
+// LaunchEmbeddedEtcd launches a local etcd server on this instance
 func LaunchEmbeddedEtcd() {
 	etcdServer.Do(func() {
 		cfg := embed.NewConfig()
