@@ -3,7 +3,7 @@ package storage
 import "testing"
 
 func TestPebble(t *testing.T) {
-	db := CreateTestDb()
+	db := Connect()
 	k := []byte("foo")
 	v := []byte("bar")
 	db.Set(k, v, nil)

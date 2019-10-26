@@ -7,7 +7,7 @@ import (
 
 const testCacheSize = 1 << 30 // 1 GB
 
-func CreateTestDb() *pebble.DB {
+func Connect() *pebble.DB {
 	cfg := &pebble.Options{
 		Cache:                       pebble.NewCache(testCacheSize),
 		FS:                          vfs.Default,

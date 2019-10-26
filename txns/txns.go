@@ -53,37 +53,37 @@ func Decode(text string) []Txn {
 	return txns
 }
 
-func (txn Txn) Reads() []Range {
+func (txn Txn) Reads() []storage.Range {
 	switch txn.Src {
 	case ReadWriteAB.Src:
-		return []Range{
-			Range{
+		return []storage.Range{
+			storage.Range{
 				Table: 1,
-				Since: []byte("a"),
+				From:  []byte("a"),
 				Until: []byte("c"),
 			},
 		}
 	case ReadWriteBC.Src:
-		return []Range{
-			Range{
+		return []storage.Range{
+			storage.Range{
 				Table: 1,
-				Since: []byte("b"),
+				From:  []byte("b"),
 				Until: []byte("d"),
 			},
 		}
 	case ReadWriteCD.Src:
-		return []Range{
-			Range{
+		return []storage.Range{
+			storage.Range{
 				Table: 1,
-				Since: []byte("c"),
+				From:  []byte("c"),
 				Until: []byte("e"),
 			},
 		}
 	case Hello.Src:
-		return []Range{
-			Range{
+		return []storage.Range{
+			storage.Range{
 				Table: 1,
-				Since: []byte("a"),
+				From:  []byte("a"),
 				Until: []byte("b"),
 			},
 		}
@@ -92,7 +92,7 @@ func (txn Txn) Reads() []Range {
 	}
 }
 
-func (txn Txn) Writes() []Range {
+func (txn Txn) Writes() []storage.Range {
 	// TODO
 	return txn.Reads()
 }

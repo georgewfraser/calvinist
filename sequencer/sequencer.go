@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/georgewfraser/hobbes/storage"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
 	"go.etcd.io/etcd/client"
@@ -27,12 +28,11 @@ type Slot struct {
 }
 
 // Connect to the backing key-value store
-func Connect(slot int, checkpoint int64) *Slot {
-	etcdClient := connectToEtcd()
+func Connect(slot int, snapshot int64) *Slot {
 	return &Slot{
-		etcd:    client.NewKeysAPI(etcdClient),
+		etcd:    client.NewKeysAPI(connectToEtcd()),
 		slot:    slot,
-		counter: timer.New(slot, checkpoint),
+		counter: timer.New(slot, snapshot),
 	}
 }
 
@@ -80,9 +80,9 @@ func (s *Slot) flush(untilTxn int64) {
 	}
 }
 
-func rangeContainsAny(fromKey, untilKey []byte, writes []txns.Range) bool {
+func rangeContainsAny(fromKey, untilKey []byte, writes []storage.Range) bool {
 	for _, w := range writes {
-		if txns.Less(fromKey, w.Until) && txns.Less(w.Since, untilKey) {
+		if storage.Less(fromKey, w.Until) && storage.Less(w.From, untilKey) {
 			return true
 		}
 	}

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgewfraser/hobbes/txns"
+	"github.com/georgewfraser/hobbes/storage"
 )
 
 func txn(slot int, ticks int64) int64 {
@@ -26,7 +26,7 @@ func TestKeyOrder(t *testing.T) {
 		now := Now(slot)
 		before := Key(txn(slot, now))
 		after := Key(txn(slot, now+1))
-		if !txns.Less(before, after) {
+		if !storage.Less(before, after) {
 			t.Fail()
 		}
 	}

@@ -11,11 +11,10 @@ import (
 
 func TestPutAndGet(t *testing.T) {
 	LaunchEmbeddedEtcd()
-	checkpoint := timer.Now(0)
 	var txnA = txns.ReadWriteAB
 	var txnB = txns.ReadWriteBC
 	var txnC = txns.ReadWriteCD
-	slot := Connect(1, checkpoint)
+	slot := Connect(0, 0)
 	// Submit 3 txns
 	slot.Submit(txnA)
 	slot.Submit(txnB)
@@ -47,7 +46,7 @@ func submitTxns(t *testing.T, slot *Slot) {
 	}
 }
 
-func sliceTxns(t *testing.T, slot *Slot, checkpoint int64, expect int) {
+func sliceTxns(t *testing.T, slot *Slot, expect int) {
 	count := 0
 	for i := 0; i < 100; i++ {
 		// Find the edge of the next batch of transactions
@@ -67,25 +66,22 @@ func sliceTxns(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 
 func TestReadNothing(t *testing.T) {
 	LaunchEmbeddedEtcd()
-	checkpoint := timer.Now(0) / 1000000 * 1000000
-	slot := Connect(1, checkpoint)
-	sliceTxns(t, slot, checkpoint, 0)
+	slot := Connect(0, 0)
+	sliceTxns(t, slot, 0)
 }
 
 func TestReadBatches(t *testing.T) {
 	LaunchEmbeddedEtcd()
-	checkpoint := timer.Now(0) / 1000000 * 1000000
-	slot := Connect(1, checkpoint)
+	slot := Connect(0, 0)
 	go submitTxns(t, slot)
-	sliceTxns(t, slot, checkpoint, 300)
+	sliceTxns(t, slot, 300)
 }
 
 func TestManyClients(t *testing.T) {
 	LaunchEmbeddedEtcd()
-	checkpoint := timer.Now(0)
-	slot := Connect(1, checkpoint)
+	slot := Connect(0, 0)
 	for i := 0; i < 5; i++ {
 		go submitTxns(t, slot)
 	}
-	sliceTxns(t, slot, checkpoint, 300*5)
+	sliceTxns(t, slot, 300*5)
 }
