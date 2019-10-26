@@ -91,8 +91,8 @@ func rangeContainsAny(fromKey, untilKey []byte, writes []txns.Range) bool {
 
 // Slice a batch of recent transactions based on transaction and key ranges.
 func (s *Slot) Slice(untilTxn int64, fromKey, untilKey []byte) []txns.Txn {
-	if untilTxn%timer.BatchSizeNs != int64(s.slot) {
-		panic(fmt.Sprint(untilTxn, " is not a batch edge for slot ", s.slot))
+	if untilTxn%timer.BatchSizeNs != 0 {
+		panic(fmt.Sprint(untilTxn, " is not a batch edge"))
 	}
 
 	if s.prevBatch.until != untilTxn {

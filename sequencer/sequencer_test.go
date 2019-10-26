@@ -21,7 +21,7 @@ func TestPutAndGet(t *testing.T) {
 	slot.Submit(txnB)
 	finish := slot.Submit(txnC)
 	// Fetch a batch of transactions, excluding keyspace c
-	until := (finish/timer.BatchSizeNs+1)*timer.BatchSizeNs + int64(slot.slot)
+	until := (finish/timer.BatchSizeNs + 1) * timer.BatchSizeNs
 	batch := slot.Slice(until, []byte("a"), []byte("c"))
 	if len(batch) != 2 {
 		t.Errorf("expected 2 transactions but got %d", len(batch))
@@ -31,7 +31,7 @@ func TestPutAndGet(t *testing.T) {
 	slot.Submit(txnB)
 	finish = slot.Submit(txnC)
 	// Fetch a batch of transactions, including keyspace c
-	until = (finish/timer.BatchSizeNs+1)*timer.BatchSizeNs + int64(slot.slot)
+	until = (finish/timer.BatchSizeNs + 1) * timer.BatchSizeNs
 	batch = slot.Slice(until, []byte("a"), []byte("d"))
 	if len(batch) != 3 {
 		t.Errorf("expected 3 transactions but got %d", len(batch))
@@ -51,7 +51,7 @@ func sliceTxns(t *testing.T, slot *Slot, checkpoint int64, expect int) {
 	count := 0
 	for i := 0; i < 100; i++ {
 		// Find the edge of the next batch of transactions
-		until := (slot.counter.Peek()/timer.BatchSizeNs+1)*timer.BatchSizeNs + int64(slot.slot)
+		until := (slot.counter.Peek()/timer.BatchSizeNs + 1) * timer.BatchSizeNs
 		// Fetch a batch of transactions
 		batch := slot.Slice(until, []byte("a"), []byte("d"))
 		join := make([]string, len(batch))
