@@ -19,7 +19,6 @@ const sizeOfModified = 8
 
 // Row contains one version of a row in a key-value store.
 type Row struct {
-	// TODO eliminate Modified, it doesn't make sense in the way Row is used
 	Key
 	Value []byte
 }

@@ -103,11 +103,15 @@ var writeAsync = pebble.WriteOptions{
 	Sync: false,
 }
 
-func (txn *pendingTxn) applyLocalWrites(writes []storage.Row) {
+func (txn *pendingTxn) applyLocalWrites(writes []txns.Write) {
 	for _, row := range writes {
-		if txn.parent.contains(row.Key.Key) {
-			row.Key.Modified = txn.txn.Number
-			txn.parent.store.Set(row.Key.Encode(), row.Value, &writeAsync)
+		if txn.parent.contains(row.Key) {
+			key := storage.Key{
+				Table:    row.Table,
+				Key:      row.Key,
+				Modified: txn.txn.Number,
+			}
+			txn.parent.store.Set(key.Encode(), row.Value, &writeAsync)
 		}
 	}
 }
