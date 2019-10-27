@@ -40,19 +40,50 @@ func Overlaps(xs, ys []Range) bool {
 	return false
 }
 
-func (x Range) Scan(store *pebble.DB, snapshot int64) []Row {
-	sinceKey := Key{
-		Table:    x.Table,
-		Key:      x.From,
+func Keys(store *pebble.DB, table int32, from, until []byte, snapshot int64) []Key {
+	fromKey := Key{
+		Table:    table,
+		Key:      from,
 		Modified: snapshot, // Rows are in reverse order of version
 	}
 	untilKey := Key{
-		Table:    x.Table,
-		Key:      x.Until,
+		Table:    table,
+		Key:      until,
 		Modified: 0, // Rows are in reverse order of version
 	}
 	iter := store.NewIter(&pebble.IterOptions{
-		LowerBound: sinceKey.Encode(),
+		LowerBound: fromKey.Encode(),
+		UpperBound: untilKey.Encode(),
+	})
+	if !iter.First() {
+		return nil
+	}
+	// Retain the first (most recent) row found for each key prefix
+	var found []Key
+	prefix := Prefix(iter.Key())
+	found = append(found, DecodeKey(iter.Key()))
+	for iter.Next() {
+		if !bytes.Equal(prefix, Prefix(iter.Key())) {
+			found = append(found, DecodeKey(iter.Key()))
+			prefix = Prefix(iter.Key())
+		}
+	}
+	return found
+}
+
+func Scan(store *pebble.DB, table int32, from, until []byte, snapshot int64) []Row {
+	fromKey := Key{
+		Table:    table,
+		Key:      from,
+		Modified: snapshot, // Rows are in reverse order of version
+	}
+	untilKey := Key{
+		Table:    table,
+		Key:      until,
+		Modified: 0, // Rows are in reverse order of version
+	}
+	iter := store.NewIter(&pebble.IterOptions{
+		LowerBound: fromKey.Encode(),
 		UpperBound: untilKey.Encode(),
 	})
 	if !iter.First() {
@@ -69,4 +100,25 @@ func (x Range) Scan(store *pebble.DB, snapshot int64) []Row {
 		}
 	}
 	return found
+}
+
+func Get(store *pebble.DB, table int32, key []byte, snapshot int64) []byte {
+	fromKey := Key{
+		Table:    table,
+		Key:      key,
+		Modified: snapshot, // Rows are in reverse order of version
+	}
+	untilKey := Key{
+		Table:    table,
+		Key:      key,
+		Modified: 0, // Rows are in reverse order of version
+	}
+	iter := store.NewIter(&pebble.IterOptions{
+		LowerBound: fromKey.Encode(),
+		UpperBound: untilKey.Encode(),
+	})
+	if !iter.First() {
+		return nil
+	}
+	return iter.Value()
 }

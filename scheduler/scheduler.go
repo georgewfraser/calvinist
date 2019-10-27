@@ -1,45 +1,51 @@
 package scheduler
 
 import (
-	"sort"
-
-	"github.com/georgewfraser/hobbes/sequencer"
-	"github.com/georgewfraser/hobbes/txns"
+	"github.com/cockroachdb/pebble"
+	"github.com/georgewfraser/hobbes/config"
+	"github.com/georgewfraser/hobbes/storage"
 )
 
 type Scheduler struct {
+	snapshot          int64
+	store             *pebble.DB
 	fromKey, untilKey []byte
-	slots             []*sequencer.Slot
+	partitions        []*Scheduler
+	locks             lockManager
 }
 
-// Connect to nSlots sequencers
-func Connect(fromKey, untilKey []byte, slots []*sequencer.Slot) *Scheduler {
-	return &Scheduler{
-		fromKey:  fromKey,
-		untilKey: untilKey,
-		slots:    slots,
+func (sched *Scheduler) contains(key []byte) bool {
+	return storage.LessEq(sched.fromKey, key) && storage.Less(key, sched.untilKey)
+}
+
+func (sched *Scheduler) overlaps(since, until []byte) bool {
+	return storage.Less(sched.fromKey, until) && storage.Less(since, sched.untilKey)
+}
+
+func (sched *Scheduler) keys(table int32, from, until []byte, snapshot int64) []storage.Key {
+	return storage.Keys(sched.store, table, from, until, snapshot)
+}
+
+func (sched *Scheduler) scan(table int32, from, until []byte, snapshot int64) []storage.Row {
+	return storage.Scan(sched.store, table, from, until, snapshot)
+}
+
+func (sched *Scheduler) get(table int32, key []byte, snapshot int64) []byte {
+	return storage.Get(sched.store, table, key, snapshot)
+}
+
+// Connect all schedulers in a cluster
+func Connect(cfg config.Cluster) []*Scheduler {
+	parts := make([]*Scheduler, len(cfg.Partitions))
+	for part := 0; part < len(parts); part++ {
+		parts[part] = &Scheduler{
+			snapshot:   cfg.Snapshot,
+			store:      cfg.Store,
+			fromKey:    cfg.Partitions[part].From,
+			untilKey:   cfg.Partitions[part].Until,
+			partitions: parts,
+			locks:      make(lockManager),
+		}
 	}
-}
-
-// Fetch a batch of transactions from all schedulers
-func (sched *Scheduler) Fetch(untilTxn int64) []txns.Txn {
-	var result []txns.Txn
-	for _, slot := range sched.slots {
-		slice := slot.Slice(untilTxn, sched.fromKey, sched.untilKey)
-		result = append(result, slice...)
-	}
-	sort.Sort(txnSorter(result))
-	return result
-}
-
-type txnSorter []txns.Txn
-
-func (s txnSorter) Len() int {
-	return len(s)
-}
-func (s txnSorter) Less(i, j int) bool {
-	return s[i].Number < s[j].Number
-}
-func (s txnSorter) Swap(i, j int) {
-	s[i], s[j] = s[j], s[i]
+	return parts
 }

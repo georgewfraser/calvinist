@@ -19,6 +19,7 @@ const sizeOfModified = 8
 
 // Row contains one version of a row in a key-value store.
 type Row struct {
+	// TODO eliminate Modified, it doesn't make sense in the way Row is used
 	Key
 	Value []byte
 }
@@ -61,11 +62,15 @@ func (k Key) Encode() []byte {
 	return buf.Bytes()
 }
 
-func EncodePrefix(table int32, key []byte) []byte {
+func (k Key) Prefix() []byte {
 	var buf bytes.Buffer
-	binary.Write(&buf, binary.LittleEndian, table)
-	binary.Write(&buf, binary.LittleEndian, key)
+	binary.Write(&buf, binary.LittleEndian, k.Table)
+	binary.Write(&buf, binary.LittleEndian, k.Key)
 	return buf.Bytes()
+}
+
+func (k Key) Format() string {
+	return fmt.Sprintf("%d.%s@%d", k.Table, pebble.DefaultComparer.Format(k.Key), k.Modified)
 }
 
 func DecodeKey(keyBytes []byte) Key {
@@ -87,6 +92,6 @@ type FormatKey []byte
 
 func (bs FormatKey) Format(s fmt.State, c rune) {
 	key := DecodeKey(bs)
-	text := fmt.Sprintf("%d.%s@%d", key.Table, pebble.DefaultComparer.Format(key.Key), key.Modified)
+	text := key.Format()
 	s.Write([]byte(text))
 }

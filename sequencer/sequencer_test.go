@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/georgewfraser/hobbes/config"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
 )
@@ -14,14 +15,14 @@ func TestPutAndGet(t *testing.T) {
 	var txnA = txns.ReadWriteAB
 	var txnB = txns.ReadWriteBC
 	var txnC = txns.ReadWriteCD
-	slot := Connect(0, 0)
+	slot := Connect(0, config.Default)
 	// Submit 3 txns
 	slot.Submit(txnA)
 	slot.Submit(txnB)
 	finish := slot.Submit(txnC)
 	// Fetch a batch of transactions, excluding keyspace c
 	until := (finish/timer.BatchSizeNs + 1) * timer.BatchSizeNs
-	batch := slot.Slice(until, []byte("a"), []byte("c"))
+	batch := slot.Batch(until, []byte("a"), []byte("c"))
 	if len(batch) != 2 {
 		t.Errorf("expected 2 transactions but got %d", len(batch))
 	}
@@ -31,7 +32,7 @@ func TestPutAndGet(t *testing.T) {
 	finish = slot.Submit(txnC)
 	// Fetch a batch of transactions, including keyspace c
 	until = (finish/timer.BatchSizeNs + 1) * timer.BatchSizeNs
-	batch = slot.Slice(until, []byte("a"), []byte("d"))
+	batch = slot.Batch(until, []byte("a"), []byte("d"))
 	if len(batch) != 3 {
 		t.Errorf("expected 3 transactions but got %d", len(batch))
 	}
@@ -52,7 +53,7 @@ func sliceTxns(t *testing.T, slot *Slot, expect int) {
 		// Find the edge of the next batch of transactions
 		until := (slot.counter.Peek()/timer.BatchSizeNs + 1) * timer.BatchSizeNs
 		// Fetch a batch of transactions
-		batch := slot.Slice(until, []byte("a"), []byte("d"))
+		batch := slot.Batch(until, []byte("a"), []byte("d"))
 		join := make([]string, len(batch))
 		for i, txn := range batch {
 			join[i] = strconv.FormatInt(txn.Number, 10)
@@ -66,20 +67,20 @@ func sliceTxns(t *testing.T, slot *Slot, expect int) {
 
 func TestReadNothing(t *testing.T) {
 	LaunchEmbeddedEtcd()
-	slot := Connect(0, 0)
+	slot := Connect(0, config.Default)
 	sliceTxns(t, slot, 0)
 }
 
 func TestReadBatches(t *testing.T) {
 	LaunchEmbeddedEtcd()
-	slot := Connect(0, 0)
+	slot := Connect(0, config.Default)
 	go submitTxns(t, slot)
 	sliceTxns(t, slot, 300)
 }
 
 func TestManyClients(t *testing.T) {
 	LaunchEmbeddedEtcd()
-	slot := Connect(0, 0)
+	slot := Connect(0, config.Default)
 	for i := 0; i < 5; i++ {
 		go submitTxns(t, slot)
 	}

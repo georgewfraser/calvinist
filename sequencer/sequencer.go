@@ -3,9 +3,11 @@ package sequencer
 import (
 	"context"
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 
+	"github.com/georgewfraser/hobbes/config"
 	"github.com/georgewfraser/hobbes/storage"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
@@ -19,6 +21,7 @@ type Slot struct {
 	sync.Mutex
 	etcd      client.KeysAPI
 	slot      int
+	slots     []*Slot
 	counter   *timer.Timer
 	nextBatch []txns.Txn
 	prevBatch struct {
@@ -28,12 +31,18 @@ type Slot struct {
 }
 
 // Connect to the backing key-value store
-func Connect(slot int, snapshot int64) *Slot {
-	return &Slot{
-		etcd:    client.NewKeysAPI(connectToEtcd()),
-		slot:    slot,
-		counter: timer.New(slot, snapshot),
+func Connect(slot int, cfg config.Cluster) *Slot {
+	n := len(cfg.Partitions)
+	slots := make([]*Slot, n)
+	for slot := 0; slot < n; slot++ {
+		slots[slot] = &Slot{
+			etcd:    client.NewKeysAPI(connectToEtcd()),
+			slot:    slot,
+			slots:   slots,
+			counter: timer.New(slot, cfg.Snapshot),
+		}
 	}
+	return slots[slot]
 }
 
 // Submit a single transaction for addition to the log
@@ -89,8 +98,18 @@ func rangeContainsAny(fromKey, untilKey []byte, writes []storage.Range) bool {
 	return false
 }
 
-// Slice a batch of recent transactions based on transaction and key ranges.
-func (s *Slot) Slice(untilTxn int64, fromKey, untilKey []byte) []txns.Txn {
+// Batch of recent transactions within a key range.
+func (s *Slot) Batch(untilTxn int64, fromKey, untilKey []byte) []txns.Txn {
+	var result []txns.Txn
+	for _, slot := range s.slots {
+		part := slot.partialBatch(untilTxn, fromKey, untilKey)
+		result = append(result, part...)
+	}
+	sort.Sort(txnSorter(result))
+	return result
+}
+
+func (s *Slot) partialBatch(untilTxn int64, fromKey, untilKey []byte) []txns.Txn {
 	if untilTxn%timer.BatchSizeNs != 0 {
 		panic(fmt.Sprint(untilTxn, " is not a batch edge"))
 	}
@@ -124,4 +143,16 @@ func (s *Slot) Slice(untilTxn int64, fromKey, untilKey []byte) []txns.Txn {
 	}
 
 	return filter
+}
+
+type txnSorter []txns.Txn
+
+func (s txnSorter) Len() int {
+	return len(s)
+}
+func (s txnSorter) Less(i, j int) bool {
+	return s[i].Number < s[j].Number
+}
+func (s txnSorter) Swap(i, j int) {
+	s[i], s[j] = s[j], s[i]
 }

@@ -1,13 +1,16 @@
 package storage
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/georgewfraser/hobbes/config"
+)
 
 func TestPebble(t *testing.T) {
-	db := Connect()
 	k := []byte("foo")
 	v := []byte("bar")
-	db.Set(k, v, nil)
-	vv, err := db.Get(k)
+	config.Default.Store.Set(k, v, nil)
+	vv, err := config.Default.Store.Get(k)
 	if err != nil {
 		t.Error(err)
 	}

@@ -1,5 +1,3 @@
-# Bootstrapping multi-key transactions
-
 We'd like to perform multi-key transactions using deterministic execution of a global, partitioned log:
 
 |  Time / Partition | a | b | c |
@@ -27,20 +25,25 @@ Once a transaction has been durably entered in the log, it needs to be circulate
 
 ## Phase 3: Execute transactions
 Each partition maintains a buffer of pending transactions. 
-The oldest transaction in the buffer is `t` and the youngest is `u`.
+The oldest transaction in the buffer is `t` and the youngest is `v`.
 
 |Buffer| |
 |-|-|
-|t|Executing synchronously|
+|t|Checking for conflicts|
 |...|...|
-|u|Reading asynchronously|
+|u|Executing|
+|...|...|
+|v|Reading|
 
-1. Add a new transaction `u` to the queue.
-2. Asynchronously fetch the read set of `u`, at version `t`, from remote partitions.
-3. Asynchronously check if the read set of `u` conflicts with any write between `t` and `u`.
-4. Remove the oldest transaction `t` from the queue.
-5. Wait for the asynchronous operations initiated in (2) and (3) to complete.
-6. If the transaction did not conflict, execute the transaction logic, buffering all writes.
+1. Add a new transaction `v` to the queue.
+2. Asynchronously fetch the read set of `v`, at version `u`, from remote partitions.
+3. Wait for all remove reads for `u` to arrive.
+4. Execute `u`, buffering all writes.
+5. Asynchronously ask every partition if:
+    - The read set of `u` conflicts with any write between `v` and `u`.
+    - `u` aborted.
+6. Wait for the conflict-abort-checks for transaction `t` to arrive.
+7. If `t` did not conflict, execute the transaction logic, buffering all writes.
 7. If the transaction did not abort, flush writes to storage.
 
 The gap between `t` and `u` needs to be long enough for the asynchronous operations to complete. Otherwise we will stall at step (5). However, the larger the gap, the larger the contention footprint of each transaction, because we use reads at version `t` to execute transaction `u`.

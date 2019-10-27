@@ -1,13 +1,46 @@
-package storage
+package config
 
 import (
 	"github.com/cockroachdb/pebble"
 	"github.com/cockroachdb/pebble/vfs"
 )
 
+type Cluster struct {
+	Partitions []Partition
+	Store      *pebble.DB
+	Snapshot   int64
+}
+
+type Partition struct {
+	From, Until []byte
+}
+
+var Default = Cluster{
+	Partitions: []Partition{
+		Partition{
+			From:  []byte("a"),
+			Until: []byte("b"),
+		},
+		Partition{
+			From:  []byte("b"),
+			Until: []byte("c"),
+		},
+		Partition{
+			From:  []byte("c"),
+			Until: []byte("d"),
+		},
+		Partition{
+			From:  []byte("d"),
+			Until: []byte("e"),
+		},
+	},
+	Store:    testDB(),
+	Snapshot: 0,
+}
+
 const testCacheSize = 1 << 30 // 1 GB
 
-func Connect() *pebble.DB {
+func testDB() *pebble.DB {
 	cfg := &pebble.Options{
 		Cache:                       pebble.NewCache(testCacheSize),
 		FS:                          vfs.Default,
@@ -22,6 +55,7 @@ func Connect() *pebble.DB {
 		}},
 		Comparer: pebble.DefaultComparer,
 		Merger:   pebble.DefaultMerger,
+		// TODO disable WAL, we have a separate recovery mechanism
 	}
 	db, err := pebble.Open("../.rocksdb", cfg)
 	if err != nil {
