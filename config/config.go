@@ -6,10 +6,11 @@ import (
 )
 
 type Cluster struct {
-	Partitions     []Partition
-	Store          *pebble.DB
-	Snapshot       int64
-	MaxPendingTxns int
+	Partitions              []Partition
+	Store                   *pebble.DB
+	Snapshot                int64
+	MaxPendingTxns          int
+	ExecutionThreadsPerNode int
 }
 
 type Partition struct {
@@ -35,9 +36,10 @@ var Default = Cluster{
 			Until: []byte("e"),
 		},
 	},
-	Store:          testDB(),
-	Snapshot:       0,
-	MaxPendingTxns: 100,
+	Store:                   testDB(),
+	Snapshot:                0,
+	MaxPendingTxns:          100,
+	ExecutionThreadsPerNode: 4,
 }
 
 const testCacheSize = 1 << 30 // 1 GB
@@ -55,9 +57,9 @@ func testDB() *pebble.DB {
 		Levels: []pebble.LevelOptions{{
 			BlockSize: 32 << 10,
 		}},
-		Comparer: pebble.DefaultComparer,
-		Merger:   pebble.DefaultMerger,
-		// TODO disable WAL, we have a separate recovery mechanism
+		Comparer:   pebble.DefaultComparer,
+		Merger:     pebble.DefaultMerger,
+		DisableWAL: true,
 	}
 	db, err := pebble.Open("../.rocksdb", cfg)
 	if err != nil {
