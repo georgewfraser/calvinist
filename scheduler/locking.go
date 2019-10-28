@@ -14,12 +14,15 @@ type pendingTxn struct {
 
 // Submit one transaction for execution.
 // Every partition most execute transactions (or skip them) at the same time.
-// You must call runOneTxn() once for each time you call submit(_).
-func (sched *Scheduler) submit(txn txns.Txn) {
+// You must call runOneTxn() once for each time you call Submit(_).
+func (sched *Scheduler) Submit(txn txns.Txn) {
 	sched.newTxnRequests <- txn
 }
 
-func (sched *Scheduler) runOneTxn() {
+// RunOneTxn executes one transaction to completion,
+// either by starting a recently queued transaction,
+// or by running a transaction that was initially blocked.
+func (sched *Scheduler) RunOneTxn() {
 	for {
 		if !sched.txnQueue.empty() && sched.txnQueue.peek().blocked {
 			txn := sched.txnQueue.peek()

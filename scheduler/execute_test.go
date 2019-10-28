@@ -13,10 +13,10 @@ func TestExecute(t *testing.T) {
 	storage.Put(config.Default.Store, row(1, "b", "b"))
 	scheds := Connect(config.Default)
 	for _, sched := range scheds {
-		sched.submit(txns.ReadWriteAB)
+		sched.Submit(txns.ReadWriteAB)
 	}
 	for _, sched := range scheds {
-		sched.runOneTxn()
+		sched.RunOneTxn()
 	}
 	after := storage.Get(config.Default.Store, key(1, "a"))
 	if after.Format() != "1.a = A" {
