@@ -13,7 +13,7 @@ func TestExecute(t *testing.T) {
 	storage.Put(config.Default.Store, row(1, "b", "b"))
 	scheds := Connect(config.Default)
 	for _, sched := range scheds {
-		sched.Submit(txns.ReadWriteAB)
+		sched.submit(txns.ReadWriteAB)
 	}
 	for _, sched := range scheds {
 		sched.runOneTxn()
@@ -25,9 +25,9 @@ func TestExecute(t *testing.T) {
 }
 
 func row(table int32, k, v string) storage.Row {
-	return storage.Row{key(table, k), storage.Value{0, 0, []byte(v)}}
+	return storage.Row{Key: key(table, k), Value: storage.Value{Value: []byte(v)}}
 }
 
 func key(table int32, key string) storage.Key {
-	return storage.Key{table, []byte(key)}
+	return storage.Key{Table: table, Key: []byte(key)}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/georgewfraser/hobbes/txns"
 )
 
+// Scheduler manages all queries for a single partition.
 type Scheduler struct {
 	snapshot          int64
 	store             *pebble.DB
@@ -30,10 +31,6 @@ func (sched *Scheduler) containsAny(keys []storage.Key) bool {
 		}
 	}
 	return false
-}
-
-func (sched *Scheduler) Submit(txn txns.Txn) {
-	sched.newTxnRequests <- txn
 }
 
 // Connect all schedulers in a cluster

@@ -12,6 +12,13 @@ type pendingTxn struct {
 	blocked bool
 }
 
+// Submit one transaction for execution.
+// Every partition most execute transactions (or skip them) at the same time.
+// You must call runOneTxn() once for each time you call submit(_).
+func (sched *Scheduler) submit(txn txns.Txn) {
+	sched.newTxnRequests <- txn
+}
+
 func (sched *Scheduler) runOneTxn() {
 	for {
 		if !sched.txnQueue.empty() && sched.txnQueue.peek().blocked {
