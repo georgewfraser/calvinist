@@ -5,6 +5,7 @@ import (
 	"github.com/cockroachdb/pebble/vfs"
 )
 
+// Cluster holds the configuration of a Hobbes cluster.
 type Cluster struct {
 	Partitions              []Partition
 	Store                   *pebble.DB
@@ -13,10 +14,12 @@ type Cluster struct {
 	ExecutionThreadsPerNode int
 }
 
+// Partition represents a single node in a Hobbes cluster.
 type Partition struct {
 	From, Until []byte
 }
 
+// Default is the default configuration of a Hobbes cluster.
 var Default = Cluster{
 	Partitions: []Partition{
 		Partition{
