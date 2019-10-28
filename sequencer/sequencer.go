@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/georgewfraser/hobbes/config"
+	"github.com/georgewfraser/hobbes/meta"
 	"github.com/georgewfraser/hobbes/storage"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
@@ -22,6 +23,7 @@ type Slot struct {
 	etcd      client.KeysAPI
 	slot      int
 	slots     []*Slot
+	catalog   *meta.Catalog
 	counter   *timer.Timer
 	nextBatch []txns.Txn
 	prevBatch struct {
@@ -31,18 +33,18 @@ type Slot struct {
 }
 
 // Connect to the backing key-value store
-func Connect(slot int, cfg config.Cluster) *Slot {
-	n := len(cfg.Partitions)
-	slots := make([]*Slot, n)
-	for slot := 0; slot < n; slot++ {
+func Connect(cfg config.Cluster) []*Slot {
+	slots := make([]*Slot, cfg.Partitions)
+	for slot := 0; slot < cfg.Partitions; slot++ {
 		slots[slot] = &Slot{
 			etcd:    client.NewKeysAPI(Etcd()),
 			slot:    slot,
 			slots:   slots,
+			catalog: meta.Connect(cfg.Store),
 			counter: timer.New(slot, cfg.Snapshot),
 		}
 	}
-	return slots[slot]
+	return slots
 }
 
 // Submit a single transaction for addition to the log
@@ -89,27 +91,18 @@ func (s *Slot) flush(untilTxn int64) {
 	}
 }
 
-func rangeContainsAny(fromKey, untilKey []byte, writes []storage.Key) bool {
-	for _, w := range writes {
-		if storage.LessEq(fromKey, w.Key) && storage.Less(w.Key, untilKey) {
-			return true
-		}
-	}
-	return false
-}
-
 // Batch of recent transactions within a key range.
-func (s *Slot) Batch(untilTxn int64, fromKey, untilKey []byte) []txns.Txn {
+func (s *Slot) Batch(untilTxn int64, partition int) []txns.Txn {
 	var result []txns.Txn
 	for _, slot := range s.slots {
-		part := slot.partialBatch(untilTxn, fromKey, untilKey)
+		part := slot.partialBatch(untilTxn, partition)
 		result = append(result, part...)
 	}
 	sort.Sort(txnSorter(result))
 	return result
 }
 
-func (s *Slot) partialBatch(untilTxn int64, fromKey, untilKey []byte) []txns.Txn {
+func (s *Slot) partialBatch(untilTxn int64, partition int) []txns.Txn {
 	if untilTxn%timer.BatchSizeNs != 0 {
 		panic(fmt.Sprint(untilTxn, " is not a batch edge"))
 	}
@@ -136,13 +129,22 @@ func (s *Slot) partialBatch(untilTxn int64, fromKey, untilKey []byte) []txns.Txn
 	// Select transactions in recentBuffer that match key range [fromKey, untilKey)
 	var filter []txns.Txn
 	for _, txn := range s.prevBatch.txns {
-		writes := txn.WriteSet()
-		if rangeContainsAny(fromKey, untilKey, writes) {
+		if s.partitionContainsAny(partition, txn.WriteSet()) {
 			filter = append(filter, txn)
 		}
 	}
 
 	return filter
+}
+
+func (s *Slot) partitionContainsAny(partition int, keys []storage.Key) bool {
+	for _, key := range keys {
+		home := s.catalog.Partition(key, len(s.slots))
+		if home == partition {
+			return true
+		}
+	}
+	return false
 }
 
 type txnSorter []txns.Txn

@@ -7,36 +7,18 @@ import (
 )
 
 type Txn struct {
-	Src    string
-	Number int64
+	Reads, Writes []string
+	Number        int64
 }
 
 // ReadSet is the set of all ranges that are read (but not written) by txn.
 func (txn Txn) ReadSet() []storage.Key {
-	switch txn.Src {
-	case ReadWriteAB.Src:
-		return nil
-	case ReadWriteBC.Src:
-		return nil
-	case ReadWriteCD.Src:
-		return nil
-	default:
-		panic("don't know transaction " + txn.Src)
-	}
+	return keys(txn.Reads)
 }
 
 // WriteSet is the set of all ranges that are written (and possibly read) by txn.
 func (txn Txn) WriteSet() []storage.Key {
-	switch txn.Src {
-	case ReadWriteAB.Src:
-		return keys(1, "a", "b")
-	case ReadWriteBC.Src:
-		return keys(1, "b", "c")
-	case ReadWriteCD.Src:
-		return keys(1, "c", "d")
-	default:
-		panic("don't know transaction " + txn.Src)
-	}
+	return keys(txn.Writes)
 }
 
 // Reader allows an executing transaction to get values from a backing key-value store.
@@ -47,51 +29,16 @@ type Reader interface {
 
 // Execute runs a transaction against a key-value store.
 func (txn Txn) Execute(store Reader) ([]storage.Row, bool) {
-	// TODO
-	switch txn.Src {
-	case ReadWriteAB.Src:
-		return writes("a", "A", "b", "B"), false
-	case ReadWriteBC.Src:
-		return writes("b", "B", "c", "C"), false
-	case ReadWriteCD.Src:
-		return writes("c", "C", "d", "D"), false
-	default:
-		panic("don't know transaction " + txn.Src)
+	writes := make([]storage.Row, len(txn.Writes))
+	for i, k := range txn.Writes {
+		var row storage.Row
+		row.Key.Table = 1
+		row.Key.Key = []byte(k)
+		row.Value.Value = []byte("X")
+		writes[i] = row
 	}
+	return writes, false
 }
-
-func keys(table int32, keys ...string) []storage.Key {
-	result := make([]storage.Key, len(keys))
-	for i, k := range keys {
-		result[i] = storage.Key{
-			Table: table,
-			Key:   []byte(k),
-		}
-	}
-	return result
-}
-
-func writes(values ...string) []storage.Row {
-	result := make([]storage.Row, len(values)/2)
-	for i := 0; i < len(values); i += 2 {
-		result[i/2] = storage.Row{
-			Key: storage.Key{
-				Table: 1,
-				Key:   []byte(values[i]),
-			},
-			Value: storage.Value{
-				SharedLocks:    0,
-				ExclusiveLocks: 0,
-				Value:          []byte(values[i+1]),
-			},
-		}
-	}
-	return result
-}
-
-var ReadWriteAB = Txn{Src: `Test["a"] = "A"; Test["b"] = "B"; print(Test["a"]); print(Test["b"])`}
-var ReadWriteBC = Txn{Src: `Test["b"] = "B"; Test["c"] = "C"; print(Test["b"]); print(Test["c"])`}
-var ReadWriteCD = Txn{Src: `Test["c"] = "C"; Test["d"] = "D"; print(Test["c"]); print(Test["d"])`}
 
 func Encode(txns []Txn) string {
 	// TODO JSON is not a very efficient format
@@ -106,4 +53,24 @@ func Decode(text string) []Txn {
 	var txns []Txn
 	json.Unmarshal([]byte(text), &txns)
 	return txns
+}
+
+func keys(keyStrings []string) []storage.Key {
+	keys := make([]storage.Key, len(keyStrings))
+	for i, k := range keyStrings {
+		keys[i] = storage.Key{
+			Table: 1,
+			Key:   []byte(k),
+		}
+	}
+	return keys
+}
+
+var Write0a, Write0e, Write0i = testTxn("a"), testTxn("e"), testTxn("i")
+var Write1b, Write1f, Write1j = testTxn("b"), testTxn("f"), testTxn("j")
+
+func testTxn(key string) Txn {
+	return Txn{
+		Writes: []string{key},
+	}
 }

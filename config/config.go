@@ -7,38 +7,16 @@ import (
 
 // Cluster holds the configuration of a Hobbes cluster.
 type Cluster struct {
-	Partitions              []Partition
+	Partitions              int
 	Store                   *pebble.DB
 	Snapshot                int64
 	MaxPendingTxns          int
 	ExecutionThreadsPerNode int
 }
 
-// Partition represents a single node in a Hobbes cluster.
-type Partition struct {
-	From, Until []byte
-}
-
 // Default is the default configuration of a Hobbes cluster.
 var Default = Cluster{
-	Partitions: []Partition{
-		Partition{
-			From:  []byte("a"),
-			Until: []byte("b"),
-		},
-		Partition{
-			From:  []byte("b"),
-			Until: []byte("c"),
-		},
-		Partition{
-			From:  []byte("c"),
-			Until: []byte("d"),
-		},
-		Partition{
-			From:  []byte("d"),
-			Until: []byte("e"),
-		},
-	},
+	Partitions:              4,
 	Store:                   testDB(),
 	Snapshot:                0,
 	MaxPendingTxns:          100,

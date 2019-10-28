@@ -1,10 +1,9 @@
 package timer
 
 import (
+	"bytes"
 	"testing"
 	"time"
-
-	"github.com/georgewfraser/hobbes/storage"
 )
 
 func txn(slot int, ticks int64) int64 {
@@ -26,7 +25,7 @@ func TestKeyOrder(t *testing.T) {
 		now := Now(slot)
 		before := Key(txn(slot, now))
 		after := Key(txn(slot, now+1))
-		if !storage.Less(before, after) {
+		if bytes.Compare(before, after) >= 0 {
 			t.Fail()
 		}
 	}
