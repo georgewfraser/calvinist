@@ -11,7 +11,7 @@ type cachedReads []storage.Row
 func (rows cachedReads) Get(table int32, key []byte) []byte {
 	for _, row := range rows {
 		if row.Table == table && bytes.Equal(row.Key.Key, key) {
-			return row.Value
+			return row.Value.Value
 		}
 	}
 	return nil

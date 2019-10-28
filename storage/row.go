@@ -10,45 +10,29 @@ import (
 
 // Key specifies one version of a row in a key-value store.
 type Key struct {
-	Table    int32
-	Key      []byte
-	Modified int64
+	Table int32
+	Key   []byte
 }
 
-const sizeOfModified = 8
+type Value struct {
+	SharedLocks, ExclusiveLocks uint16
+	Value                       []byte
+}
 
 // Row contains one version of a row in a key-value store.
 type Row struct {
 	Key
-	Value []byte
-}
-
-func Prefix(key []byte) []byte {
-	return key[:len(key)-sizeOfModified]
-}
-
-func Suffix(key []byte) []byte {
-	return key[len(key)-sizeOfModified:]
+	Value
 }
 
 var Comparer = &pebble.Comparer{
-	Compare: func(a, b []byte) int {
-		compareKey := bytes.Compare(Prefix(a), Prefix(b))
-		if compareKey != 0 {
-			return compareKey
-		}
-		// Reverse order so later versions come first
-		return bytes.Compare(Suffix(b), Suffix(a))
-	},
+	Compare:        bytes.Compare,
 	Equal:          bytes.Equal,
 	AbbreviatedKey: pebble.DefaultComparer.AbbreviatedKey,
 	Format: func(key []byte) fmt.Formatter {
 		return FormatKey(key)
 	},
 	Separator: pebble.DefaultComparer.Separator,
-	Split: func(a []byte) int {
-		return len(a) - sizeOfModified
-	},
 	Successor: pebble.DefaultComparer.Successor,
 	Name:      "hobbes.KeyComparer",
 }
@@ -57,33 +41,48 @@ func (k Key) Encode() []byte {
 	var buf bytes.Buffer
 	binary.Write(&buf, binary.LittleEndian, k.Table)
 	binary.Write(&buf, binary.LittleEndian, k.Key)
-	binary.Write(&buf, binary.LittleEndian, k.Modified)
-	return buf.Bytes()
-}
-
-func (k Key) Prefix() []byte {
-	var buf bytes.Buffer
-	binary.Write(&buf, binary.LittleEndian, k.Table)
-	binary.Write(&buf, binary.LittleEndian, k.Key)
 	return buf.Bytes()
 }
 
 func (k Key) Format() string {
-	return fmt.Sprintf("%d.%s@%d", k.Table, pebble.DefaultComparer.Format(k.Key), k.Modified)
+	return fmt.Sprintf("%d.%s", k.Table, pebble.DefaultComparer.Format(k.Key))
 }
 
-func DecodeKey(keyBytes []byte) Key {
+func DecodeKey(bytes []byte) Key {
 	return Key{
-		Table:    int32(binary.LittleEndian.Uint32(keyBytes[:4])),
-		Key:      keyBytes[4 : len(keyBytes)-sizeOfModified],
-		Modified: int64(binary.LittleEndian.Uint64(keyBytes[len(keyBytes)-sizeOfModified:])),
+		Table: int32(binary.LittleEndian.Uint32(bytes[:4])),
+		Key:   bytes[4:],
 	}
 }
 
-func DecodeRow(keyBytes []byte, value []byte) Row {
+func (v Value) Encode() []byte {
+	var buf bytes.Buffer
+	binary.Write(&buf, binary.LittleEndian, v.SharedLocks)
+	binary.Write(&buf, binary.LittleEndian, v.ExclusiveLocks)
+	binary.Write(&buf, binary.LittleEndian, v.Value)
+	return buf.Bytes()
+}
+
+func (v Value) Format() string {
+	return fmt.Sprintf("%s", pebble.DefaultComparer.Format(v.Value))
+}
+
+func (row Row) Format() string {
+	return fmt.Sprintf("%s = %s", row.Key.Format(), row.Value.Format())
+}
+
+func DecodeValue(bytes []byte) Value {
+	return Value{
+		SharedLocks:    binary.LittleEndian.Uint16(bytes[:2]),
+		ExclusiveLocks: binary.LittleEndian.Uint16(bytes[2:4]),
+		Value:          bytes[4:],
+	}
+}
+
+func DecodeRow(keyBytes []byte, valueBytes []byte) Row {
 	return Row{
 		Key:   DecodeKey(keyBytes),
-		Value: value,
+		Value: DecodeValue(valueBytes),
 	}
 }
 

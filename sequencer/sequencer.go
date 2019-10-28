@@ -89,9 +89,9 @@ func (s *Slot) flush(untilTxn int64) {
 	}
 }
 
-func rangeContainsAny(fromKey, untilKey []byte, writes []storage.Range) bool {
+func rangeContainsAny(fromKey, untilKey []byte, writes []storage.Key) bool {
 	for _, w := range writes {
-		if storage.Less(fromKey, w.Until) && storage.Less(w.From, untilKey) {
+		if storage.LessEq(fromKey, w.Key) && storage.Less(w.Key, untilKey) {
 			return true
 		}
 	}
@@ -136,7 +136,7 @@ func (s *Slot) partialBatch(untilTxn int64, fromKey, untilKey []byte) []txns.Txn
 	// Select transactions in recentBuffer that match key range [fromKey, untilKey)
 	var filter []txns.Txn
 	for _, txn := range s.prevBatch.txns {
-		writes := txn.Writes()
+		writes := txn.WriteSet()
 		if rangeContainsAny(fromKey, untilKey, writes) {
 			filter = append(filter, txn)
 		}

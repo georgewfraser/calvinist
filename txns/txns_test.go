@@ -4,6 +4,6 @@ import (
 	"testing"
 )
 
-func TestHello(t *testing.T) {
-	Hello.Execute(nil)
+func TestWriteAB(t *testing.T) {
+	ReadWriteAB.Execute(nil)
 }
