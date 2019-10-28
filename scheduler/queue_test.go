@@ -2,10 +2,12 @@ package scheduler
 
 import (
 	"testing"
+
+	"github.com/georgewfraser/hobbes/config"
 )
 
 func TestFull(t *testing.T) {
-	var q queue
+	q := makeQueue(config.Default.MaxPendingTxns)
 	txns := examples()
 	for _, t := range txns {
 		q.enq(t)
@@ -24,7 +26,7 @@ func TestFull(t *testing.T) {
 }
 
 func TestRemoveFirst(t *testing.T) {
-	var q queue
+	q := makeQueue(config.Default.MaxPendingTxns)
 	var txn pendingTxn
 	txn.txn.Number = 1
 	q.enq(&txn)
@@ -34,12 +36,12 @@ func TestRemoveFirst(t *testing.T) {
 	}
 }
 
-func examples() [maxConcurrency]*pendingTxn {
-	var examples [maxConcurrency]*pendingTxn
-	for i := 0; i < maxConcurrency; i++ {
+func examples() []*pendingTxn {
+	var examples []*pendingTxn
+	for i := 0; i < config.Default.MaxPendingTxns; i++ {
 		var txn pendingTxn
 		txn.txn.Number = int64(i)
-		examples[i] = &txn
+		examples = append(examples, &txn)
 	}
 	return examples
 }

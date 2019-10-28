@@ -1,13 +1,19 @@
 package scheduler
 
-import "fmt"
-
-const maxConcurrency = 100
+import (
+	"fmt"
+)
 
 type queue struct {
-	list [maxConcurrency]*pendingTxn
+	list []*pendingTxn
 	// Number of elements in the queue
 	count int
+}
+
+func makeQueue(maxPendingTxns int) *queue {
+	return &queue{
+		list: make([]*pendingTxn, maxPendingTxns),
+	}
 }
 
 func (q *queue) empty() bool {
@@ -15,7 +21,7 @@ func (q *queue) empty() bool {
 }
 
 func (q *queue) full() bool {
-	return q.count == maxConcurrency
+	return q.count == len(q.list)
 }
 
 func (q *queue) enq(txn *pendingTxn) {

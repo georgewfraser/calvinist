@@ -6,9 +6,10 @@ import (
 )
 
 type Cluster struct {
-	Partitions []Partition
-	Store      *pebble.DB
-	Snapshot   int64
+	Partitions     []Partition
+	Store          *pebble.DB
+	Snapshot       int64
+	MaxPendingTxns int
 }
 
 type Partition struct {
@@ -34,8 +35,9 @@ var Default = Cluster{
 			Until: []byte("e"),
 		},
 	},
-	Store:    testDB(),
-	Snapshot: 0,
+	Store:          testDB(),
+	Snapshot:       0,
+	MaxPendingTxns: 100,
 }
 
 const testCacheSize = 1 << 30 // 1 GB

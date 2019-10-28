@@ -14,7 +14,7 @@ type Scheduler struct {
 	store             *pebble.DB
 	fromKey, untilKey []byte
 	partitions        []*Scheduler
-	txnQueue          queue
+	txnQueue          *queue
 	newTxnRequests    chan txns.Txn
 	critical          sync.Mutex
 }
@@ -46,6 +46,7 @@ func Connect(cfg config.Cluster) []*Scheduler {
 			fromKey:        cfg.Partitions[part].From,
 			untilKey:       cfg.Partitions[part].Until,
 			partitions:     parts,
+			txnQueue:       makeQueue(cfg.MaxPendingTxns),
 			newTxnRequests: make(chan txns.Txn, 1),
 		}
 	}
