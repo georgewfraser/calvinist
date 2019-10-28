@@ -9,7 +9,8 @@ import (
 	"go.etcd.io/etcd/embed"
 )
 
-func connectToEtcd() client.Client {
+// Etcd connects to etcd on localhost
+func Etcd() client.Client {
 	cfg := client.Config{
 		Endpoints:               []string{"http://127.0.0.1:2379"},
 		Transport:               client.DefaultTransport,

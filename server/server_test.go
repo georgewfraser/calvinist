@@ -8,13 +8,16 @@ import (
 	"net/rpc"
 	"testing"
 
+	"github.com/georgewfraser/hobbes/config"
+	"github.com/georgewfraser/hobbes/sequencer"
 	"github.com/georgewfraser/hobbes/storage"
 	"github.com/georgewfraser/hobbes/txns"
 )
 
 func TestServer(t *testing.T) {
-	var node Node
-	rpc.Register(&node)
+	sequencer.LaunchEmbeddedEtcd()
+	node := Start(config.Default)
+	rpc.Register(node)
 	rpc.HandleHTTP()
 	l, e := net.Listen("tcp", ":1234")
 	if e != nil {

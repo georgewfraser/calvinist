@@ -44,6 +44,7 @@ var Default = Cluster{
 
 const testCacheSize = 1 << 30 // 1 GB
 
+// TODO this sometimes panics with "resource temporarily unavailable"
 func testDB() *pebble.DB {
 	cfg := &pebble.Options{
 		Cache:                       pebble.NewCache(testCacheSize),

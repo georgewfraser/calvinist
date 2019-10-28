@@ -36,7 +36,7 @@ func Connect(slot int, cfg config.Cluster) *Slot {
 	slots := make([]*Slot, n)
 	for slot := 0; slot < n; slot++ {
 		slots[slot] = &Slot{
-			etcd:    client.NewKeysAPI(connectToEtcd()),
+			etcd:    client.NewKeysAPI(Etcd()),
 			slot:    slot,
 			slots:   slots,
 			counter: timer.New(slot, cfg.Snapshot),

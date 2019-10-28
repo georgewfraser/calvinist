@@ -10,7 +10,7 @@ import (
 
 func TestEtcd(t *testing.T) {
 	LaunchEmbeddedEtcd()
-	etcdClient := connectToEtcd()
+	etcdClient := Etcd()
 	etcd := client.NewKeysAPI(etcdClient)
 	// set "/foo" key with "bar" value
 	log.Print("Setting '/foo' key with 'bar' value")
