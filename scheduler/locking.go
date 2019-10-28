@@ -15,14 +15,14 @@ type pendingTxn struct {
 // Submit one transaction for execution.
 // Every partition most execute transactions (or skip them) at the same time.
 // You must call runOneTxn() once for each time you call Submit(_).
-func (sched *Scheduler) Submit(txn txns.Txn) {
+func (sched *Partition) Submit(txn txns.Txn) {
 	sched.newTxnRequests <- txn
 }
 
 // RunOneTxn executes one transaction to completion,
 // either by starting a recently queued transaction,
 // or by running a transaction that was initially blocked.
-func (sched *Scheduler) RunOneTxn() {
+func (sched *Partition) RunOneTxn() {
 	for {
 		if !sched.txnQueue.empty() && sched.txnQueue.peek().blocked {
 			txn := sched.txnQueue.peek()
@@ -44,7 +44,7 @@ func (sched *Scheduler) RunOneTxn() {
 	}
 }
 
-func (sched *Scheduler) beginTxn(txn *pendingTxn) {
+func (sched *Partition) beginTxn(txn *pendingTxn) {
 	sched.critical.Lock()
 	txn.blocked = false
 	// Request read locks
@@ -75,7 +75,7 @@ func (sched *Scheduler) beginTxn(txn *pendingTxn) {
 	sched.critical.Unlock()
 }
 
-func (sched *Scheduler) finishTxn(txn *pendingTxn) {
+func (sched *Partition) finishTxn(txn *pendingTxn) {
 	sched.critical.Lock()
 	// Release read locks
 	for _, key := range txn.txn.ReadSet() {

@@ -4,7 +4,7 @@ import (
 	"github.com/georgewfraser/hobbes/storage"
 )
 
-func (sched *Scheduler) execute(txn *pendingTxn) {
+func (sched *Partition) execute(txn *pendingTxn) {
 	for _, part := range sched.partitions {
 		// TODO this isn't realistic---remote reads will need to be done over RPC
 		if sched.containsAny(txn.txn.ReadSet()) {
@@ -19,7 +19,7 @@ func (sched *Scheduler) execute(txn *pendingTxn) {
 	}
 }
 
-func (sched *Scheduler) doReads(txn *pendingTxn) {
+func (sched *Partition) doReads(txn *pendingTxn) {
 	var reads []storage.Row
 	for _, key := range txn.txn.ReadSet() {
 		if !sched.contains(key) {
@@ -44,7 +44,7 @@ func (txn *pendingTxn) collectAllReads() []storage.Row {
 	return reads
 }
 
-func (sched *Scheduler) applyLocalWrites(writes []storage.Row) {
+func (sched *Partition) applyLocalWrites(writes []storage.Row) {
 	for _, row := range writes {
 		if sched.contains(row.Key) {
 			storage.Put(sched.store, row)

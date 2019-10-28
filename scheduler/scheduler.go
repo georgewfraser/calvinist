@@ -9,22 +9,22 @@ import (
 	"github.com/georgewfraser/hobbes/txns"
 )
 
-// Scheduler manages all queries for a single partition.
-type Scheduler struct {
+// Partition schedules and executes all queries for a single partition.
+type Partition struct {
 	snapshot          int64
 	store             *pebble.DB
 	fromKey, untilKey []byte
-	partitions        []*Scheduler
+	partitions        []*Partition
 	txnQueue          *queue
 	newTxnRequests    chan txns.Txn
 	critical          sync.Mutex
 }
 
-func (sched *Scheduler) contains(key storage.Key) bool {
+func (sched *Partition) contains(key storage.Key) bool {
 	return storage.LessEq(sched.fromKey, key.Key) && storage.Less(key.Key, sched.untilKey)
 }
 
-func (sched *Scheduler) containsAny(keys []storage.Key) bool {
+func (sched *Partition) containsAny(keys []storage.Key) bool {
 	for _, key := range keys {
 		if sched.contains(key) {
 			return true
@@ -34,10 +34,10 @@ func (sched *Scheduler) containsAny(keys []storage.Key) bool {
 }
 
 // Connect all schedulers in a cluster
-func Connect(cfg config.Cluster) []*Scheduler {
-	parts := make([]*Scheduler, len(cfg.Partitions))
+func Connect(cfg config.Cluster) []*Partition {
+	parts := make([]*Partition, len(cfg.Partitions))
 	for part := 0; part < len(parts); part++ {
-		parts[part] = &Scheduler{
+		parts[part] = &Partition{
 			snapshot:       cfg.Snapshot,
 			store:          cfg.Store,
 			fromKey:        cfg.Partitions[part].From,
