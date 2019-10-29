@@ -14,6 +14,7 @@ type Key struct {
 	Key   []byte
 }
 
+// Value holds the value of a single row, plus the locks.
 type Value struct {
 	SharedLocks, ExclusiveLocks uint16
 	Value                       []byte
@@ -25,18 +26,7 @@ type Row struct {
 	Value
 }
 
-var Comparer = &pebble.Comparer{
-	Compare:        bytes.Compare,
-	Equal:          bytes.Equal,
-	AbbreviatedKey: pebble.DefaultComparer.AbbreviatedKey,
-	Format: func(key []byte) fmt.Formatter {
-		return FormatKey(key)
-	},
-	Separator: pebble.DefaultComparer.Separator,
-	Successor: pebble.DefaultComparer.Successor,
-	Name:      "hobbes.KeyComparer",
-}
-
+// Encode a key as bytes.
 func (k Key) Encode() []byte {
 	var buf bytes.Buffer
 	binary.Write(&buf, binary.LittleEndian, k.Table)
@@ -44,17 +34,26 @@ func (k Key) Encode() []byte {
 	return buf.Bytes()
 }
 
-func (k Key) Format() string {
-	return fmt.Sprintf("%d.%s", k.Table, pebble.DefaultComparer.Format(k.Key))
+func copyBytes(bs []byte) []byte {
+	cp := make([]byte, len(bs))
+	copy(cp, bs)
+	return cp
 }
 
+// DecodeKey is the inverse of Key.Encode()
 func DecodeKey(bytes []byte) Key {
 	return Key{
 		Table: int32(binary.LittleEndian.Uint32(bytes[:4])),
-		Key:   bytes[4:],
+		Key:   copyBytes(bytes[4:]),
 	}
 }
 
+// String representation of key.
+func (k Key) String() string {
+	return fmt.Sprintf("%d.%s", k.Table, pebble.DefaultComparer.Format(k.Key))
+}
+
+// Encode a value as bytes.
 func (v Value) Encode() []byte {
 	var buf bytes.Buffer
 	binary.Write(&buf, binary.LittleEndian, v.SharedLocks)
@@ -63,33 +62,21 @@ func (v Value) Encode() []byte {
 	return buf.Bytes()
 }
 
-func (v Value) Format() string {
-	return fmt.Sprintf("%s", pebble.DefaultComparer.Format(v.Value))
-}
-
-func (row Row) Format() string {
-	return fmt.Sprintf("%s = %s", row.Key.Format(), row.Value.Format())
-}
-
+// DecodeValue is the inverse of Value.Encode()
 func DecodeValue(bytes []byte) Value {
 	return Value{
 		SharedLocks:    binary.LittleEndian.Uint16(bytes[:2]),
 		ExclusiveLocks: binary.LittleEndian.Uint16(bytes[2:4]),
-		Value:          bytes[4:],
+		Value:          copyBytes(bytes[4:]),
 	}
 }
 
-func DecodeRow(keyBytes []byte, valueBytes []byte) Row {
-	return Row{
-		Key:   DecodeKey(keyBytes),
-		Value: DecodeValue(valueBytes),
-	}
+// String representation of value.
+func (v Value) String() string {
+	return fmt.Sprintf("%s", pebble.DefaultComparer.Format(v.Value))
 }
 
-type FormatKey []byte
-
-func (bs FormatKey) Format(s fmt.State, c rune) {
-	key := DecodeKey(bs)
-	text := key.Format()
-	s.Write([]byte(text))
+// String representation of row.
+func (row Row) String() string {
+	return fmt.Sprintf("%s = %s", row.Key.String(), row.Value.String())
 }
