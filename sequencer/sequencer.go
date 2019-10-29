@@ -32,11 +32,10 @@ type Slot struct {
 
 // Submit a single transaction for addition to the log
 func (s *Slot) Submit(txn txns.Txn) int64 {
-	s.Lock()
-	defer s.Unlock()
-
 	txn.Number = s.counter.Tick()
+	s.Lock()
 	s.nextBatch = append(s.nextBatch, txn)
+	s.Unlock()
 	return txn.Number
 }
 
@@ -101,7 +100,6 @@ func (s *Slot) flush(untilTxn int64) {
 
 	// Slice out transactions up to untilTxn
 	s.Lock()
-	defer s.Unlock()
 	i := 0
 	for i < len(s.nextBatch) && s.nextBatch[i].Number < untilTxn {
 		i++
@@ -118,6 +116,7 @@ func (s *Slot) flush(untilTxn int64) {
 			panic(err)
 		}
 	}
+	s.Unlock()
 }
 
 func (s *Slot) partitionContainsAny(partition int, keys []storage.Key) bool {
