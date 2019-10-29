@@ -1,8 +1,7 @@
 package timer
 
 import (
-	"encoding/binary"
-	"math"
+	"sync/atomic"
 	"time"
 )
 
@@ -59,31 +58,16 @@ func (t *Timer) Peek() int64 {
 }
 
 func (t *Timer) Tick() int64 {
-	now := Now(t.slot)
-	if t.time < now {
-		t.time = now
-	} else {
-		t.time = t.time + MaxSlots
+	attempts := 0
+	for {
+		prev := t.time
+		next := Now(t.slot)
+		if next <= prev {
+			next = prev + MaxSlots
+		}
+		if atomic.CompareAndSwapInt64(&t.time, prev, next) {
+			return next
+		}
+		attempts++
 	}
-	return t.time
-}
-
-const maxTicks = math.MaxInt64 / MaxSlots
-
-func Key(txn int64) []byte {
-	ticks := txn / MaxSlots
-	slot := txn % MaxSlots
-	// Reverse order so consecutive transactions within a slot are next to each other,
-	// different slots are far apart in the keyspace.
-	reverse := slot*maxTicks + ticks
-	slice := make([]byte, 8)
-	binary.LittleEndian.PutUint64(slice, uint64(reverse))
-	return slice
-}
-
-func Txn(key []byte) int64 {
-	txn := int64(binary.LittleEndian.Uint64(key))
-	slot := txn / maxTicks
-	ticks := txn % maxTicks
-	return ticks*MaxSlots + slot
 }

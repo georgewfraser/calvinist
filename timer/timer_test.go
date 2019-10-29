@@ -1,7 +1,7 @@
 package timer
 
 import (
-	"bytes"
+	"sync"
 	"testing"
 	"time"
 )
@@ -17,17 +17,6 @@ func TestDistinctKeys(t *testing.T) {
 			t.Error(key, "is already present")
 		}
 		distincts[key] = true
-	}
-}
-
-func TestKeyOrder(t *testing.T) {
-	for slot := 0; slot < 3; slot++ {
-		now := Now(slot)
-		before := Key(txn(slot, now))
-		after := Key(txn(slot, now+1))
-		if bytes.Compare(before, after) >= 0 {
-			t.Fail()
-		}
 	}
 }
 
@@ -49,7 +38,6 @@ func TestTick100(t *testing.T) {
 	count := New(0, 0)
 	last := count.Tick()
 	for i := 0; i < 100; i++ {
-		t.Log("last", last)
 		peek := count.Peek()
 		if peek != last {
 			t.Error("peek", peek, "<>", last)
@@ -83,5 +71,26 @@ func TestDuration(t *testing.T) {
 	ns := until - since
 	if ns != MaxSlots+10-1 {
 		t.Error("(1, 100) until (10, 200) was", ns)
+	}
+}
+
+func TestConcurrency(t *testing.T) {
+	uniques := make(map[int64]bool)
+	var latch sync.Mutex
+	timer := New(0, 0)
+	increment100Times := func() {
+		for i := 0; i < 100; i++ {
+			next := timer.Tick()
+			latch.Lock()
+			uniques[next] = true
+			latch.Unlock()
+		}
+	}
+	for i := 0; i < 100; i++ {
+		go increment100Times()
+	}
+	time.Sleep(time.Second)
+	if len(uniques) != 100*100 {
+		t.Error(len(uniques))
 	}
 }
