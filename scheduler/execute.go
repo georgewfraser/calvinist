@@ -4,10 +4,10 @@ import (
 	"github.com/georgewfraser/hobbes/storage"
 )
 
-func (sched *Partition) execute(txn *pendingTxn) {
-	for _, part := range sched.partitions {
+func (part *Partition) execute(txn *pendingTxn) {
+	for _, part := range part.partitions {
 		// TODO this isn't realistic---remote reads will need to be done over RPC
-		if sched.containsAny(txn.txn.ReadSet()) {
+		if part.containsAny(txn.txn.ReadSet()) || part.containsAny(txn.txn.WriteSet()) {
 			go part.doReads(txn)
 			txn.nReads++
 		}
@@ -15,23 +15,23 @@ func (sched *Partition) execute(txn *pendingTxn) {
 	reads := txn.collectAllReads()
 	writes, abort := txn.txn.Execute(cachedReads(reads))
 	if !abort {
-		sched.applyLocalWrites(writes)
+		part.applyLocalWrites(writes)
 	}
 }
 
-func (sched *Partition) doReads(txn *pendingTxn) {
+func (part *Partition) doReads(txn *pendingTxn) {
 	var reads []storage.Row
 	for _, key := range txn.txn.ReadSet() {
-		if !sched.contains(key) {
+		if !part.contains(key) {
 			continue
 		}
-		reads = append(reads, storage.Get(sched.store, key))
+		reads = append(reads, storage.Get(part.store, key))
 	}
 	for _, key := range txn.txn.WriteSet() {
-		if !sched.contains(key) {
+		if !part.contains(key) {
 			continue
 		}
-		reads = append(reads, storage.Get(sched.store, key))
+		reads = append(reads, storage.Get(part.store, key))
 	}
 	txn.reads <- reads
 }
@@ -44,10 +44,10 @@ func (txn *pendingTxn) collectAllReads() []storage.Row {
 	return reads
 }
 
-func (sched *Partition) applyLocalWrites(writes []storage.Row) {
+func (part *Partition) applyLocalWrites(writes []storage.Row) {
 	for _, row := range writes {
-		if sched.contains(row.Key) {
-			storage.Put(sched.store, row)
+		if part.contains(row.Key) {
+			storage.Put(part.store, row)
 		}
 	}
 }

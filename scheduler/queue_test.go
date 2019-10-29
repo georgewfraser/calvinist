@@ -36,6 +36,22 @@ func TestRemoveFirst(t *testing.T) {
 	}
 }
 
+func TestRemoveSecond(t *testing.T) {
+	q := makeQueue(config.Default.MaxPendingTxns)
+	txns := examples()
+	for _, t := range txns {
+		q.enq(t)
+	}
+	q.remove(txns[1])
+	if q.full() {
+		panic("full")
+	}
+	q.enq(txns[1])
+	if !q.full() {
+		t.Error("not full")
+	}
+}
+
 func examples() []*pendingTxn {
 	var examples []*pendingTxn
 	for i := 0; i < config.Default.MaxPendingTxns; i++ {

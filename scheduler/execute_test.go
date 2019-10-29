@@ -19,8 +19,8 @@ func TestExecute(t *testing.T) {
 		sched.RunOneTxn()
 	}
 	after := storage.Get(config.Default.Store, key(1, "a"))
-	if after.Format() != "1.a = X" {
-		t.Error(after.Format())
+	if after.String() != "1.a = X" {
+		t.Error(after.String())
 	}
 }
 

@@ -22,14 +22,14 @@ type Partition struct {
 	critical       sync.Mutex
 }
 
-func (sched *Partition) contains(key storage.Key) bool {
-	home := sched.catalog.Partition(key, len(sched.partitions))
-	return home == sched.slot
+func (part *Partition) contains(key storage.Key) bool {
+	home := part.catalog.Partition(key, len(part.partitions))
+	return home == part.slot
 }
 
-func (sched *Partition) containsAny(keys []storage.Key) bool {
+func (part *Partition) containsAny(keys []storage.Key) bool {
 	for _, key := range keys {
-		if sched.contains(key) {
+		if part.contains(key) {
 			return true
 		}
 	}
