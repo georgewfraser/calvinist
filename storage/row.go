@@ -26,6 +26,9 @@ type Row struct {
 	Value
 }
 
+// NotFound indicates there is no row matching the requested key.
+var NotFound Row
+
 // Encode a key as bytes.
 func (k Key) Encode() []byte {
 	var buf bytes.Buffer

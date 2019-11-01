@@ -23,8 +23,8 @@ func (txn Txn) WriteSet() []storage.Key {
 
 // Reader allows an executing transaction to get values from a backing key-value store.
 type Reader interface {
-	Get(table int32, key []byte) []byte
-	Range(table int32, since, until []byte) []storage.Row
+	Get(key storage.Key) storage.Row
+	Scan(from, until storage.Key) []storage.Row
 }
 
 // Execute runs a transaction against a key-value store.

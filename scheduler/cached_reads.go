@@ -8,18 +8,18 @@ import (
 
 type cachedReads []storage.Row
 
-func (rows cachedReads) Get(table int32, key []byte) []byte {
+func (rows cachedReads) Get(key storage.Key) storage.Row {
 	for _, row := range rows {
-		if row.Table == table && bytes.Equal(row.Key.Key, key) {
-			return row.Value.Value
+		if row.Table == key.Table && bytes.Equal(row.Key.Key, key.Key) {
+			return row
 		}
 	}
-	return nil
+	return storage.NotFound
 }
-func (rows cachedReads) Range(table int32, since, until []byte) []storage.Row {
+func (rows cachedReads) Scan(from, until storage.Key) []storage.Row {
 	var acc []storage.Row
 	for _, row := range rows {
-		if row.Table == table && bytes.Compare(since, row.Key.Key) <= 0 && bytes.Compare(row.Key.Key, until) < 0 {
+		if row.Table == from.Table && bytes.Compare(from.Key, row.Key.Key) <= 0 && bytes.Compare(row.Key.Key, until.Key) < 0 {
 			acc = append(acc, row)
 		}
 	}
