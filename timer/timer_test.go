@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func txn(slot int, ticks int64) int64 {
+func x(slot int, ticks int64) int64 {
 	return New(slot, ticks*MaxSlots+int64(slot)).time
 }
 
@@ -51,23 +51,23 @@ func TestTick100(t *testing.T) {
 }
 
 func TestCompareSlots(t *testing.T) {
-	if txn(1, 1) >= txn(2, 1) {
+	if x(1, 1) >= x(2, 1) {
 		t.Error("(1, 1) is not < (2, 1)")
 	}
 }
 func TestCompareNumbers(t *testing.T) {
-	if txn(1, 1) >= txn(1, 2) {
+	if x(1, 1) >= x(1, 2) {
 		t.Error("(1, 1) is not < (1, 2)")
 	}
 }
 func TestNumberWins(t *testing.T) {
-	if txn(2, 1) >= txn(1, 2) {
+	if x(2, 1) >= x(1, 2) {
 		t.Error("(2, 1) is not < (1, 2)")
 	}
 }
 func TestDuration(t *testing.T) {
-	since := txn(1, 1)
-	until := txn(10, 2)
+	since := x(1, 1)
+	until := x(10, 2)
 	ns := until - since
 	if ns != MaxSlots+10-1 {
 		t.Error("(1, 100) until (10, 200) was", ns)

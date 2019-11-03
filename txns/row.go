@@ -1,9 +1,10 @@
-package storage
+package txns
 
 import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"hash/fnv"
 
 	"github.com/cockroachdb/pebble"
 )
@@ -44,11 +45,18 @@ func copyBytes(bs []byte) []byte {
 }
 
 // DecodeKey is the inverse of Key.Encode()
-func DecodeKey(bytes []byte) Key {
+func DecodeKey(bs []byte) Key {
 	return Key{
-		Table: int32(binary.LittleEndian.Uint32(bytes[:4])),
-		Key:   copyBytes(bytes[4:]),
+		Table: int32(binary.LittleEndian.Uint32(bs[:4])),
+		Key:   copyBytes(bs[4:]),
 	}
+}
+
+func (k Key) Partition(nPartitions int) int {
+	hash := fnv.New32a()
+	hash.Write(k.Key)
+	sum := hash.Sum32()
+	return int(sum % uint32(nPartitions))
 }
 
 // String representation of key.
@@ -66,11 +74,11 @@ func (v Value) Encode() []byte {
 }
 
 // DecodeValue is the inverse of Value.Encode()
-func DecodeValue(bytes []byte) Value {
+func DecodeValue(bs []byte) Value {
 	return Value{
-		SharedLocks:    binary.LittleEndian.Uint16(bytes[:2]),
-		ExclusiveLocks: binary.LittleEndian.Uint16(bytes[2:4]),
-		Value:          copyBytes(bytes[4:]),
+		SharedLocks:    binary.LittleEndian.Uint16(bs[:2]),
+		ExclusiveLocks: binary.LittleEndian.Uint16(bs[2:4]),
+		Value:          copyBytes(bs[4:]),
 	}
 }
 

@@ -1,30 +1,32 @@
 package txns
 
 import (
+	"bytes"
 	"testing"
-
-	"github.com/georgewfraser/hobbes/config"
-	"github.com/georgewfraser/hobbes/meta"
-	"github.com/georgewfraser/hobbes/storage"
 )
 
 func TestWriteAB(t *testing.T) {
-	Write0a.Execute(nil)
+	rows, abort := Write0a.Execute(nil)
+	if abort {
+		t.Fatal("abort")
+	}
+	if len(rows) != 1 || rows[0].String() != "1.a = X" {
+		t.Error(rows)
+	}
 }
 
-func TestFindSlot0Keys(t *testing.T) {
-	var test storage.Key
-	test.Table = 1
-	catalog := meta.Connect(config.Default.Store)
-	i := int('a')
-	found := 0
-	for found < 4 {
-		s := string(rune(i))
-		test.Key = []byte(s)
-		if catalog.Partition(test, config.Default.Partitions) == 1 {
-			println(s)
-			found++
-		}
-		i++
+func TestEncodeDecode(t *testing.T) {
+	var out bytes.Buffer
+	Write0a.Encode(&out)
+	in := bytes.NewReader(out.Bytes())
+	x, err := Decode(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x.Number != Write0a.Number {
+		t.Error(x.Number)
+	}
+	if x.Contents != Write0a.Contents {
+		t.Error(x.Contents)
 	}
 }

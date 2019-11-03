@@ -23,6 +23,8 @@ const PendingTxns = TxnDurationNs / TargetExecutionTimeNs
 // BatchSizeNs is the length of each transaction processing batch in nanoseconds.
 const BatchSizeNs = 10 * 1000 * 1000
 
+const BatchSizePerSlot = BatchSizeNs / MaxSlots
+
 // RetainHistory is the length of time we preserve old records so that we can query previous states of the database.
 const RetainHistory = 30 * 24 * time.Hour
 
