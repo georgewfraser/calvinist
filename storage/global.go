@@ -1,6 +1,8 @@
 package storage
 
-import "github.com/georgewfraser/hobbes/txns"
+import (
+	"github.com/georgewfraser/hobbes/txns"
+)
 
 type global struct {
 	parts []txns.Reader
@@ -9,16 +11,8 @@ type global struct {
 // NewLowIsolationReader creates a low-isolation global view of the database.
 // It reads locally from one partition and via gorpc for all others.
 // It provides 'read uncommitted' isolation level, AKA no isolation.
-func NewLowIsolationReader(dir string, partition, nPartitions int) txns.Reader {
-	var g global
-	for i := 0; i < nPartitions; i++ {
-		if i == partition {
-			g.parts = append(g.parts, NewLocal(dir, i))
-		} else {
-			g.parts = append(g.parts, newRemote(dir, i))
-		}
-	}
-	return g
+func NewLowIsolationReader(parts []txns.Reader) txns.Reader {
+	return global{parts}
 }
 
 func (g global) Get(key txns.Key) txns.Row {

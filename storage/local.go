@@ -2,7 +2,8 @@ package storage
 
 import (
 	"fmt"
-	"path/filepath"
+	"log"
+	"net/rpc"
 
 	"github.com/cockroachdb/pebble"
 	"github.com/cockroachdb/pebble/vfs"
@@ -16,11 +17,12 @@ type Local struct {
 }
 
 // NewLocal connects to a local RocksDB stored in dir.
-func NewLocal(dir string, partition int) Local {
-	var db Local
-	db.partition = partition
-	db.db = newDB(filepath.Join(dir, fmt.Sprintf("%03d", partition)))
-	return db
+func NewLocal(partition int, dir string, server *rpc.Server) Local {
+	var store Local
+	store.partition = partition
+	store.db = newDB(dir)
+	server.Register(Storage{store})
+	return store
 }
 
 func newDB(dir string) *pebble.DB {
@@ -98,11 +100,14 @@ func (store Local) Scan(from, until txns.Key) []txns.Row {
 	return rows
 }
 
-func (store Local) Close() error {
+// Close the underlying database.
+func (store Local) Close() {
 	err := store.db.Flush()
 	if err != nil {
-		store.db.Close()
-		return err
+		log.Print(err)
 	}
-	return store.db.Close()
+	err = store.db.Close()
+	if err != nil {
+		log.Print(err)
+	}
 }
