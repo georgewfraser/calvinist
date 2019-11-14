@@ -36,9 +36,7 @@ func (x *Txn) Analyze(store Reader) {
 
 // Execute runs a transaction against a key-value store.
 func (x *Txn) Execute(store Reader) ([]Row, bool) {
-	if x.ReadSet == nil || x.WriteSet == nil {
-		panic("transaction has not been analyzed")
-	}
+	x.assertAnalyzed()
 	var writes [1]Row
 	writes[0].Key.Table = 1
 	writes[0].Key.Key = []byte(x.Contents)
@@ -46,13 +44,19 @@ func (x *Txn) Execute(store Reader) ([]Row, bool) {
 	return writes[:], false
 }
 
+func (x *Txn) assertAnalyzed() {
+	if x.ReadSet == nil || x.WriteSet == nil {
+		panic("transaction has not been analyzed")
+	}
+}
+
 const headerSize = 8 + 2
 const footerSize = 4
 
 // Encode transaction in the format:
-// +-------------+-----------+-----------------+----------+
-// | Number (8B) | Size (2B) | Contents (Size) | CRC (4B) |
-// +-------------+-----------+-----------------+----------+
+//  +-------------+-----------+-----------------+----------+
+//  | Number (8B) | Size (2B) | Contents (Size) | CRC (4B) |
+//  +-------------+-----------+-----------------+----------+
 // Read and write sets are not stored.
 func (x *Txn) Encode(out io.Writer) int {
 	contents := []byte(x.Contents)
@@ -125,9 +129,11 @@ var ErrCorrupt = errors.New("record is corrupted")
 var Write0a, Write0e, Write0i = newTxn("a"), newTxn("e"), newTxn("i")
 var Write1b, Write1f, Write1j = newTxn("b"), newTxn("f"), newTxn("j")
 
-func newTxn(contents string) *Txn {
-	var x Txn
-	x.Contents = contents
-	x.Analyze(nil)
-	return &x
+func newTxn(contents string) func() *Txn {
+	return func() *Txn {
+		var x Txn
+		x.Contents = contents
+		x.Analyze(nil)
+		return &x
+	}
 }

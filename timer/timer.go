@@ -1,6 +1,7 @@
 package timer
 
 import (
+	"fmt"
 	"sync/atomic"
 	"time"
 )
@@ -39,9 +40,21 @@ func Ceil(ns int64, slot int) int64 {
 	return Floor(ns+MaxSlots-1, slot)
 }
 
+func StartOfBatch(ns int64) int64 {
+	rem := ns % MaxSlots
+	return ns - rem
+}
+
+func EndOfBatch(ns int64) int64 {
+	return StartOfBatch(ns) + BatchSizeNs
+}
+
+func nanoSinceEpoch() int64 {
+	return time.Now().Sub(epoch).Nanoseconds() // Use the monotonic clock
+}
+
 func Now(slot int) int64 {
-	now := time.Now()
-	ns := now.Sub(epoch).Nanoseconds() // Use the monotonic clock
+	ns := nanoSinceEpoch()
 	return Floor(ns, slot)
 }
 
@@ -50,9 +63,8 @@ type Timer struct {
 	time int64
 }
 
-func New(slot int, ns int64) *Timer {
-	ns = Floor(ns, slot)
-	return &Timer{slot: slot, time: ns}
+func New(slot int) *Timer {
+	return &Timer{slot: slot, time: Now(slot)}
 }
 
 func (t *Timer) Peek() int64 {
@@ -71,5 +83,16 @@ func (t *Timer) Tick() int64 {
 			return next
 		}
 		attempts++
+	}
+}
+
+func (t *Timer) Wait(until int64) {
+	for t.Tick() < until {
+		future := time.Unix(0, until)
+		wait := time.Until(future)
+		if wait > BatchSizeNs*time.Nanosecond {
+			panic(fmt.Sprint(wait, " is too long to wait"))
+		}
+		time.Sleep(wait)
 	}
 }

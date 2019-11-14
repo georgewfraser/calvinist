@@ -1,18 +1,21 @@
 package xlog
 
 import (
+	"os"
 	"testing"
 
 	"github.com/georgewfraser/hobbes/txns"
 )
 
 func TestWriteRead(t *testing.T) {
-	xs := Open("../.xlog")
+	dir := "../.xlog"
+	defer os.RemoveAll(dir)
+	xs := Open(dir)
 	for i := 0; i < 10; i++ {
 		var x txns.Txn
 		x.Number = int64(i)
 		x.Contents = "foo"
-		xs.Append(x)
+		xs.Append(&x)
 	}
 	xs.Sync()
 	scan := xs.Scan(0, 10)

@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"os"
 	"reflect"
 	"testing"
 
@@ -11,10 +12,8 @@ import (
 )
 
 func TestGlobal(t *testing.T) {
-	// Create 4-partition DB
-	dir := "../.rocksdb/TestGlobal"
-	defer cleanup(dir)
-	// Generate fake data
+	dir := "../.rocksdb"
+	defer os.RemoveAll(dir)
 	// Create 4 dbs
 	var locals [4]Local
 	for i := range locals {
@@ -31,7 +30,7 @@ func TestGlobal(t *testing.T) {
 		row.Key.Key = []byte(string('a' + i))
 		row.Value.Value = []byte(string('A' + i))
 		rows[i] = row
-		p := row.Partition(len(locals))
+		p := row.Partition()
 		locals[p].Put(row)
 	}
 	txns.SortRows(rows[:])
@@ -46,7 +45,7 @@ func TestGlobal(t *testing.T) {
 			parts[i] = remote
 		}
 	}
-	global := NewLowIsolationReader(parts[:])
+	global := NewGlobal(parts[:])
 	// Check that fake data can be accessed from global view
 	for _, row := range rows {
 		fetch := global.Get(row.Key)

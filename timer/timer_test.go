@@ -7,7 +7,8 @@ import (
 )
 
 func x(slot int, ticks int64) int64 {
-	return New(slot, ticks*MaxSlots+int64(slot)).time
+	ns := ticks*MaxSlots + int64(slot)
+	return Floor(ns, slot)
 }
 
 func TestDistinctKeys(t *testing.T) {
@@ -35,7 +36,7 @@ func TestNowIsMonotonic(t *testing.T) {
 }
 
 func TestTick100(t *testing.T) {
-	count := New(0, 0)
+	count := New(0)
 	last := count.Tick()
 	for i := 0; i < 100; i++ {
 		peek := count.Peek()
@@ -77,7 +78,7 @@ func TestDuration(t *testing.T) {
 func TestConcurrency(t *testing.T) {
 	uniques := make(map[int64]bool)
 	var latch sync.Mutex
-	timer := New(0, 0)
+	timer := New(0)
 	increment100Times := func() {
 		for i := 0; i < 100; i++ {
 			next := timer.Tick()

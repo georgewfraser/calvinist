@@ -5,10 +5,10 @@ import (
 	"io"
 	"io/ioutil"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
-	"sync"
 
 	"github.com/georgewfraser/hobbes/txns"
 )
@@ -17,7 +17,6 @@ import (
 type Log struct {
 	dir  string
 	tail struct {
-		*sync.Mutex
 		*os.File
 		size int
 	}
@@ -30,13 +29,11 @@ func Open(dir string) *Log {
 	var xs Log
 	xs.dir, _ = filepath.Abs(dir) // TODO underscore is coloring as variable
 	os.MkdirAll(xs.dir, os.ModePerm)
-	xs.tail.Mutex = &sync.Mutex{}
 	return &xs
 }
 
 // Append a transaction to the log. The transaction isn't durable until you call Sync().
-func (xs *Log) Append(x txns.Txn) int64 {
-	xs.tail.Lock()
+func (xs *Log) Append(x *txns.Txn) {
 	if xs.tail.size > maxFileSize {
 		xs.endFile()
 	}
@@ -44,8 +41,6 @@ func (xs *Log) Append(x txns.Txn) int64 {
 		xs.newFile(x.Number)
 	}
 	xs.write(x)
-	xs.tail.Unlock()
-	return x.Number
 }
 
 func (xs *Log) endFile() {
@@ -64,8 +59,8 @@ func (xs *Log) newFile(since int64) {
 	xs.tail.File = file
 }
 
-func (xs *Log) write(x txns.Txn) {
-	xs.tail.size += x.Encode(xs.tail)
+func (xs *Log) write(x *txns.Txn) {
+	xs.tail.size += x.Encode(xs.tail.File)
 }
 
 // Sync transactions to disk, so if the program crashes, we can recover them with Scan.
@@ -76,18 +71,18 @@ func (xs *Log) Sync() {
 // Scan a page of transactions from the log.
 func (xs *Log) Scan(since, until int64) []*txns.Txn {
 	var page []*txns.Txn
-	for _, f := range xs.recent(since) {
+	for _, f := range xs.filesIncluding(since, until) {
 		name := filepath.Join(xs.dir, f.Name())
 		file, err := os.Open(name)
 		if err != nil {
 			panic(err)
 		}
-		scanFile(file, until, &page)
+		scanFile(file, since, until, &page)
 	}
 	return page
 }
 
-func scanFile(file *os.File, until int64, page *[]*txns.Txn) {
+func scanFile(file *os.File, since, until int64, page *[]*txns.Txn) {
 	for {
 		x, err := txns.Decode(file)
 		if err == io.EOF {
@@ -97,29 +92,39 @@ func scanFile(file *os.File, until int64, page *[]*txns.Txn) {
 			log.Print("skip corrupt record in ", file.Name())
 			continue
 		}
-		if x.Number >= until {
+		if x.Number < since {
+			continue
+		}
+		if until <= x.Number {
 			break
 		}
 		*page = append(*page, x)
 	}
 }
 
-func (xs *Log) recent(since int64) []os.FileInfo {
+func (xs *Log) filesIncluding(since, until int64) []os.FileInfo {
+	var result []os.FileInfo
 	files, err := ioutil.ReadDir(xs.dir)
 	if err != nil {
 		panic(err)
 	}
-	i := 0
-	for i < len(files)-1 {
-		nextName := files[i+1].Name()
-		until, err := strconv.ParseInt(nextName, 10, 64)
-		if err != nil {
-			panic(err)
+	for i := 0; i < len(files); i++ {
+		fileSince := parseFileName(files[i])
+		fileUntil := int64(math.MaxInt64)
+		if i+1 < len(files) {
+			fileUntil = parseFileName(files[i+1])
 		}
-		if until > since {
-			break
+		if since <= fileUntil && fileSince <= until {
+			result = append(result, files[i])
 		}
-		i++
 	}
-	return files[i:]
+	return result
+}
+
+func parseFileName(f os.FileInfo) int64 {
+	n, err := strconv.ParseInt(f.Name(), 10, 64)
+	if err != nil {
+		panic(err)
+	}
+	return n
 }

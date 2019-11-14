@@ -7,6 +7,7 @@ import (
 	"hash/fnv"
 
 	"github.com/cockroachdb/pebble"
+	"github.com/georgewfraser/hobbes/globals"
 )
 
 // Key specifies one version of a row in a key-value store.
@@ -52,11 +53,12 @@ func DecodeKey(bs []byte) Key {
 	}
 }
 
-func (k Key) Partition(nPartitions int) int {
+// Partition that key belongs in.
+func (k Key) Partition() int {
 	hash := fnv.New32a()
 	hash.Write(k.Key)
 	sum := hash.Sum32()
-	return int(sum % uint32(nPartitions))
+	return int(sum % uint32(globals.Partitions))
 }
 
 // String representation of key.

@@ -1,145 +1,72 @@
 package sequencer
 
 import (
-	"context"
-	"fmt"
-	"sort"
-	"sync"
-	"time"
-
-	"github.com/georgewfraser/hobbes/config"
-	"github.com/georgewfraser/hobbes/meta"
 	"github.com/georgewfraser/hobbes/storage"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
-	"go.etcd.io/etcd/client"
+	"github.com/georgewfraser/hobbes/xlog"
 )
 
-// Slot is a single sequencer that writes one slot of the transaction log
-type Slot struct {
-	sync.Mutex
-	etcd      client.KeysAPI
-	slot      int
-	slots     []*Slot
-	catalog   *meta.Catalog
+// Local is a single sequencer that writes one partition of the transaction log.
+type Local struct {
 	counter   *timer.Timer
-	nextBatch []txns.Txn
+	log       *xlog.Log
+	global    storage.Global
 	prevBatch struct {
-		until int64
-		txns  []txns.Txn
+		since, until int64
+		xs           []*txns.Txn
 	}
 }
 
-// Submit a single transaction for addition to the log
-func (s *Slot) Submit(txn txns.Txn) int64 {
-	txn.Number = s.counter.Tick()
-	s.Lock()
-	s.nextBatch = append(s.nextBatch, txn)
-	s.Unlock()
-	return txn.Number
+// NewLocal creates a new local sequencer.
+func NewLocal(partition int, dir string, global storage.Global) *Local {
+	var s Local
+	s.counter = timer.New(partition)
+	s.log = xlog.Open(dir)
+	s.global = global
+	return &s
 }
 
-// Batch of recent transactions within a key range.
-func (s *Slot) Batch(untilTxn int64, partition int) []txns.Txn {
-	var result []txns.Txn
-	for _, slot := range s.slots {
-		part := slot.partialBatch(untilTxn, partition)
-		result = append(result, part...)
-	}
-	sort.Sort(txnSorter(result))
-	return result
+// Submit a single transaction for execution.
+func (s *Local) Submit(x *txns.Txn) {
+	x.Number = s.counter.Tick()
+	s.log.Append(x)
 }
 
-func (s *Slot) partialBatch(untilTxn int64, partition int) []txns.Txn {
-	if untilTxn%timer.BatchSizeNs != 0 {
-		panic(fmt.Sprint(untilTxn, " is not a batch edge"))
-	}
+// Batch of recent transactions writing a specific partition.
+func (s *Local) Batch(since, until int64, partition int) []*txns.Txn {
+	s.counter.Wait(until)
+	xs := s.getOrUpdatePrevBatch(since, until)
+	return s.filterWritesPartition(xs, partition)
+}
 
-	if s.prevBatch.until != untilTxn {
-		// Flush waiting transactions to etcd
-		s.flush(untilTxn)
-
-		// Fetch block of transactions from etcd
-		key := fmt.Sprintf("%d/%d", s.slot, untilTxn)
-		resp, err := s.etcd.Get(context.Background(), key, nil)
-		if client.IsKeyNotFound(err) {
-			s.prevBatch.txns = nil
-		} else if err != nil {
-			panic(err)
-		} else {
-			s.prevBatch.txns = txns.Decode(resp.Node.Value)
-		}
-
-		// Update cache cursor
-		s.prevBatch.until = untilTxn
-	}
-
-	// Select transactions in recentBuffer that match key range [fromKey, untilKey)
-	var filter []txns.Txn
-	for _, txn := range s.prevBatch.txns {
-		if s.partitionContainsAny(partition, txn.WriteSet()) {
-			filter = append(filter, txn)
+func (s *Local) getOrUpdatePrevBatch(since, until int64) []*txns.Txn {
+	if s.prevBatch.since != since || s.prevBatch.until != until {
+		s.prevBatch.xs = s.log.Scan(since, until)
+		s.prevBatch.since = since
+		s.prevBatch.until = until
+		for _, x := range s.prevBatch.xs {
+			x.Analyze(s.global)
 		}
 	}
+	return s.prevBatch.xs
+}
 
+func (s *Local) filterWritesPartition(xs []*txns.Txn, partition int) []*txns.Txn {
+	var filter []*txns.Txn
+	for _, x := range s.prevBatch.xs {
+		if s.writesPartition(x, partition) {
+			filter = append(filter, x)
+		}
+	}
 	return filter
 }
 
-var deleteAfter1Hour = client.SetOptions{
-	TTL: time.Hour,
-}
-
-// Flush waiting transactions up to untilTxn
-func (s *Slot) flush(untilTxn int64) {
-	// Wait for untilTxn to pass.
-	// Once untilTxn has passed, it's impossible for a new transaction to enter the time window [sinceTxn, untilTxn).
-	for timer.Now(s.slot) < untilTxn {
-		wait := time.Duration(untilTxn - timer.Now(s.slot))
-		time.Sleep(wait)
-	}
-
-	// Slice out transactions up to untilTxn
-	s.Lock()
-	i := 0
-	for i < len(s.nextBatch) && s.nextBatch[i].Number < untilTxn {
-		i++
-	}
-	currentBatch := s.nextBatch[:i]
-	s.nextBatch = s.nextBatch[i:]
-
-	// Store batch of transactions in etcd
-	if len(currentBatch) > 0 {
-		key := fmt.Sprintf("%d/%d", s.slot, untilTxn)
-		value := string(txns.Encode(currentBatch))
-		_, err := s.etcd.Set(context.Background(), key, value, &deleteAfter1Hour)
-		if err != nil {
-			panic(err)
-		}
-	}
-	s.Unlock()
-}
-
-func (s *Slot) partitionContainsAny(partition int, keys []storage.Key) bool {
-	for _, key := range keys {
-		home := s.catalog.Partition(key, len(s.slots))
-		if home == partition {
+func (s *Local) writesPartition(x *txns.Txn, partition int) bool {
+	for _, key := range x.WriteSet {
+		if key.Partition() == partition {
 			return true
 		}
 	}
 	return false
-}
-
-// Connect to the backing key-value store
-func Connect(cfg config.Cluster) []*Slot {
-	slots := make([]*Slot, cfg.Partitions)
-	for slot := 0; slot < cfg.Partitions; slot++ {
-		slots[slot] = &Slot{
-			etcd:    client.NewKeysAPI(Etcd()),
-			slot:    slot,
-			slots:   slots,
-			catalog: meta.Connect(cfg.Store),
-			counter: timer.New(slot, cfg.Snapshot),
-		}
-	}
-	return slots
 }

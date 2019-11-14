@@ -12,9 +12,9 @@ import (
 )
 
 func TestPebbleIter(t *testing.T) {
-	dir := "../.rocksdb/TestPebbleIter"
+	dir := "../.rocksdb"
 	db := newDB(dir)
-	defer cleanup(dir)
+	defer os.RemoveAll(dir)
 	a, b := []byte("a"), []byte("b")
 	A, B := []byte("A"), []byte("B")
 	db.Set(a, A, &writeAsync)
@@ -39,8 +39,8 @@ func TestPebbleIter(t *testing.T) {
 }
 
 func TestScan(t *testing.T) {
-	dir := "../.rocksdb/TestScan"
-	defer cleanup(dir)
+	dir := "../.rocksdb"
+	defer os.RemoveAll(dir)
 	listener, server := mocks.RpcServer(globals.DefaultPort)
 	defer listener.Close()
 	db := NewLocal(0, dir, server)
@@ -64,8 +64,8 @@ func TestScan(t *testing.T) {
 }
 
 func TestWriteRead(t *testing.T) {
-	dir := "../.rocksdb/TestWriteRead"
-	defer cleanup(dir)
+	dir := "../.rocksdb"
+	defer os.RemoveAll(dir)
 	listener, server := mocks.RpcServer(globals.DefaultPort)
 	defer listener.Close()
 	local := NewLocal(0, dir, server)
@@ -94,8 +94,4 @@ func TestWriteRead(t *testing.T) {
 	if found[0].String() != "1.Foo = Bar" {
 		t.Error(found[0].String())
 	}
-}
-
-func cleanup(dir string) {
-	os.RemoveAll(dir)
 }

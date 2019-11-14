@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"os"
 	"testing"
 
 	"github.com/georgewfraser/hobbes/globals"
@@ -9,8 +10,8 @@ import (
 )
 
 func TestRemoteRead(t *testing.T) {
-	dir := "../.rocksdb/TestRemoteRead"
-	defer cleanup(dir)
+	dir := "../.rocksdb"
+	defer os.RemoveAll(dir)
 	listener, server := mocks.RpcServer(globals.DefaultPort)
 	defer listener.Close()
 	local := NewLocal(0, dir, server)
