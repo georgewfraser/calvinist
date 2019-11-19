@@ -83,7 +83,7 @@ func TestPutAndGet(t *testing.T) {
 		db.slots[0].Submit(txnC)
 		// Fetch a batch of transactions from slot 0
 		since := int64(0)
-		until := (txnC.Number/timer.BatchSizeNs + 1) * timer.BatchSizeNs
+		until := (txnC.Number/timer.BatchSize.Nanoseconds() + 1) * timer.BatchSize.Nanoseconds()
 		batch := db.slots[0].Batch(since, until, 0)
 		if len(batch) != 2 {
 			t.Error(len(batch))
@@ -94,7 +94,7 @@ func TestPutAndGet(t *testing.T) {
 		db.slots[0].Submit(txnC)
 		// Fetch a batch of transaction from slot 1
 		since = until
-		until = (txnC.Number/timer.BatchSizeNs + 1) * timer.BatchSizeNs
+		until = (txnC.Number/timer.BatchSize.Nanoseconds() + 1) * timer.BatchSize.Nanoseconds()
 		batch = db.slots[0].Batch(since, until, 1)
 		if len(batch) != 1 {
 			t.Error(len(batch))
@@ -107,19 +107,19 @@ func submitTxns(slot *Local) {
 		slot.Submit(txns.Write0a())
 		slot.Submit(txns.Write0e())
 		slot.Submit(txns.Write0i())
-		time.Sleep(timer.BatchSizeNs * time.Nanosecond / 10)
+		time.Sleep(timer.BatchSize / 10)
 	}
 }
 
 func countTxns(slot *Local) int {
 	var count int
 	since := int64(0)
-	until := timer.EndOfBatch(timer.Now(0))
+	until := timer.EndOfBatch(timer.Next(0))
 	for i := 0; i < 100; i++ {
 		batch := slot.Batch(since, until, 0)
 		count += len(batch)
 		since = until
-		until = until + timer.BatchSizeNs
+		until = until + timer.BatchSize.Nanoseconds()
 	}
 	return count
 }

@@ -23,9 +23,9 @@ func TestDistinctKeys(t *testing.T) {
 
 func TestNowIsMonotonic(t *testing.T) {
 	for slot := 0; slot < 3; slot++ {
-		last := Now(slot)
+		last := Next(slot)
 		for i := 0; i < 100; i++ {
-			now := Now(slot)
+			now := Next(slot)
 			if now < last {
 				t.Error("now", now, "<", last)
 			}
