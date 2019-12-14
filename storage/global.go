@@ -1,42 +1,45 @@
 package storage
 
 import (
+	"net/rpc"
+
 	"github.com/georgewfraser/hobbes/globals"
 	"github.com/georgewfraser/hobbes/txns"
 )
 
-// Global provides a low-isolation global view of the database.
-// It reads locally from one partition and via gorpc for all others.
-// It provides 'read uncommitted' isolation level, AKA no isolation.
-type Global struct {
-	parts [globals.Partitions]txns.Reader
-}
-
-// NewGlobal creates a new global, low-isolation view of the database.
-func NewGlobal(parts [globals.Partitions]txns.Reader) Global {
-	return Global{parts}
-}
+// Global represents a global, low-isolation view of the database.
+type Global [globals.Partitions]*rpc.Client
 
 // Get a single row from a local or remote partition.
 func (g Global) Get(key txns.Key) txns.Row {
-	p := key.Partition()
-	return g.parts[p].Get(key)
+	var reply *txns.Row
+	part := key.Partition()
+	err := g[part].Call("Storage.Get", key, &reply)
+	if err != nil {
+		panic(err)
+	}
+	return *reply
 }
 
 // Scan a range of rows across all partitions.
 func (g Global) Scan(from, until txns.Key) []txns.Row {
 	reply := make(chan []txns.Row)
-	for _, p := range g.parts {
-		go scanAsync(p, from, until, reply)
+	for _, part := range g {
+		go scanAsync(part, from, until, reply)
 	}
 	var all []txns.Row
-	for range g.parts {
+	for range g {
 		all = append(all, <-reply...)
 	}
 	txns.SortRows(all)
 	return all
 }
 
-func scanAsync(part txns.Reader, from, until txns.Key, reply chan []txns.Row) {
-	reply <- part.Scan(from, until)
+func scanAsync(part *rpc.Client, from, until txns.Key, reply chan []txns.Row) {
+	var rows []txns.Row
+	err := part.Call("Storage.Scan", ScanArgs{from, until}, &rows)
+	if err != nil {
+		panic(err)
+	}
+	reply <- rows
 }

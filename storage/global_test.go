@@ -1,7 +1,7 @@
 package storage
 
 import (
-	"os"
+	"net/rpc"
 	"reflect"
 	"testing"
 
@@ -12,77 +12,62 @@ import (
 )
 
 func TestGlobalGet(t *testing.T) {
-	withTestDb(func(locals [globals.Partitions]Local, global Global) {
-		rows := generateFakeData(locals)
-		t.Run("get each row", func(t *testing.T) {
-			for _, row := range rows {
-				fetch := global.Get(row.Key)
-				if fetch.String() != row.String() {
-					t.Error(fetch.String())
-				}
+	clients, partitions, cleanup := Mocks()
+	defer cleanup()
+	rows := generateFakeData(partitions)
+	t.Run("get each row", func(t *testing.T) {
+		for _, row := range rows {
+			fetch := Global(clients).Get(row.Key)
+			if fetch.String() != row.String() {
+				t.Error(fetch.String())
 			}
-		})
-		var until txns.Key
-		until.Table = 1
-		until.Key = []byte(string('a' + len(rows)))
-		t.Run("compare until key", func(t *testing.T) {
-			if pebble.DefaultComparer.Compare(rows[0].Key.Encode(), until.Encode()) >= 0 {
-				t.Fatal()
+		}
+	})
+	until := key(len(rows))
+	t.Run("compare until key", func(t *testing.T) {
+		if pebble.DefaultComparer.Compare(rows[0].Key.Encode(), until.Encode()) >= 0 {
+			t.Fatal()
+		}
+	})
+	t.Run("scan a range", func(t *testing.T) {
+		scan := Global(clients).Scan(rows[0].Key, until)
+		if len(scan) != len(rows) {
+			t.Fatal(len(scan))
+		}
+		for i := range rows {
+			if !reflect.DeepEqual(scan[i], rows[i]) {
+				t.Errorf("%v != %v", scan[i], rows[i])
 			}
-		})
-		t.Run("scan a range", func(t *testing.T) {
-			scan := global.Scan(rows[0].Key, until)
-			if len(scan) != len(rows) {
-				t.Fatal(len(scan))
-			}
-			for i := range rows {
-				if !reflect.DeepEqual(scan[i], rows[i]) {
-					t.Errorf("%v != %v", scan[i], rows[i])
-				}
-			}
-		})
+		}
 	})
 }
 
-func withTestDb(test func(locals [globals.Partitions]Local, global Global)) {
-	// Clean up previous test iterations
-	dir := "../.rocksdb"
-	defer os.RemoveAll(dir)
-	// Create local databases
-	var locals [globals.Partitions]Local
-	for i := range locals {
-		listener, server := mocks.RpcServer(globals.DefaultPort + i)
-		defer listener.Close()
-		locals[i] = NewLocal(i, dir, server)
-		defer locals[i].Close()
+func Mocks() (clients [globals.Partitions]*rpc.Client, partitions [globals.Partitions]Storage, cleanup func()) {
+	servers, clients, cleanup := mocks.Servers()
+	for i := 0; i < globals.Partitions; i++ {
+		partitions[i] = NewStorage(i, mocks.RocksDir)
+		servers[i].Register(partitions[i])
 	}
-	// Create a global view
-	var parts [globals.Partitions]txns.Reader
-	for i := range parts {
-		if i == 0 {
-			parts[i] = locals[i]
-		} else {
-			remote := NewRemote("localhost", globals.DefaultPort+i)
-			defer remote.Close()
-			parts[i] = remote
-		}
-	}
-	global := NewGlobal(parts)
-	// Run tests
-	test(locals, global)
+	return
 }
 
-func generateFakeData(locals [globals.Partitions]Local) []txns.Row {
+func generateFakeData(partitions [globals.Partitions]Storage) []txns.Row {
 	var rows [26]txns.Row
 	for i := range rows {
 		var row txns.Row
-		row.Key.Table = 1
-		row.Key.Key = []byte(string('a' + i))
+		row.Key = key(i)
 		row.Value.Value = []byte(string('A' + i))
 		rows[i] = row
 		p := row.Partition()
-		locals[p].Put(row)
+		partitions[p].Put(row)
 	}
 	txns.SortRows(rows[:])
 	return rows[:]
+}
+
+func key(i int) txns.Key {
+	var a txns.Key
+	a.Table = 1
+	a.Key = []byte(string('a' + i))
+	return a
 }

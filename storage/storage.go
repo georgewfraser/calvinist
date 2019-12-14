@@ -3,26 +3,24 @@ package storage
 import (
 	"fmt"
 	"log"
-	"net/rpc"
 
 	"github.com/cockroachdb/pebble"
 	"github.com/cockroachdb/pebble/vfs"
 	"github.com/georgewfraser/hobbes/txns"
 )
 
-// Local provides access to a Local database holding one partition of rows.
-type Local struct {
+// Storage provides a GoRPC-compatible wrapper around Storage.
+type Storage struct {
 	partition int
 	db        *pebble.DB
 }
 
-// NewLocal connects to a local RocksDB stored in dir.
-func NewLocal(partition int, dir string, server *rpc.Server) Local {
-	var store Local
-	store.partition = partition
-	store.db = newDB(dir)
-	server.Register(Storage{store})
-	return store
+// NewStorage connects to a local RocksDB stored in dir.
+func NewStorage(partition int, dir string) Storage {
+	var s Storage
+	s.partition = partition
+	s.db = newDB(dir)
+	return s
 }
 
 func newDB(dir string) *pebble.DB {
@@ -54,17 +52,17 @@ var writeAsync = pebble.WriteOptions{
 }
 
 // Put a row in the DB, overwriting any existing row with the same key.
-func (store Local) Put(row txns.Row) {
-	err := store.db.Set(row.Key.Encode(), row.Value.Encode(), &writeAsync)
+func (s Storage) Put(row txns.Row) {
+	err := s.db.Set(row.Key.Encode(), row.Value.Encode(), &writeAsync)
 	if err != nil {
 		panic(err)
 	}
 }
 
 // Get a single row from the DB.
-func (store Local) Get(key txns.Key) txns.Row {
+func (s Storage) Get(key txns.Key, reply *txns.Row) error {
 	// Read bytes from disk
-	bytes, err := store.db.Get(key.Encode())
+	bytes, err := s.db.Get(key.Encode())
 	if err == pebble.ErrNotFound {
 		panic(fmt.Sprintf("%v not found", key))
 	}
@@ -75,17 +73,23 @@ func (store Local) Get(key txns.Key) txns.Row {
 	var row txns.Row
 	row.Key = key
 	row.Value = txns.DecodeValue(bytes)
-	return row
+	*reply = row
+	return nil
+}
+
+// ScanArgs holds the arguments to Storage.Scan.
+type ScanArgs struct {
+	From, Until txns.Key
 }
 
 // Scan a range of rows in the DB.
-func (store Local) Scan(from, until txns.Key) []txns.Row {
-	if from.Table != until.Table {
-		panic(fmt.Sprintf("%d != %d", from.Table, until.Table))
+func (s Storage) Scan(args ScanArgs, reply *[]txns.Row) error {
+	if args.From.Table != args.Until.Table {
+		panic(fmt.Sprintf("%d != %d", args.From.Table, args.Until.Table))
 	}
-	iter := store.db.NewIter(&pebble.IterOptions{
-		LowerBound: from.Encode(),
-		UpperBound: until.Encode(),
+	iter := s.db.NewIter(&pebble.IterOptions{
+		LowerBound: args.From.Encode(),
+		UpperBound: args.Until.Encode(),
 	})
 	defer iter.Close()
 	var rows []txns.Row
@@ -97,16 +101,17 @@ func (store Local) Scan(from, until txns.Key) []txns.Row {
 			Value: value,
 		})
 	}
-	return rows
+	*reply = rows
+	return nil
 }
 
 // Close the underlying database.
-func (store Local) Close() {
-	err := store.db.Flush()
+func (s Storage) Close() {
+	err := s.db.Flush()
 	if err != nil {
 		log.Print(err)
 	}
-	err = store.db.Close()
+	err = s.db.Close()
 	if err != nil {
 		log.Print(err)
 	}

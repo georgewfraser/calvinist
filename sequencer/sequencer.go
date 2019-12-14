@@ -3,53 +3,60 @@ package sequencer
 import (
 	"net/rpc"
 
+	"github.com/georgewfraser/hobbes/globals"
 	"github.com/georgewfraser/hobbes/storage"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
 	"github.com/georgewfraser/hobbes/xlog"
 )
 
-// Local is a single sequencer that writes one partition of the transaction log.
-type Local struct {
-	counter   *timer.Timer
-	log       *xlog.Log
-	global    storage.Global
-	prevBatch struct {
+// Sequencer is a single sequencer that writes one partition of the transaction log.
+type Sequencer struct {
+	counter    *timer.Timer
+	log        *xlog.Log
+	partitions [globals.Partitions]*rpc.Client
+	prevBatch  struct {
 		since, until int64
 		xs           []*txns.Txn
 	}
 }
 
-// NewLocal creates a new local sequencer.
-func NewLocal(partition int, dir string, global storage.Global, server *rpc.Server) Local {
-	var s Local
+// NewSequencer creates a new local sequencer.
+func NewSequencer(partition int, dir string, partitions [globals.Partitions]*rpc.Client) Sequencer {
+	var s Sequencer
 	s.counter = timer.New(partition)
 	s.log = xlog.Open(dir)
-	s.global = global
-	server.Register(Sequencer{s})
+	s.partitions = partitions
 	return s
 }
 
 // Submit a single transaction for execution.
-func (s Local) Submit(x *txns.Txn) {
+func (s Sequencer) Submit(x *txns.Txn) {
 	x.Number = s.counter.Tick()
 	s.log.Append(x)
 }
 
-// Batch of recent transactions writing a specific partition.
-func (s Local) Batch(since, until int64, partition int) []*txns.Txn {
-	s.counter.Wait(until)
-	xs := s.getOrUpdatePrevBatch(since, until)
-	return filterWritesPartition(xs, partition)
+// BatchArgs wraps the arguments to Batch for RPC.
+type BatchArgs struct {
+	Since, Until int64
+	Partition    int
 }
 
-func (s Local) getOrUpdatePrevBatch(since, until int64) []*txns.Txn {
+// Batch of recent transactions writing a specific partition.
+func (s Sequencer) Batch(args BatchArgs, reply *[]*txns.Txn) error {
+	s.counter.Wait(args.Until)
+	xs := s.getOrUpdatePrevBatch(args.Since, args.Until)
+	*reply = filterWritesPartition(xs, args.Partition)
+	return nil
+}
+
+func (s Sequencer) getOrUpdatePrevBatch(since, until int64) []*txns.Txn {
 	if s.prevBatch.since != since || s.prevBatch.until != until {
 		s.prevBatch.xs = s.log.Scan(since, until)
 		s.prevBatch.since = since
 		s.prevBatch.until = until
 		for _, x := range s.prevBatch.xs {
-			x.Analyze(s.global)
+			x.Analyze(storage.Global(s.partitions))
 		}
 	}
 	return s.prevBatch.xs

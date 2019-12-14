@@ -75,6 +75,25 @@ func (v Value) Encode() []byte {
 	return buf.Bytes()
 }
 
+// Equal reports if two keys are equal.
+func (k Key) Equal(l Key) bool {
+	return k.Table == l.Table && bytes.Equal(k.Key, l.Key)
+}
+
+func (k Key) Compare(l Key) int {
+	if k.Table < l.Table {
+		return -1
+	}
+	if k.Table > l.Table {
+		return 1
+	}
+	return bytes.Compare(k.Key, l.Key)
+}
+
+func (k Key) Between(since, until Key) bool {
+	return since.Compare(k) <= 0 && k.Compare(until) < 0
+}
+
 // DecodeValue is the inverse of Value.Encode()
 func DecodeValue(bs []byte) Value {
 	return Value{

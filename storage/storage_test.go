@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/pebble"
-	"github.com/georgewfraser/hobbes/globals"
-	"github.com/georgewfraser/hobbes/mocks"
 	"github.com/georgewfraser/hobbes/txns"
 )
 
@@ -41,9 +39,7 @@ func TestPebbleIter(t *testing.T) {
 func TestScan(t *testing.T) {
 	dir := "../.rocksdb"
 	defer os.RemoveAll(dir)
-	listener, server := mocks.RpcServer(globals.DefaultPort)
-	defer listener.Close()
-	db := NewLocal(0, dir, server)
+	db := NewStorage(0, dir)
 	defer db.Close()
 	a, b := []byte("a"), []byte("b")
 	A, B := []byte("A"), []byte("B")
@@ -57,7 +53,8 @@ func TestScan(t *testing.T) {
 	rowB.Key.Key = b
 	rowB.Value.Value = B
 	db.Put(rowB)
-	scan := db.Scan(rowA.Key, rowB.Key)
+	var scan []txns.Row
+	db.Scan(ScanArgs{rowA.Key, rowB.Key}, &scan)
 	if len(scan) != 1 {
 		t.Fatal(len(scan))
 	}
@@ -66,16 +63,15 @@ func TestScan(t *testing.T) {
 func TestWriteRead(t *testing.T) {
 	dir := "../.rocksdb"
 	defer os.RemoveAll(dir)
-	listener, server := mocks.RpcServer(globals.DefaultPort)
-	defer listener.Close()
-	local := NewLocal(0, dir, server)
-	defer local.Close()
+	db := NewStorage(0, dir)
+	defer db.Close()
 	var foo txns.Row
 	foo.Key.Table = 1
 	foo.Key.Key = []byte("foo")
 	foo.Value.Value = []byte("bar")
-	local.Put(foo)
-	get := local.Get(foo.Key)
+	db.Put(foo)
+	var get txns.Row
+	db.Get(foo.Key, &get)
 	if get.String() != "1.foo = bar" {
 		t.Error(get.String())
 	}
@@ -83,11 +79,12 @@ func TestWriteRead(t *testing.T) {
 	Foo.Key.Table = 1
 	Foo.Key.Key = []byte("Foo")
 	Foo.Value.Value = []byte("Bar")
-	local.Put(Foo)
+	db.Put(Foo)
 	if bytes.Compare(Foo.Key.Encode(), foo.Key.Encode()) >= 0 {
 		panic("out of order")
 	}
-	found := local.Scan(Foo.Key, foo.Key)
+	var found []txns.Row
+	db.Scan(ScanArgs{Foo.Key, foo.Key}, &found)
 	if len(found) != 1 {
 		t.Error(len(found))
 	}
