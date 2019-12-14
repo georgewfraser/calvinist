@@ -32,13 +32,13 @@ const RetainHistory = 30 * 24 * time.Hour
 
 var epoch = time.Unix(0, 0)
 
-func Floor(ns int64, slot int) int64 {
+func floor(ns int64, slot int) int64 {
 	rem := (ns - int64(slot)) % MaxSlots
 	return ns - rem
 }
 
-func Ceil(ns int64, slot int) int64 {
-	return Floor(ns+MaxSlots-1, slot)
+func ceil(ns int64, slot int) int64 {
+	return floor(ns+MaxSlots-1, slot)
 }
 
 func StartOfBatch(ns int64) int64 {
@@ -54,8 +54,8 @@ func Now() int64 {
 	return time.Now().Sub(epoch).Nanoseconds() // Use the monotonic clock
 }
 
-func Next(slot int) int64 {
-	return Ceil(Now(), slot)
+func NextTxn(slot int) int64 {
+	return ceil(Now(), slot)
 }
 
 type Timer struct {
@@ -64,7 +64,7 @@ type Timer struct {
 }
 
 func New(slot int) *Timer {
-	return &Timer{slot: slot, time: Next(slot)}
+	return &Timer{slot: slot, time: NextTxn(slot)}
 }
 
 func (t *Timer) Peek() int64 {
@@ -75,7 +75,7 @@ func (t *Timer) Tick() int64 {
 	attempts := 0
 	for {
 		prev := t.time
-		next := Next(t.slot)
+		next := NextTxn(t.slot)
 		if next <= prev {
 			next = prev + MaxSlots
 		}

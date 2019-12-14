@@ -1,4 +1,4 @@
-package storage
+package store
 
 import (
 	"net/rpc"
@@ -12,9 +12,9 @@ import (
 )
 
 func TestGlobalGet(t *testing.T) {
-	clients, partitions, cleanup := Mocks()
+	clients, storage, cleanup := mockServers()
 	defer cleanup()
-	rows := generateFakeData(partitions)
+	rows := generateFakeData(storage)
 	t.Run("get each row", func(t *testing.T) {
 		for _, row := range rows {
 			fetch := Global(clients).Get(row.Key)
@@ -42,16 +42,16 @@ func TestGlobalGet(t *testing.T) {
 	})
 }
 
-func Mocks() (clients [globals.Partitions]*rpc.Client, partitions [globals.Partitions]Storage, cleanup func()) {
-	servers, clients, cleanup := mocks.Servers()
-	for i := 0; i < globals.Partitions; i++ {
-		partitions[i] = NewStorage(i, mocks.RocksDir)
-		servers[i].Register(partitions[i])
+func mockServers() (clients [globals.P]*rpc.Client, storage [globals.P]Storage, cleanup func()) {
+	servers, clients, cleanup := mocks.Servers(mocks.StorePort)
+	for i := 0; i < globals.P; i++ {
+		storage[i] = NewStorage(i, mocks.RocksDir)
+		servers[i].Register(storage[i])
 	}
 	return
 }
 
-func generateFakeData(partitions [globals.Partitions]Storage) []txns.Row {
+func generateFakeData(storage [globals.P]Storage) []txns.Row {
 	var rows [26]txns.Row
 	for i := range rows {
 		var row txns.Row
@@ -59,7 +59,7 @@ func generateFakeData(partitions [globals.Partitions]Storage) []txns.Row {
 		row.Value.Value = []byte(string('A' + i))
 		rows[i] = row
 		p := row.Partition()
-		partitions[p].Put(row)
+		storage[p].Put(row)
 	}
 	txns.SortRows(rows[:])
 	return rows[:]

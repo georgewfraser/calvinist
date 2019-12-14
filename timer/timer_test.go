@@ -8,7 +8,7 @@ import (
 
 func x(slot int, ticks int64) int64 {
 	ns := ticks*MaxSlots + int64(slot)
-	return Floor(ns, slot)
+	return floor(ns, slot)
 }
 
 func TestDistinctKeys(t *testing.T) {
@@ -23,9 +23,9 @@ func TestDistinctKeys(t *testing.T) {
 
 func TestNowIsMonotonic(t *testing.T) {
 	for slot := 0; slot < 3; slot++ {
-		last := Next(slot)
+		last := NextTxn(slot)
 		for i := 0; i < 100; i++ {
-			now := Next(slot)
+			now := NextTxn(slot)
 			if now < last {
 				t.Error("now", now, "<", last)
 			}

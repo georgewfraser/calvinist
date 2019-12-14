@@ -1,4 +1,4 @@
-package storage
+package store
 
 import (
 	"net/rpc"
@@ -8,7 +8,7 @@ import (
 )
 
 // Global represents a global, low-isolation view of the database.
-type Global [globals.Partitions]*rpc.Client
+type Global [globals.P]*rpc.Client
 
 // Get a single row from a local or remote partition.
 func (g Global) Get(key txns.Key) txns.Row {

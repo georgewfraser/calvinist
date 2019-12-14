@@ -1,10 +1,10 @@
-package sequencer
+package seq
 
 import (
 	"net/rpc"
 
 	"github.com/georgewfraser/hobbes/globals"
-	"github.com/georgewfraser/hobbes/storage"
+	"github.com/georgewfraser/hobbes/store"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
 	"github.com/georgewfraser/hobbes/xlog"
@@ -14,7 +14,7 @@ import (
 type Sequencer struct {
 	counter    *timer.Timer
 	log        *xlog.Log
-	partitions [globals.Partitions]*rpc.Client
+	partitions [globals.P]*rpc.Client
 	prevBatch  struct {
 		since, until int64
 		xs           []*txns.Txn
@@ -22,7 +22,7 @@ type Sequencer struct {
 }
 
 // NewSequencer creates a new local sequencer.
-func NewSequencer(partition int, dir string, partitions [globals.Partitions]*rpc.Client) Sequencer {
+func NewSequencer(partition int, dir string, partitions [globals.P]*rpc.Client) Sequencer {
 	var s Sequencer
 	s.counter = timer.New(partition)
 	s.log = xlog.Open(dir)
@@ -56,7 +56,7 @@ func (s Sequencer) getOrUpdatePrevBatch(since, until int64) []*txns.Txn {
 		s.prevBatch.since = since
 		s.prevBatch.until = until
 		for _, x := range s.prevBatch.xs {
-			x.Analyze(storage.Global(s.partitions))
+			x.Analyze(store.Global(s.partitions))
 		}
 	}
 	return s.prevBatch.xs

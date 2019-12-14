@@ -58,7 +58,7 @@ func (k Key) Partition() int {
 	hash := fnv.New32a()
 	hash.Write(k.Key)
 	sum := hash.Sum32()
-	return int(sum % uint32(globals.Partitions))
+	return int(sum % uint32(globals.P))
 }
 
 // String representation of key.

@@ -11,8 +11,9 @@ const MaxTransactionSize = 65535
 
 // Txn represents a deterministic transaction that can be executed against a key-value store.
 type Txn struct {
-	Number   int64
-	Contents string
+	Number     int64
+	Contents   string
+	IsAnalyzed bool
 	// ReadSet contains all the keys that we expect this transaction to read, not including any keys in WriteSet.
 	ReadSet []Key
 	// WriteSet contains all the keys that we expect this transaction to write.
@@ -32,22 +33,19 @@ func (x *Txn) Analyze(store Reader) {
 	k.Key = []byte(x.Contents)
 	x.ReadSet = []Key{}
 	x.WriteSet = []Key{k}
+	x.IsAnalyzed = true
 }
 
 // Execute runs a transaction against a key-value store.
 func (x *Txn) Execute(store Reader) ([]Row, bool) {
-	x.assertAnalyzed()
+	if !x.IsAnalyzed {
+		panic("transaction has not been analyzed")
+	}
 	var writes [1]Row
 	writes[0].Key.Table = 1
 	writes[0].Key.Key = []byte(x.Contents)
 	writes[0].Value.Value = []byte("X")
 	return writes[:], false
-}
-
-func (x *Txn) assertAnalyzed() {
-	if x.ReadSet == nil || x.WriteSet == nil {
-		panic("transaction has not been analyzed")
-	}
 }
 
 const headerSize = 8 + 2
