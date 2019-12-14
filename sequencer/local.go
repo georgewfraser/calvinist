@@ -1,6 +1,8 @@
 package sequencer
 
 import (
+	"net/rpc"
+
 	"github.com/georgewfraser/hobbes/storage"
 	"github.com/georgewfraser/hobbes/timer"
 	"github.com/georgewfraser/hobbes/txns"
@@ -19,28 +21,29 @@ type Local struct {
 }
 
 // NewLocal creates a new local sequencer.
-func NewLocal(partition int, dir string, global storage.Global) *Local {
+func NewLocal(partition int, dir string, global storage.Global, server *rpc.Server) Local {
 	var s Local
 	s.counter = timer.New(partition)
 	s.log = xlog.Open(dir)
 	s.global = global
-	return &s
+	server.Register(Sequencer{s})
+	return s
 }
 
 // Submit a single transaction for execution.
-func (s *Local) Submit(x *txns.Txn) {
+func (s Local) Submit(x *txns.Txn) {
 	x.Number = s.counter.Tick()
 	s.log.Append(x)
 }
 
 // Batch of recent transactions writing a specific partition.
-func (s *Local) Batch(since, until int64, partition int) []*txns.Txn {
+func (s Local) Batch(since, until int64, partition int) []*txns.Txn {
 	s.counter.Wait(until)
 	xs := s.getOrUpdatePrevBatch(since, until)
-	return s.filterWritesPartition(xs, partition)
+	return filterWritesPartition(xs, partition)
 }
 
-func (s *Local) getOrUpdatePrevBatch(since, until int64) []*txns.Txn {
+func (s Local) getOrUpdatePrevBatch(since, until int64) []*txns.Txn {
 	if s.prevBatch.since != since || s.prevBatch.until != until {
 		s.prevBatch.xs = s.log.Scan(since, until)
 		s.prevBatch.since = since
@@ -52,17 +55,17 @@ func (s *Local) getOrUpdatePrevBatch(since, until int64) []*txns.Txn {
 	return s.prevBatch.xs
 }
 
-func (s *Local) filterWritesPartition(xs []*txns.Txn, partition int) []*txns.Txn {
+func filterWritesPartition(xs []*txns.Txn, partition int) []*txns.Txn {
 	var filter []*txns.Txn
-	for _, x := range s.prevBatch.xs {
-		if s.writesPartition(x, partition) {
+	for _, x := range xs {
+		if writesPartition(x, partition) {
 			filter = append(filter, x)
 		}
 	}
 	return filter
 }
 
-func (s *Local) writesPartition(x *txns.Txn, partition int) bool {
+func writesPartition(x *txns.Txn, partition int) bool {
 	for _, key := range x.WriteSet {
 		if key.Partition() == partition {
 			return true

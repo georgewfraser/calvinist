@@ -14,7 +14,8 @@ import (
 )
 
 type testDB struct {
-	slots [globals.Partitions]*Local
+	locals  [globals.Partitions]Local
+	remotes [globals.Partitions]Remote
 }
 
 func withTestDB(test func(db testDB)) {
@@ -22,40 +23,34 @@ func withTestDB(test func(db testDB)) {
 	os.RemoveAll("../.xlog")
 	var db testDB
 	defer os.RemoveAll("../.rocksdb")
-	// Create globals.Partitions dbs
-	var locals [globals.Partitions]storage.Local
-	for i := range locals {
-		listener, server := mocks.RpcServer(globals.DefaultPort + i)
+	defer os.RemoveAll("../.xlog")
+	// Create partitions
+	var parts [globals.Partitions]txns.Reader
+	global := storage.NewGlobal(parts)
+	for i := 0; i < globals.Partitions; i++ {
+		port := globals.DefaultPort + i
+		listener, server := mocks.RpcServer(port)
 		defer listener.Close()
 		dir := fmt.Sprintf("../.rocksdb/%03d", i)
-		locals[i] = storage.NewLocal(i, dir, server)
-		defer locals[i].Close()
-	}
-	// Create a global view
-	var parts [globals.Partitions]txns.Reader
-	for i := range parts {
+		local := storage.NewLocal(i, dir, server)
+		defer local.Close()
+		remote := storage.NewRemote("localhost", port)
+		defer remote.Close()
+		dir = fmt.Sprintf("../.xlog/%03d", i)
+		db.locals[i] = NewLocal(i, dir, global, server)
+		db.remotes[i] = NewRemote("localhost", port)
 		if i == 0 {
-			parts[i] = locals[i]
+			parts[i] = local
 		} else {
-			remote := storage.NewRemote("localhost", globals.DefaultPort+i)
-			defer remote.Close()
 			parts[i] = remote
 		}
-	}
-	global := storage.NewGlobal(parts)
-	// Create sequencers
-	defer os.RemoveAll("../.xlog")
-	var slots [globals.Partitions]*Local
-	for i := range slots {
-		dir := fmt.Sprintf("../.xlog/%03d", i)
-		db.slots[i] = NewLocal(i, dir, global)
 	}
 	test(db)
 }
 
 func TestReadNothing(t *testing.T) {
 	withTestDB(func(db testDB) {
-		count := countTxns(db.slots[0])
+		count := countTxns(db.locals[0])
 		if count != 0 {
 			t.Error(count)
 		}
@@ -64,8 +59,8 @@ func TestReadNothing(t *testing.T) {
 
 func TestReadBatches(t *testing.T) {
 	withTestDB(func(db testDB) {
-		go submitTxns(db.slots[0])
-		count := countTxns(db.slots[0])
+		go submitTxns(db.locals[0])
+		count := countTxns(db.locals[0])
 		if count != 300 {
 			t.Error(count)
 		}
@@ -78,31 +73,31 @@ func TestPutAndGet(t *testing.T) {
 		var txnB = txns.Write0e()
 		var txnC = txns.Write1b()
 		// Submit 3 txns
-		db.slots[0].Submit(txnA)
-		db.slots[0].Submit(txnB)
-		db.slots[0].Submit(txnC)
+		db.locals[0].Submit(txnA)
+		db.locals[0].Submit(txnB)
+		db.locals[0].Submit(txnC)
 		// Fetch a batch of transactions from slot 0
 		since := int64(0)
 		until := (txnC.Number/timer.BatchSize.Nanoseconds() + 1) * timer.BatchSize.Nanoseconds()
-		batch := db.slots[0].Batch(since, until, 0)
+		batch := db.locals[0].Batch(since, until, 0)
 		if len(batch) != 2 {
 			t.Error(len(batch))
 		}
 		// Submit 3 new transactions
-		db.slots[0].Submit(txnA)
-		db.slots[0].Submit(txnB)
-		db.slots[0].Submit(txnC)
+		db.locals[0].Submit(txnA)
+		db.locals[0].Submit(txnB)
+		db.locals[0].Submit(txnC)
 		// Fetch a batch of transaction from slot 1
 		since = until
 		until = (txnC.Number/timer.BatchSize.Nanoseconds() + 1) * timer.BatchSize.Nanoseconds()
-		batch = db.slots[0].Batch(since, until, 1)
+		batch = db.locals[0].Batch(since, until, 1)
 		if len(batch) != 1 {
 			t.Error(len(batch))
 		}
 	})
 }
 
-func submitTxns(slot *Local) {
+func submitTxns(slot Local) {
 	for i := 0; i < 100; i++ {
 		slot.Submit(txns.Write0a())
 		slot.Submit(txns.Write0e())
@@ -111,7 +106,7 @@ func submitTxns(slot *Local) {
 	}
 }
 
-func countTxns(slot *Local) int {
+func countTxns(slot Local) int {
 	var count int
 	since := int64(0)
 	until := timer.EndOfBatch(timer.Next(0))

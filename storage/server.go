@@ -8,8 +8,8 @@ type Storage struct {
 }
 
 // Get a key.
-func (store Storage) Get(key txns.Key, reply *txns.Row) error {
-	*reply = store.local.Get(key)
+func (s Storage) Get(key txns.Key, reply *txns.Row) error {
+	*reply = s.local.Get(key)
 	return nil
 }
 
@@ -19,7 +19,7 @@ type Scan struct {
 }
 
 // Scan a range of keys.
-func (store Storage) Scan(args Scan, reply *[]txns.Row) error {
-	*reply = store.local.Scan(args.From, args.Until)
+func (s Storage) Scan(args Scan, reply *[]txns.Row) error {
+	*reply = s.local.Scan(args.From, args.Until)
 	return nil
 }
