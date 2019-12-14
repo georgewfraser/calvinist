@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/georgewfraser/hobbes/txns"
+	"github.com/georgewfraser/calvinist/txns"
 )
 
 // Log records accepted transactions to disk, so we don't lose transactions if the program crashes.

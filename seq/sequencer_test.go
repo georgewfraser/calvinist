@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/georgewfraser/hobbes/globals"
-	"github.com/georgewfraser/hobbes/mocks"
-	"github.com/georgewfraser/hobbes/store"
-	"github.com/georgewfraser/hobbes/timer"
-	"github.com/georgewfraser/hobbes/txns"
+	"github.com/georgewfraser/calvinist/globals"
+	"github.com/georgewfraser/calvinist/mocks"
+	"github.com/georgewfraser/calvinist/store"
+	"github.com/georgewfraser/calvinist/timer"
+	"github.com/georgewfraser/calvinist/txns"
 )
 
 type testNode struct {

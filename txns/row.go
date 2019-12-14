@@ -7,7 +7,7 @@ import (
 	"hash/fnv"
 
 	"github.com/cockroachdb/pebble"
-	"github.com/georgewfraser/hobbes/globals"
+	"github.com/georgewfraser/calvinist/globals"
 )
 
 // Key specifies one version of a row in a key-value store.

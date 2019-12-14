@@ -3,11 +3,11 @@ package seq
 import (
 	"net/rpc"
 
-	"github.com/georgewfraser/hobbes/globals"
-	"github.com/georgewfraser/hobbes/store"
-	"github.com/georgewfraser/hobbes/timer"
-	"github.com/georgewfraser/hobbes/txns"
-	"github.com/georgewfraser/hobbes/xlog"
+	"github.com/georgewfraser/calvinist/globals"
+	"github.com/georgewfraser/calvinist/store"
+	"github.com/georgewfraser/calvinist/timer"
+	"github.com/georgewfraser/calvinist/txns"
+	"github.com/georgewfraser/calvinist/xlog"
 )
 
 // Sequencer is a single sequencer that writes one partition of the transaction log.

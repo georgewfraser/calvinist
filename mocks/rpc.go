@@ -6,7 +6,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/georgewfraser/hobbes/globals"
+	"github.com/georgewfraser/calvinist/globals"
 )
 
 const RocksDir = "./.rocksdb"

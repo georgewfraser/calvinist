@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/pebble"
-	"github.com/georgewfraser/hobbes/txns"
+	"github.com/georgewfraser/calvinist/txns"
 )
 
 func TestPebbleIter(t *testing.T) {

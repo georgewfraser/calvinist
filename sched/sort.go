@@ -1,6 +1,6 @@
 package sched
 
-import "github.com/georgewfraser/hobbes/txns"
+import "github.com/georgewfraser/calvinist/txns"
 
 type txnSorter []*txns.Txn
 

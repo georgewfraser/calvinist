@@ -4,11 +4,11 @@ import (
 	"net/rpc"
 	"sort"
 
-	"github.com/georgewfraser/hobbes/globals"
-	"github.com/georgewfraser/hobbes/seq"
-	"github.com/georgewfraser/hobbes/store"
-	"github.com/georgewfraser/hobbes/timer"
-	"github.com/georgewfraser/hobbes/txns"
+	"github.com/georgewfraser/calvinist/globals"
+	"github.com/georgewfraser/calvinist/seq"
+	"github.com/georgewfraser/calvinist/store"
+	"github.com/georgewfraser/calvinist/timer"
+	"github.com/georgewfraser/calvinist/txns"
 )
 
 // Scheduler reads batches from all sequencers, executes them, and writes to local storage.

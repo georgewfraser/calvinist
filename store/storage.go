@@ -6,7 +6,7 @@ import (
 
 	"github.com/cockroachdb/pebble"
 	"github.com/cockroachdb/pebble/vfs"
-	"github.com/georgewfraser/hobbes/txns"
+	"github.com/georgewfraser/calvinist/txns"
 )
 
 // Storage provides a GoRPC-compatible wrapper around Storage.

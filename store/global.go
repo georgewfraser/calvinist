@@ -3,8 +3,8 @@ package store
 import (
 	"net/rpc"
 
-	"github.com/georgewfraser/hobbes/globals"
-	"github.com/georgewfraser/hobbes/txns"
+	"github.com/georgewfraser/calvinist/globals"
+	"github.com/georgewfraser/calvinist/txns"
 )
 
 // Global represents a global, low-isolation view of the database.

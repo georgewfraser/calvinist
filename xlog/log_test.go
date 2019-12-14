@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/georgewfraser/hobbes/txns"
+	"github.com/georgewfraser/calvinist/txns"
 )
 
 func TestWriteRead(t *testing.T) {

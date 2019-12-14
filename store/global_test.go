@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/pebble"
-	"github.com/georgewfraser/hobbes/globals"
-	"github.com/georgewfraser/hobbes/mocks"
-	"github.com/georgewfraser/hobbes/txns"
+	"github.com/georgewfraser/calvinist/globals"
+	"github.com/georgewfraser/calvinist/mocks"
+	"github.com/georgewfraser/calvinist/txns"
 )
 
 func TestGlobalGet(t *testing.T) {

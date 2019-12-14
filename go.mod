@@ -1,4 +1,4 @@
-module github.com/georgewfraser/hobbes
+module github.com/georgewfraser/calvinist
 
 require (
 	github.com/cockroachdb/pebble v0.0.0-20191017132535-9d80716063bb
