@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"github.com/georgewfraser/hobbes/globals"
 	"github.com/georgewfraser/hobbes/txns"
 )
 
@@ -8,11 +9,11 @@ import (
 // It reads locally from one partition and via gorpc for all others.
 // It provides 'read uncommitted' isolation level, AKA no isolation.
 type Global struct {
-	parts []txns.Reader
+	parts [globals.Partitions]txns.Reader
 }
 
 // NewGlobal creates a new global, low-isolation view of the database.
-func NewGlobal(parts []txns.Reader) Global {
+func NewGlobal(parts [globals.Partitions]txns.Reader) Global {
 	return Global{parts}
 }
 

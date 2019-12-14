@@ -42,7 +42,7 @@ func withTestDB(test func(db testDB)) {
 			parts[i] = remote
 		}
 	}
-	global := storage.NewGlobal(parts[:])
+	global := storage.NewGlobal(parts)
 	// Create sequencers
 	defer os.RemoveAll("../.xlog")
 	var slots [globals.Partitions]*Local
