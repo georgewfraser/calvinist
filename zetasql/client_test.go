@@ -1,4 +1,4 @@
-package zetasql_client
+package zetasql_test
 
 import (
 	"context"
