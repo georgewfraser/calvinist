@@ -7,8 +7,6 @@ import (
 	fmt "fmt"
 	proto "github.com/golang/protobuf/proto"
 	math "math"
-	proto1 "zetasql/proto"
-	public "zetasql/public"
 )
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -24,22 +22,22 @@ const _ = proto.ProtoPackageIsVersion3 // please upgrade the proto package
 
 type SimpleCatalogProto struct {
 	Name      *string                              `protobuf:"bytes,1,opt,name=name" json:"name,omitempty"`
-	Table     []*public.SimpleTableProto           `protobuf:"bytes,2,rep,name=table" json:"table,omitempty"`
+	Table     []*SimpleTableProto                  `protobuf:"bytes,2,rep,name=table" json:"table,omitempty"`
 	NamedType []*SimpleCatalogProto_NamedTypeProto `protobuf:"bytes,3,rep,name=named_type,json=namedType" json:"named_type,omitempty"`
 	Catalog   []*SimpleCatalogProto                `protobuf:"bytes,4,rep,name=catalog" json:"catalog,omitempty"`
 	// Specify built-in functions to load.
-	BuiltinFunctionOptions *proto1.ZetaSQLBuiltinFunctionOptionsProto `protobuf:"bytes,5,opt,name=builtin_function_options,json=builtinFunctionOptions" json:"builtin_function_options,omitempty"`
-	CustomFunction         []*proto1.FunctionProto                    `protobuf:"bytes,6,rep,name=custom_function,json=customFunction" json:"custom_function,omitempty"`
-	CustomTvf              []*proto1.TableValuedFunctionProto         `protobuf:"bytes,9,rep,name=custom_tvf,json=customTvf" json:"custom_tvf,omitempty"`
+	BuiltinFunctionOptions *ZetaSQLBuiltinFunctionOptionsProto `protobuf:"bytes,5,opt,name=builtin_function_options,json=builtinFunctionOptions" json:"builtin_function_options,omitempty"`
+	CustomFunction         []*FunctionProto                    `protobuf:"bytes,6,rep,name=custom_function,json=customFunction" json:"custom_function,omitempty"`
+	CustomTvf              []*TableValuedFunctionProto         `protobuf:"bytes,9,rep,name=custom_tvf,json=customTvf" json:"custom_tvf,omitempty"`
 	// The index of the FileDescriptorSet in the top-level request proto.
 	// If set, SimpleCatalog::SetDescriptorPool will be called with the
 	// DescriptorPool deserialized from the referred FileDescriptorSet.
-	FileDescriptorSetIndex *int32                        `protobuf:"varint,7,opt,name=file_descriptor_set_index,json=fileDescriptorSetIndex,def=-1" json:"file_descriptor_set_index,omitempty"`
-	Procedure              []*proto1.ProcedureProto      `protobuf:"bytes,8,rep,name=procedure" json:"procedure,omitempty"`
-	Constant               []*public.SimpleConstantProto `protobuf:"bytes,10,rep,name=constant" json:"constant,omitempty"`
-	XXX_NoUnkeyedLiteral   struct{}                      `json:"-"`
-	XXX_unrecognized       []byte                        `json:"-"`
-	XXX_sizecache          int32                         `json:"-"`
+	FileDescriptorSetIndex *int32                 `protobuf:"varint,7,opt,name=file_descriptor_set_index,json=fileDescriptorSetIndex,def=-1" json:"file_descriptor_set_index,omitempty"`
+	Procedure              []*ProcedureProto      `protobuf:"bytes,8,rep,name=procedure" json:"procedure,omitempty"`
+	Constant               []*SimpleConstantProto `protobuf:"bytes,10,rep,name=constant" json:"constant,omitempty"`
+	XXX_NoUnkeyedLiteral   struct{}               `json:"-"`
+	XXX_unrecognized       []byte                 `json:"-"`
+	XXX_sizecache          int32                  `json:"-"`
 }
 
 func (m *SimpleCatalogProto) Reset()         { *m = SimpleCatalogProto{} }
@@ -76,7 +74,7 @@ func (m *SimpleCatalogProto) GetName() string {
 	return ""
 }
 
-func (m *SimpleCatalogProto) GetTable() []*public.SimpleTableProto {
+func (m *SimpleCatalogProto) GetTable() []*SimpleTableProto {
 	if m != nil {
 		return m.Table
 	}
@@ -97,21 +95,21 @@ func (m *SimpleCatalogProto) GetCatalog() []*SimpleCatalogProto {
 	return nil
 }
 
-func (m *SimpleCatalogProto) GetBuiltinFunctionOptions() *proto1.ZetaSQLBuiltinFunctionOptionsProto {
+func (m *SimpleCatalogProto) GetBuiltinFunctionOptions() *ZetaSQLBuiltinFunctionOptionsProto {
 	if m != nil {
 		return m.BuiltinFunctionOptions
 	}
 	return nil
 }
 
-func (m *SimpleCatalogProto) GetCustomFunction() []*proto1.FunctionProto {
+func (m *SimpleCatalogProto) GetCustomFunction() []*FunctionProto {
 	if m != nil {
 		return m.CustomFunction
 	}
 	return nil
 }
 
-func (m *SimpleCatalogProto) GetCustomTvf() []*proto1.TableValuedFunctionProto {
+func (m *SimpleCatalogProto) GetCustomTvf() []*TableValuedFunctionProto {
 	if m != nil {
 		return m.CustomTvf
 	}
@@ -125,14 +123,14 @@ func (m *SimpleCatalogProto) GetFileDescriptorSetIndex() int32 {
 	return Default_SimpleCatalogProto_FileDescriptorSetIndex
 }
 
-func (m *SimpleCatalogProto) GetProcedure() []*proto1.ProcedureProto {
+func (m *SimpleCatalogProto) GetProcedure() []*ProcedureProto {
 	if m != nil {
 		return m.Procedure
 	}
 	return nil
 }
 
-func (m *SimpleCatalogProto) GetConstant() []*public.SimpleConstantProto {
+func (m *SimpleCatalogProto) GetConstant() []*SimpleConstantProto {
 	if m != nil {
 		return m.Constant
 	}
@@ -140,11 +138,11 @@ func (m *SimpleCatalogProto) GetConstant() []*public.SimpleConstantProto {
 }
 
 type SimpleCatalogProto_NamedTypeProto struct {
-	Name                 *string           `protobuf:"bytes,1,opt,name=name" json:"name,omitempty"`
-	Type                 *public.TypeProto `protobuf:"bytes,2,opt,name=type" json:"type,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}          `json:"-"`
-	XXX_unrecognized     []byte            `json:"-"`
-	XXX_sizecache        int32             `json:"-"`
+	Name                 *string    `protobuf:"bytes,1,opt,name=name" json:"name,omitempty"`
+	Type                 *TypeProto `protobuf:"bytes,2,opt,name=type" json:"type,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
+	XXX_unrecognized     []byte     `json:"-"`
+	XXX_sizecache        int32      `json:"-"`
 }
 
 func (m *SimpleCatalogProto_NamedTypeProto) Reset()         { *m = SimpleCatalogProto_NamedTypeProto{} }
@@ -179,7 +177,7 @@ func (m *SimpleCatalogProto_NamedTypeProto) GetName() string {
 	return ""
 }
 
-func (m *SimpleCatalogProto_NamedTypeProto) GetType() *public.TypeProto {
+func (m *SimpleCatalogProto_NamedTypeProto) GetType() *TypeProto {
 	if m != nil {
 		return m.Type
 	}

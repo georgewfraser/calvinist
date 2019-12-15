@@ -7,7 +7,6 @@ import (
 	fmt "fmt"
 	proto "github.com/golang/protobuf/proto"
 	math "math"
-	public "zetasql/public"
 )
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -23,13 +22,13 @@ const _ = proto.ProtoPackageIsVersion3 // please upgrade the proto package
 
 // Reference to a ResolvedColumn.
 type ResolvedColumnProto struct {
-	ColumnId             *int64            `protobuf:"varint,1,opt,name=column_id,json=columnId" json:"column_id,omitempty"`
-	TableName            *string           `protobuf:"bytes,2,opt,name=table_name,json=tableName" json:"table_name,omitempty"`
-	Name                 *string           `protobuf:"bytes,3,opt,name=name" json:"name,omitempty"`
-	Type                 *public.TypeProto `protobuf:"bytes,4,opt,name=type" json:"type,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}          `json:"-"`
-	XXX_unrecognized     []byte            `json:"-"`
-	XXX_sizecache        int32             `json:"-"`
+	ColumnId             *int64     `protobuf:"varint,1,opt,name=column_id,json=columnId" json:"column_id,omitempty"`
+	TableName            *string    `protobuf:"bytes,2,opt,name=table_name,json=tableName" json:"table_name,omitempty"`
+	Name                 *string    `protobuf:"bytes,3,opt,name=name" json:"name,omitempty"`
+	Type                 *TypeProto `protobuf:"bytes,4,opt,name=type" json:"type,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
+	XXX_unrecognized     []byte     `json:"-"`
+	XXX_sizecache        int32      `json:"-"`
 }
 
 func (m *ResolvedColumnProto) Reset()         { *m = ResolvedColumnProto{} }
@@ -78,7 +77,7 @@ func (m *ResolvedColumnProto) GetName() string {
 	return ""
 }
 
-func (m *ResolvedColumnProto) GetType() *public.TypeProto {
+func (m *ResolvedColumnProto) GetType() *TypeProto {
 	if m != nil {
 		return m.Type
 	}
@@ -86,11 +85,11 @@ func (m *ResolvedColumnProto) GetType() *public.TypeProto {
 }
 
 type ValueWithTypeProto struct {
-	Type                 *public.TypeProto  `protobuf:"bytes,1,opt,name=type" json:"type,omitempty"`
-	Value                *public.ValueProto `protobuf:"bytes,2,opt,name=value" json:"value,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}           `json:"-"`
-	XXX_unrecognized     []byte             `json:"-"`
-	XXX_sizecache        int32              `json:"-"`
+	Type                 *TypeProto  `protobuf:"bytes,1,opt,name=type" json:"type,omitempty"`
+	Value                *ValueProto `protobuf:"bytes,2,opt,name=value" json:"value,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}    `json:"-"`
+	XXX_unrecognized     []byte      `json:"-"`
+	XXX_sizecache        int32       `json:"-"`
 }
 
 func (m *ValueWithTypeProto) Reset()         { *m = ValueWithTypeProto{} }
@@ -118,14 +117,14 @@ func (m *ValueWithTypeProto) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_ValueWithTypeProto proto.InternalMessageInfo
 
-func (m *ValueWithTypeProto) GetType() *public.TypeProto {
+func (m *ValueWithTypeProto) GetType() *TypeProto {
 	if m != nil {
 		return m.Type
 	}
 	return nil
 }
 
-func (m *ValueWithTypeProto) GetValue() *public.ValueProto {
+func (m *ValueWithTypeProto) GetValue() *ValueProto {
 	if m != nil {
 		return m.Value
 	}
@@ -418,10 +417,10 @@ func (m *TableValuedFunctionRefProto) GetName() string {
 
 type ResolvedNodeProto struct {
 	// Parse location range if present in the ResolvedNode.
-	ParseLocationRange   *public.ParseLocationRangeProto `protobuf:"bytes,1,opt,name=parse_location_range,json=parseLocationRange" json:"parse_location_range,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                        `json:"-"`
-	XXX_unrecognized     []byte                          `json:"-"`
-	XXX_sizecache        int32                           `json:"-"`
+	ParseLocationRange   *ParseLocationRangeProto `protobuf:"bytes,1,opt,name=parse_location_range,json=parseLocationRange" json:"parse_location_range,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                 `json:"-"`
+	XXX_unrecognized     []byte                   `json:"-"`
+	XXX_sizecache        int32                    `json:"-"`
 }
 
 func (m *ResolvedNodeProto) Reset()         { *m = ResolvedNodeProto{} }
@@ -449,7 +448,7 @@ func (m *ResolvedNodeProto) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_ResolvedNodeProto proto.InternalMessageInfo
 
-func (m *ResolvedNodeProto) GetParseLocationRange() *public.ParseLocationRangeProto {
+func (m *ResolvedNodeProto) GetParseLocationRange() *ParseLocationRangeProto {
 	if m != nil {
 		return m.ParseLocationRange
 	}
@@ -458,11 +457,11 @@ func (m *ResolvedNodeProto) GetParseLocationRange() *public.ParseLocationRangePr
 
 // Reference to a proto field descriptor.
 type FieldDescriptorRefProto struct {
-	ContainingProto      *public.ProtoTypeProto `protobuf:"bytes,1,opt,name=containing_proto,json=containingProto" json:"containing_proto,omitempty"`
-	Number               *int32                 `protobuf:"varint,2,opt,name=number" json:"number,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}               `json:"-"`
-	XXX_unrecognized     []byte                 `json:"-"`
-	XXX_sizecache        int32                  `json:"-"`
+	ContainingProto      *ProtoTypeProto `protobuf:"bytes,1,opt,name=containing_proto,json=containingProto" json:"containing_proto,omitempty"`
+	Number               *int32          `protobuf:"varint,2,opt,name=number" json:"number,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}        `json:"-"`
+	XXX_unrecognized     []byte          `json:"-"`
+	XXX_sizecache        int32           `json:"-"`
 }
 
 func (m *FieldDescriptorRefProto) Reset()         { *m = FieldDescriptorRefProto{} }
@@ -490,7 +489,7 @@ func (m *FieldDescriptorRefProto) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_FieldDescriptorRefProto proto.InternalMessageInfo
 
-func (m *FieldDescriptorRefProto) GetContainingProto() *public.ProtoTypeProto {
+func (m *FieldDescriptorRefProto) GetContainingProto() *ProtoTypeProto {
 	if m != nil {
 		return m.ContainingProto
 	}
@@ -507,7 +506,7 @@ func (m *FieldDescriptorRefProto) GetNumber() int32 {
 // Reference to a proto2::OneofDescriptor, which describes the fields of an
 // Oneof.
 type OneofDescriptorRefProto struct {
-	ContainingProto *public.ProtoTypeProto `protobuf:"bytes,1,opt,name=containing_proto,json=containingProto" json:"containing_proto,omitempty"`
+	ContainingProto *ProtoTypeProto `protobuf:"bytes,1,opt,name=containing_proto,json=containingProto" json:"containing_proto,omitempty"`
 	// 0-based offset which aligns with the order Oneof fields are defined in the
 	// containing message.
 	Index                *int32   `protobuf:"varint,2,opt,name=index" json:"index,omitempty"`
@@ -541,7 +540,7 @@ func (m *OneofDescriptorRefProto) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_OneofDescriptorRefProto proto.InternalMessageInfo
 
-func (m *OneofDescriptorRefProto) GetContainingProto() *public.ProtoTypeProto {
+func (m *OneofDescriptorRefProto) GetContainingProto() *ProtoTypeProto {
 	if m != nil {
 		return m.ContainingProto
 	}

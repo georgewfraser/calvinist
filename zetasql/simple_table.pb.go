@@ -7,7 +7,6 @@ import (
 	fmt "fmt"
 	proto "github.com/golang/protobuf/proto"
 	math "math"
-	public "zetasql/public"
 )
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -113,13 +112,13 @@ func (m *SimpleTableProto) GetAllowDuplicateColumnNames() bool {
 }
 
 type SimpleColumnProto struct {
-	Name                 *string           `protobuf:"bytes,1,opt,name=name" json:"name,omitempty"`
-	Type                 *public.TypeProto `protobuf:"bytes,2,opt,name=type" json:"type,omitempty"`
-	IsPseudoColumn       *bool             `protobuf:"varint,3,opt,name=is_pseudo_column,json=isPseudoColumn" json:"is_pseudo_column,omitempty"`
-	IsWritableColumn     *bool             `protobuf:"varint,4,opt,name=is_writable_column,json=isWritableColumn,def=1" json:"is_writable_column,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}          `json:"-"`
-	XXX_unrecognized     []byte            `json:"-"`
-	XXX_sizecache        int32             `json:"-"`
+	Name                 *string    `protobuf:"bytes,1,opt,name=name" json:"name,omitempty"`
+	Type                 *TypeProto `protobuf:"bytes,2,opt,name=type" json:"type,omitempty"`
+	IsPseudoColumn       *bool      `protobuf:"varint,3,opt,name=is_pseudo_column,json=isPseudoColumn" json:"is_pseudo_column,omitempty"`
+	IsWritableColumn     *bool      `protobuf:"varint,4,opt,name=is_writable_column,json=isWritableColumn,def=1" json:"is_writable_column,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
+	XXX_unrecognized     []byte     `json:"-"`
+	XXX_sizecache        int32      `json:"-"`
 }
 
 func (m *SimpleColumnProto) Reset()         { *m = SimpleColumnProto{} }
@@ -156,7 +155,7 @@ func (m *SimpleColumnProto) GetName() string {
 	return ""
 }
 
-func (m *SimpleColumnProto) GetType() *public.TypeProto {
+func (m *SimpleColumnProto) GetType() *TypeProto {
 	if m != nil {
 		return m.Type
 	}

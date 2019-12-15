@@ -7,7 +7,6 @@ import (
 	fmt "fmt"
 	proto "github.com/golang/protobuf/proto"
 	math "math"
-	public "zetasql/public"
 )
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -22,12 +21,12 @@ var _ = math.Inf
 const _ = proto.ProtoPackageIsVersion3 // please upgrade the proto package
 
 type SimpleConstantProto struct {
-	NamePath             []string           `protobuf:"bytes,1,rep,name=name_path,json=namePath" json:"name_path,omitempty"`
-	Type                 *public.TypeProto  `protobuf:"bytes,2,opt,name=type" json:"type,omitempty"`
-	Value                *public.ValueProto `protobuf:"bytes,3,opt,name=value" json:"value,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}           `json:"-"`
-	XXX_unrecognized     []byte             `json:"-"`
-	XXX_sizecache        int32              `json:"-"`
+	NamePath             []string    `protobuf:"bytes,1,rep,name=name_path,json=namePath" json:"name_path,omitempty"`
+	Type                 *TypeProto  `protobuf:"bytes,2,opt,name=type" json:"type,omitempty"`
+	Value                *ValueProto `protobuf:"bytes,3,opt,name=value" json:"value,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}    `json:"-"`
+	XXX_unrecognized     []byte      `json:"-"`
+	XXX_sizecache        int32       `json:"-"`
 }
 
 func (m *SimpleConstantProto) Reset()         { *m = SimpleConstantProto{} }
@@ -62,14 +61,14 @@ func (m *SimpleConstantProto) GetNamePath() []string {
 	return nil
 }
 
-func (m *SimpleConstantProto) GetType() *public.TypeProto {
+func (m *SimpleConstantProto) GetType() *TypeProto {
 	if m != nil {
 		return m.Type
 	}
 	return nil
 }
 
-func (m *SimpleConstantProto) GetValue() *public.ValueProto {
+func (m *SimpleConstantProto) GetValue() *ValueProto {
 	if m != nil {
 		return m.Value
 	}

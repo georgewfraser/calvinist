@@ -7,10 +7,6 @@ import (
 	fmt "fmt"
 	proto "github.com/golang/protobuf/proto"
 	math "math"
-	proto1 "zetasql/proto"
-	public "zetasql/public"
-	proto2 "zetasql/public/proto"
-	resolved_ast "zetasql/resolved_ast"
 )
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -779,10 +775,10 @@ func (*AnyResolvedArgumentProto) XXX_OneofWrappers() []interface{} {
 }
 
 type ResolvedArgumentProto struct {
-	Parent               *resolved_ast.ResolvedNodeProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                        `json:"-"`
-	XXX_unrecognized     []byte                          `json:"-"`
-	XXX_sizecache        int32                           `json:"-"`
+	Parent               *ResolvedNodeProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}           `json:"-"`
+	XXX_unrecognized     []byte             `json:"-"`
+	XXX_sizecache        int32              `json:"-"`
 }
 
 func (m *ResolvedArgumentProto) Reset()         { *m = ResolvedArgumentProto{} }
@@ -810,7 +806,7 @@ func (m *ResolvedArgumentProto) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_ResolvedArgumentProto proto.InternalMessageInfo
 
-func (m *ResolvedArgumentProto) GetParent() *resolved_ast.ResolvedNodeProto {
+func (m *ResolvedArgumentProto) GetParent() *ResolvedNodeProto {
 	if m != nil {
 		return m.Parent
 	}
@@ -1108,11 +1104,11 @@ func (*AnyResolvedExprProto) XXX_OneofWrappers() []interface{} {
 }
 
 type ResolvedExprProto struct {
-	Parent               *resolved_ast.ResolvedNodeProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Type                 *public.TypeProto               `protobuf:"bytes,2,opt,name=type" json:"type,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                        `json:"-"`
-	XXX_unrecognized     []byte                          `json:"-"`
-	XXX_sizecache        int32                           `json:"-"`
+	Parent               *ResolvedNodeProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Type                 *TypeProto         `protobuf:"bytes,2,opt,name=type" json:"type,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}           `json:"-"`
+	XXX_unrecognized     []byte             `json:"-"`
+	XXX_sizecache        int32              `json:"-"`
 }
 
 func (m *ResolvedExprProto) Reset()         { *m = ResolvedExprProto{} }
@@ -1140,14 +1136,14 @@ func (m *ResolvedExprProto) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_ResolvedExprProto proto.InternalMessageInfo
 
-func (m *ResolvedExprProto) GetParent() *resolved_ast.ResolvedNodeProto {
+func (m *ResolvedExprProto) GetParent() *ResolvedNodeProto {
 	if m != nil {
 		return m.Parent
 	}
 	return nil
 }
 
-func (m *ResolvedExprProto) GetType() *public.TypeProto {
+func (m *ResolvedExprProto) GetType() *TypeProto {
 	if m != nil {
 		return m.Type
 	}
@@ -1158,8 +1154,8 @@ func (m *ResolvedExprProto) GetType() *public.TypeProto {
 // There is a special-cased constructor here that gets the type from the
 // Value.
 type ResolvedLiteralProto struct {
-	Parent *ResolvedExprProto               `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Value  *resolved_ast.ValueWithTypeProto `protobuf:"bytes,2,opt,name=value" json:"value,omitempty"`
+	Parent *ResolvedExprProto  `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Value  *ValueWithTypeProto `protobuf:"bytes,2,opt,name=value" json:"value,omitempty"`
 	// If true, then the literal is explicitly typed and cannot be used
 	// for literal coercions.
 	//
@@ -1209,7 +1205,7 @@ func (m *ResolvedLiteralProto) GetParent() *ResolvedExprProto {
 	return nil
 }
 
-func (m *ResolvedLiteralProto) GetValue() *resolved_ast.ValueWithTypeProto {
+func (m *ResolvedLiteralProto) GetValue() *ValueWithTypeProto {
 	if m != nil {
 		return m.Value
 	}
@@ -1369,12 +1365,12 @@ func (m *ResolvedExpressionColumnProto) GetName() string {
 // The column referenced here must show up on the parameters list for the
 // subquery.  See ResolvedSubqueryExpr.
 type ResolvedColumnRefProto struct {
-	Parent               *ResolvedExprProto                `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Column               *resolved_ast.ResolvedColumnProto `protobuf:"bytes,2,opt,name=column" json:"column,omitempty"`
-	IsCorrelated         *bool                             `protobuf:"varint,3,opt,name=is_correlated,json=isCorrelated" json:"is_correlated,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                          `json:"-"`
-	XXX_unrecognized     []byte                            `json:"-"`
-	XXX_sizecache        int32                             `json:"-"`
+	Parent               *ResolvedExprProto   `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Column               *ResolvedColumnProto `protobuf:"bytes,2,opt,name=column" json:"column,omitempty"`
+	IsCorrelated         *bool                `protobuf:"varint,3,opt,name=is_correlated,json=isCorrelated" json:"is_correlated,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
+	XXX_unrecognized     []byte               `json:"-"`
+	XXX_sizecache        int32                `json:"-"`
 }
 
 func (m *ResolvedColumnRefProto) Reset()         { *m = ResolvedColumnRefProto{} }
@@ -1409,7 +1405,7 @@ func (m *ResolvedColumnRefProto) GetParent() *ResolvedExprProto {
 	return nil
 }
 
-func (m *ResolvedColumnRefProto) GetColumn() *resolved_ast.ResolvedColumnProto {
+func (m *ResolvedColumnRefProto) GetColumn() *ResolvedColumnProto {
 	if m != nil {
 		return m.Column
 	}
@@ -1427,10 +1423,10 @@ func (m *ResolvedColumnRefProto) GetIsCorrelated() bool {
 type ResolvedConstantProto struct {
 	Parent *ResolvedExprProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
 	// The matching Constant from the Catalog.
-	Constant             *resolved_ast.ConstantRefProto `protobuf:"bytes,2,opt,name=constant" json:"constant,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                       `json:"-"`
-	XXX_unrecognized     []byte                         `json:"-"`
-	XXX_sizecache        int32                          `json:"-"`
+	Constant             *ConstantRefProto `protobuf:"bytes,2,opt,name=constant" json:"constant,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}          `json:"-"`
+	XXX_unrecognized     []byte            `json:"-"`
+	XXX_sizecache        int32             `json:"-"`
 }
 
 func (m *ResolvedConstantProto) Reset()         { *m = ResolvedConstantProto{} }
@@ -1465,7 +1461,7 @@ func (m *ResolvedConstantProto) GetParent() *ResolvedExprProto {
 	return nil
 }
 
-func (m *ResolvedConstantProto) GetConstant() *resolved_ast.ConstantRefProto {
+func (m *ResolvedConstantProto) GetConstant() *ConstantRefProto {
 	if m != nil {
 		return m.Constant
 	}
@@ -1607,22 +1603,22 @@ func (*AnyResolvedFunctionCallBaseProto) XXX_OneofWrappers() []interface{} {
 type ResolvedFunctionCallBaseProto struct {
 	Parent *ResolvedExprProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
 	// The matching Function from the Catalog.
-	Function *resolved_ast.FunctionRefProto `protobuf:"bytes,2,opt,name=function" json:"function,omitempty"`
+	Function *FunctionRefProto `protobuf:"bytes,2,opt,name=function" json:"function,omitempty"`
 	// The concrete FunctionSignature reflecting the matching Function
 	// signature and the function's resolved input <argument_list>.
 	// The function has the mode AGGREGATE iff it is an aggregate
 	// function, in which case this node must be either
 	// ResolvedAggregateFunctionCall or ResolvedAnalyticFunctionCall.
-	Signature    *proto1.FunctionSignatureProto `protobuf:"bytes,3,opt,name=signature" json:"signature,omitempty"`
-	ArgumentList []*AnyResolvedExprProto        `protobuf:"bytes,4,rep,name=argument_list,json=argumentList" json:"argument_list,omitempty"`
+	Signature    *FunctionSignatureProto `protobuf:"bytes,3,opt,name=signature" json:"signature,omitempty"`
+	ArgumentList []*AnyResolvedExprProto `protobuf:"bytes,4,rep,name=argument_list,json=argumentList" json:"argument_list,omitempty"`
 	// If error_mode=SAFE_ERROR_MODE, and if this function call returns a
 	// semantic error (based on input data, not transient server
 	// problems), return NULL instead of an error. This is used for
 	// functions called using SAFE, as in SAFE.FUNCTION(...).
-	ErrorMode            *resolved_ast.ResolvedFunctionCallBaseEnums_ErrorMode `protobuf:"varint,5,opt,name=error_mode,json=errorMode,enum=zetasql.ResolvedFunctionCallBaseEnums_ErrorMode" json:"error_mode,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                              `json:"-"`
-	XXX_unrecognized     []byte                                                `json:"-"`
-	XXX_sizecache        int32                                                 `json:"-"`
+	ErrorMode            *ResolvedFunctionCallBaseEnums_ErrorMode `protobuf:"varint,5,opt,name=error_mode,json=errorMode,enum=zetasql.ResolvedFunctionCallBaseEnums_ErrorMode" json:"error_mode,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                                 `json:"-"`
+	XXX_unrecognized     []byte                                   `json:"-"`
+	XXX_sizecache        int32                                    `json:"-"`
 }
 
 func (m *ResolvedFunctionCallBaseProto) Reset()         { *m = ResolvedFunctionCallBaseProto{} }
@@ -1657,14 +1653,14 @@ func (m *ResolvedFunctionCallBaseProto) GetParent() *ResolvedExprProto {
 	return nil
 }
 
-func (m *ResolvedFunctionCallBaseProto) GetFunction() *resolved_ast.FunctionRefProto {
+func (m *ResolvedFunctionCallBaseProto) GetFunction() *FunctionRefProto {
 	if m != nil {
 		return m.Function
 	}
 	return nil
 }
 
-func (m *ResolvedFunctionCallBaseProto) GetSignature() *proto1.FunctionSignatureProto {
+func (m *ResolvedFunctionCallBaseProto) GetSignature() *FunctionSignatureProto {
 	if m != nil {
 		return m.Signature
 	}
@@ -1678,11 +1674,11 @@ func (m *ResolvedFunctionCallBaseProto) GetArgumentList() []*AnyResolvedExprProt
 	return nil
 }
 
-func (m *ResolvedFunctionCallBaseProto) GetErrorMode() resolved_ast.ResolvedFunctionCallBaseEnums_ErrorMode {
+func (m *ResolvedFunctionCallBaseProto) GetErrorMode() ResolvedFunctionCallBaseEnums_ErrorMode {
 	if m != nil && m.ErrorMode != nil {
 		return *m.ErrorMode
 	}
-	return resolved_ast.ResolvedFunctionCallBaseEnums_DEFAULT_ERROR_MODE
+	return ResolvedFunctionCallBaseEnums_DEFAULT_ERROR_MODE
 }
 
 // A regular function call.  The signature will always have mode SCALAR.
@@ -1701,10 +1697,10 @@ type ResolvedFunctionCallProto struct {
 	// This field is ignorable because for most types of function calls,
 	// there is no extra information to consider besides the arguments
 	// and other fields from ResolvedFunctionCallBase.
-	FunctionCallInfo     *proto1.ResolvedFunctionCallInfoProto `protobuf:"bytes,2,opt,name=function_call_info,json=functionCallInfo" json:"function_call_info,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                              `json:"-"`
-	XXX_unrecognized     []byte                                `json:"-"`
-	XXX_sizecache        int32                                 `json:"-"`
+	FunctionCallInfo     *ResolvedFunctionCallInfoProto `protobuf:"bytes,2,opt,name=function_call_info,json=functionCallInfo" json:"function_call_info,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                       `json:"-"`
+	XXX_unrecognized     []byte                         `json:"-"`
+	XXX_sizecache        int32                          `json:"-"`
 }
 
 func (m *ResolvedFunctionCallProto) Reset()         { *m = ResolvedFunctionCallProto{} }
@@ -1739,7 +1735,7 @@ func (m *ResolvedFunctionCallProto) GetParent() *ResolvedFunctionCallBaseProto {
 	return nil
 }
 
-func (m *ResolvedFunctionCallProto) GetFunctionCallInfo() *proto1.ResolvedFunctionCallInfoProto {
+func (m *ResolvedFunctionCallProto) GetFunctionCallInfo() *ResolvedFunctionCallInfoProto {
 	if m != nil {
 		return m.FunctionCallInfo
 	}
@@ -1838,10 +1834,10 @@ type ResolvedNonScalarFunctionCallBaseProto struct {
 	Distinct *bool `protobuf:"varint,2,opt,name=distinct" json:"distinct,omitempty"`
 	// Apply IGNORE/RESPECT NULLS filtering to the stream of input
 	// values.
-	NullHandlingModifier *resolved_ast.ResolvedNonScalarFunctionCallBaseEnums_NullHandlingModifier `protobuf:"varint,3,opt,name=null_handling_modifier,json=nullHandlingModifier,enum=zetasql.ResolvedNonScalarFunctionCallBaseEnums_NullHandlingModifier" json:"null_handling_modifier,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                                                  `json:"-"`
-	XXX_unrecognized     []byte                                                                    `json:"-"`
-	XXX_sizecache        int32                                                                     `json:"-"`
+	NullHandlingModifier *ResolvedNonScalarFunctionCallBaseEnums_NullHandlingModifier `protobuf:"varint,3,opt,name=null_handling_modifier,json=nullHandlingModifier,enum=zetasql.ResolvedNonScalarFunctionCallBaseEnums_NullHandlingModifier" json:"null_handling_modifier,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                                                     `json:"-"`
+	XXX_unrecognized     []byte                                                       `json:"-"`
+	XXX_sizecache        int32                                                        `json:"-"`
 }
 
 func (m *ResolvedNonScalarFunctionCallBaseProto) Reset() {
@@ -1885,11 +1881,11 @@ func (m *ResolvedNonScalarFunctionCallBaseProto) GetDistinct() bool {
 	return false
 }
 
-func (m *ResolvedNonScalarFunctionCallBaseProto) GetNullHandlingModifier() resolved_ast.ResolvedNonScalarFunctionCallBaseEnums_NullHandlingModifier {
+func (m *ResolvedNonScalarFunctionCallBaseProto) GetNullHandlingModifier() ResolvedNonScalarFunctionCallBaseEnums_NullHandlingModifier {
 	if m != nil && m.NullHandlingModifier != nil {
 		return *m.NullHandlingModifier
 	}
-	return resolved_ast.ResolvedNonScalarFunctionCallBaseEnums_DEFAULT_NULL_HANDLING
+	return ResolvedNonScalarFunctionCallBaseEnums_DEFAULT_NULL_HANDLING
 }
 
 // An aggregate function call.  The signature always has mode AGGREGATE.
@@ -1915,10 +1911,10 @@ type ResolvedAggregateFunctionCallProto struct {
 	// TemplatedSQLFunctionCall subclass which includes the
 	// fully-resolved function body in context of the actual concrete
 	// types of the arguments provided to the function call.
-	FunctionCallInfo     *proto1.ResolvedFunctionCallInfoProto `protobuf:"bytes,6,opt,name=function_call_info,json=functionCallInfo" json:"function_call_info,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                              `json:"-"`
-	XXX_unrecognized     []byte                                `json:"-"`
-	XXX_sizecache        int32                                 `json:"-"`
+	FunctionCallInfo     *ResolvedFunctionCallInfoProto `protobuf:"bytes,6,opt,name=function_call_info,json=functionCallInfo" json:"function_call_info,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                       `json:"-"`
+	XXX_unrecognized     []byte                         `json:"-"`
+	XXX_sizecache        int32                          `json:"-"`
 }
 
 func (m *ResolvedAggregateFunctionCallProto) Reset()         { *m = ResolvedAggregateFunctionCallProto{} }
@@ -1974,7 +1970,7 @@ func (m *ResolvedAggregateFunctionCallProto) GetLimit() *AnyResolvedExprProto {
 	return nil
 }
 
-func (m *ResolvedAggregateFunctionCallProto) GetFunctionCallInfo() *proto1.ResolvedFunctionCallInfoProto {
+func (m *ResolvedAggregateFunctionCallProto) GetFunctionCallInfo() *ResolvedFunctionCallInfoProto {
 	if m != nil {
 		return m.FunctionCallInfo
 	}
@@ -2206,16 +2202,16 @@ func (m *ResolvedMakeProtoProto) GetFieldList() []*ResolvedMakeProtoFieldProto {
 // If any value of <expr> cannot be written into the field, this query
 // should fail.
 type ResolvedMakeProtoFieldProto struct {
-	Parent          *ResolvedArgumentProto                `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	FieldDescriptor *resolved_ast.FieldDescriptorRefProto `protobuf:"bytes,2,opt,name=field_descriptor,json=fieldDescriptor" json:"field_descriptor,omitempty"`
+	Parent          *ResolvedArgumentProto   `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	FieldDescriptor *FieldDescriptorRefProto `protobuf:"bytes,2,opt,name=field_descriptor,json=fieldDescriptor" json:"field_descriptor,omitempty"`
 	// Provides the Format annotation that should be used when building
 	// this field.  The annotation specifies both the ZetaSQL type and
 	// the encoding format for this field.
-	Format               *proto2.FieldFormat_Format `protobuf:"varint,3,opt,name=format,enum=zetasql.FieldFormat_Format" json:"format,omitempty"`
-	Expr                 *AnyResolvedExprProto      `protobuf:"bytes,4,opt,name=expr" json:"expr,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                   `json:"-"`
-	XXX_unrecognized     []byte                     `json:"-"`
-	XXX_sizecache        int32                      `json:"-"`
+	Format               *FieldFormat_Format   `protobuf:"varint,3,opt,name=format,enum=zetasql.FieldFormat_Format" json:"format,omitempty"`
+	Expr                 *AnyResolvedExprProto `protobuf:"bytes,4,opt,name=expr" json:"expr,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}              `json:"-"`
+	XXX_unrecognized     []byte                `json:"-"`
+	XXX_sizecache        int32                 `json:"-"`
 }
 
 func (m *ResolvedMakeProtoFieldProto) Reset()         { *m = ResolvedMakeProtoFieldProto{} }
@@ -2250,18 +2246,18 @@ func (m *ResolvedMakeProtoFieldProto) GetParent() *ResolvedArgumentProto {
 	return nil
 }
 
-func (m *ResolvedMakeProtoFieldProto) GetFieldDescriptor() *resolved_ast.FieldDescriptorRefProto {
+func (m *ResolvedMakeProtoFieldProto) GetFieldDescriptor() *FieldDescriptorRefProto {
 	if m != nil {
 		return m.FieldDescriptor
 	}
 	return nil
 }
 
-func (m *ResolvedMakeProtoFieldProto) GetFormat() proto2.FieldFormat_Format {
+func (m *ResolvedMakeProtoFieldProto) GetFormat() FieldFormat_Format {
 	if m != nil && m.Format != nil {
 		return *m.Format
 	}
-	return proto2.FieldFormat_DEFAULT_FORMAT
+	return FieldFormat_DEFAULT_FORMAT
 }
 
 func (m *ResolvedMakeProtoFieldProto) GetExpr() *AnyResolvedExprProto {
@@ -2345,7 +2341,7 @@ type ResolvedGetProtoFieldProto struct {
 	//
 	// The field is required if field_descriptor->is_required().  If the
 	// field is required and not present, an error should result.
-	FieldDescriptor *resolved_ast.FieldDescriptorRefProto `protobuf:"bytes,3,opt,name=field_descriptor,json=fieldDescriptor" json:"field_descriptor,omitempty"`
+	FieldDescriptor *FieldDescriptorRefProto `protobuf:"bytes,3,opt,name=field_descriptor,json=fieldDescriptor" json:"field_descriptor,omitempty"`
 	// Default value to use when the proto field is not set. The default
 	// may be NULL (e.g. for proto2 fields with a use_defaults=false
 	// annotation).
@@ -2362,7 +2358,7 @@ type ResolvedGetProtoFieldProto struct {
 	//
 	// TODO Make un-ignorable after clients migrate to start
 	// using it.
-	DefaultValue *resolved_ast.ValueWithTypeProto `protobuf:"bytes,4,opt,name=default_value,json=defaultValue" json:"default_value,omitempty"`
+	DefaultValue *ValueWithTypeProto `protobuf:"bytes,4,opt,name=default_value,json=defaultValue" json:"default_value,omitempty"`
 	// Indicates whether to return a bool indicating if a value was
 	// present, rather than return the value (or NULL). Never set for
 	// repeated fields. This field cannot be set if
@@ -2373,7 +2369,7 @@ type ResolvedGetProtoFieldProto struct {
 	// this field.  The annotation specifies both the ZetaSQL type and
 	// the encoding format for this field. This cannot be set when
 	// get_has_bit is true.
-	Format *proto2.FieldFormat_Format `protobuf:"varint,6,opt,name=format,enum=zetasql.FieldFormat_Format" json:"format,omitempty"`
+	Format *FieldFormat_Format `protobuf:"varint,6,opt,name=format,enum=zetasql.FieldFormat_Format" json:"format,omitempty"`
 	// Indicates that the default value should be returned if <expr> is
 	// NULL.
 	//
@@ -2426,14 +2422,14 @@ func (m *ResolvedGetProtoFieldProto) GetExpr() *AnyResolvedExprProto {
 	return nil
 }
 
-func (m *ResolvedGetProtoFieldProto) GetFieldDescriptor() *resolved_ast.FieldDescriptorRefProto {
+func (m *ResolvedGetProtoFieldProto) GetFieldDescriptor() *FieldDescriptorRefProto {
 	if m != nil {
 		return m.FieldDescriptor
 	}
 	return nil
 }
 
-func (m *ResolvedGetProtoFieldProto) GetDefaultValue() *resolved_ast.ValueWithTypeProto {
+func (m *ResolvedGetProtoFieldProto) GetDefaultValue() *ValueWithTypeProto {
 	if m != nil {
 		return m.DefaultValue
 	}
@@ -2447,11 +2443,11 @@ func (m *ResolvedGetProtoFieldProto) GetGetHasBit() bool {
 	return false
 }
 
-func (m *ResolvedGetProtoFieldProto) GetFormat() proto2.FieldFormat_Format {
+func (m *ResolvedGetProtoFieldProto) GetFormat() FieldFormat_Format {
 	if m != nil && m.Format != nil {
 		return *m.Format
 	}
-	return proto2.FieldFormat_DEFAULT_FORMAT
+	return FieldFormat_DEFAULT_FORMAT
 }
 
 func (m *ResolvedGetProtoFieldProto) GetReturnDefaultValueWhenUnset() bool {
@@ -2499,10 +2495,10 @@ type ResolvedReplaceFieldItemProto struct {
 	// non-empty, then the first element in this vector should be a
 	// subfield of the proto corresponding to the last element in
 	// <struct_index_path>.
-	ProtoFieldPath       []*resolved_ast.FieldDescriptorRefProto `protobuf:"bytes,4,rep,name=proto_field_path,json=protoFieldPath" json:"proto_field_path,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                `json:"-"`
-	XXX_unrecognized     []byte                                  `json:"-"`
-	XXX_sizecache        int32                                   `json:"-"`
+	ProtoFieldPath       []*FieldDescriptorRefProto `protobuf:"bytes,4,rep,name=proto_field_path,json=protoFieldPath" json:"proto_field_path,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                   `json:"-"`
+	XXX_unrecognized     []byte                     `json:"-"`
+	XXX_sizecache        int32                      `json:"-"`
 }
 
 func (m *ResolvedReplaceFieldItemProto) Reset()         { *m = ResolvedReplaceFieldItemProto{} }
@@ -2551,7 +2547,7 @@ func (m *ResolvedReplaceFieldItemProto) GetStructIndexPath() []int64 {
 	return nil
 }
 
-func (m *ResolvedReplaceFieldItemProto) GetProtoFieldPath() []*resolved_ast.FieldDescriptorRefProto {
+func (m *ResolvedReplaceFieldItemProto) GetProtoFieldPath() []*FieldDescriptorRefProto {
 	if m != nil {
 		return m.ProtoFieldPath
 	}
@@ -2688,9 +2684,9 @@ func (m *ResolvedReplaceFieldProto) GetReplaceFieldItemList() []*ResolvedReplace
 // with a MakeStruct or MakeProto expression to construct a single value
 // from multiple columns.)
 type ResolvedSubqueryExprProto struct {
-	Parent        *ResolvedExprProto                                   `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	SubqueryType  *resolved_ast.ResolvedSubqueryExprEnums_SubqueryType `protobuf:"varint,2,opt,name=subquery_type,json=subqueryType,enum=zetasql.ResolvedSubqueryExprEnums_SubqueryType" json:"subquery_type,omitempty"`
-	ParameterList []*ResolvedColumnRefProto                            `protobuf:"bytes,3,rep,name=parameter_list,json=parameterList" json:"parameter_list,omitempty"`
+	Parent        *ResolvedExprProto                      `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	SubqueryType  *ResolvedSubqueryExprEnums_SubqueryType `protobuf:"varint,2,opt,name=subquery_type,json=subqueryType,enum=zetasql.ResolvedSubqueryExprEnums_SubqueryType" json:"subquery_type,omitempty"`
+	ParameterList []*ResolvedColumnRefProto               `protobuf:"bytes,3,rep,name=parameter_list,json=parameterList" json:"parameter_list,omitempty"`
 	// Field is only populated for subquery of type IN.
 	InExpr   *AnyResolvedExprProto `protobuf:"bytes,4,opt,name=in_expr,json=inExpr" json:"in_expr,omitempty"`
 	Subquery *AnyResolvedScanProto `protobuf:"bytes,5,opt,name=subquery" json:"subquery,omitempty"`
@@ -2734,11 +2730,11 @@ func (m *ResolvedSubqueryExprProto) GetParent() *ResolvedExprProto {
 	return nil
 }
 
-func (m *ResolvedSubqueryExprProto) GetSubqueryType() resolved_ast.ResolvedSubqueryExprEnums_SubqueryType {
+func (m *ResolvedSubqueryExprProto) GetSubqueryType() ResolvedSubqueryExprEnums_SubqueryType {
 	if m != nil && m.SubqueryType != nil {
 		return *m.SubqueryType
 	}
-	return resolved_ast.ResolvedSubqueryExprEnums_SCALAR
+	return ResolvedSubqueryExprEnums_SCALAR
 }
 
 func (m *ResolvedSubqueryExprProto) GetParameterList() []*ResolvedColumnRefProto {
@@ -3075,13 +3071,13 @@ func (*AnyResolvedScanProto) XXX_OneofWrappers() []interface{} {
 }
 
 type ResolvedScanProto struct {
-	Parent               *resolved_ast.ResolvedNodeProto     `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	ColumnList           []*resolved_ast.ResolvedColumnProto `protobuf:"bytes,2,rep,name=column_list,json=columnList" json:"column_list,omitempty"`
-	HintList             []*ResolvedOptionProto              `protobuf:"bytes,3,rep,name=hint_list,json=hintList" json:"hint_list,omitempty"`
-	IsOrdered            *bool                               `protobuf:"varint,4,opt,name=is_ordered,json=isOrdered" json:"is_ordered,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                            `json:"-"`
-	XXX_unrecognized     []byte                              `json:"-"`
-	XXX_sizecache        int32                               `json:"-"`
+	Parent               *ResolvedNodeProto     `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	ColumnList           []*ResolvedColumnProto `protobuf:"bytes,2,rep,name=column_list,json=columnList" json:"column_list,omitempty"`
+	HintList             []*ResolvedOptionProto `protobuf:"bytes,3,rep,name=hint_list,json=hintList" json:"hint_list,omitempty"`
+	IsOrdered            *bool                  `protobuf:"varint,4,opt,name=is_ordered,json=isOrdered" json:"is_ordered,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}               `json:"-"`
+	XXX_unrecognized     []byte                 `json:"-"`
+	XXX_sizecache        int32                  `json:"-"`
 }
 
 func (m *ResolvedScanProto) Reset()         { *m = ResolvedScanProto{} }
@@ -3109,14 +3105,14 @@ func (m *ResolvedScanProto) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_ResolvedScanProto proto.InternalMessageInfo
 
-func (m *ResolvedScanProto) GetParent() *resolved_ast.ResolvedNodeProto {
+func (m *ResolvedScanProto) GetParent() *ResolvedNodeProto {
 	if m != nil {
 		return m.Parent
 	}
 	return nil
 }
 
-func (m *ResolvedScanProto) GetColumnList() []*resolved_ast.ResolvedColumnProto {
+func (m *ResolvedScanProto) GetColumnList() []*ResolvedColumnProto {
 	if m != nil {
 		return m.ColumnList
 	}
@@ -3141,11 +3137,11 @@ func (m *ResolvedScanProto) GetIsOrdered() bool {
 // <model> is the machine learning model object known to the resolver
 // (usually through the catalog).
 type ResolvedModelProto struct {
-	Parent               *ResolvedArgumentProto      `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Model                *resolved_ast.ModelRefProto `protobuf:"bytes,2,opt,name=model" json:"model,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                    `json:"-"`
-	XXX_unrecognized     []byte                      `json:"-"`
-	XXX_sizecache        int32                       `json:"-"`
+	Parent               *ResolvedArgumentProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Model                *ModelRefProto         `protobuf:"bytes,2,opt,name=model" json:"model,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}               `json:"-"`
+	XXX_unrecognized     []byte                 `json:"-"`
+	XXX_sizecache        int32                  `json:"-"`
 }
 
 func (m *ResolvedModelProto) Reset()         { *m = ResolvedModelProto{} }
@@ -3180,7 +3176,7 @@ func (m *ResolvedModelProto) GetParent() *ResolvedArgumentProto {
 	return nil
 }
 
-func (m *ResolvedModelProto) GetModel() *resolved_ast.ModelRefProto {
+func (m *ResolvedModelProto) GetModel() *ModelRefProto {
 	if m != nil {
 		return m.Model
 	}
@@ -3191,11 +3187,11 @@ func (m *ResolvedModelProto) GetModel() *resolved_ast.ModelRefProto {
 // <connection> is the connection object encapsulated metadata to connect to
 // an external data source.
 type ResolvedConnectionProto struct {
-	Parent               *ResolvedArgumentProto           `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Connection           *resolved_ast.ConnectionRefProto `protobuf:"bytes,2,opt,name=connection" json:"connection,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                         `json:"-"`
-	XXX_unrecognized     []byte                           `json:"-"`
-	XXX_sizecache        int32                            `json:"-"`
+	Parent               *ResolvedArgumentProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Connection           *ConnectionRefProto    `protobuf:"bytes,2,opt,name=connection" json:"connection,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}               `json:"-"`
+	XXX_unrecognized     []byte                 `json:"-"`
+	XXX_sizecache        int32                  `json:"-"`
 }
 
 func (m *ResolvedConnectionProto) Reset()         { *m = ResolvedConnectionProto{} }
@@ -3230,7 +3226,7 @@ func (m *ResolvedConnectionProto) GetParent() *ResolvedArgumentProto {
 	return nil
 }
 
-func (m *ResolvedConnectionProto) GetConnection() *resolved_ast.ConnectionRefProto {
+func (m *ResolvedConnectionProto) GetConnection() *ConnectionRefProto {
 	if m != nil {
 		return m.Connection
 	}
@@ -3301,14 +3297,14 @@ func (m *ResolvedSingleRowScanProto) GetParent() *ResolvedScanProto {
 // provide the indexes of all columns in <table> right after the construction
 // of a ResolvedTableScan.
 type ResolvedTableScanProto struct {
-	Parent               *ResolvedScanProto          `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Table                *resolved_ast.TableRefProto `protobuf:"bytes,2,opt,name=table" json:"table,omitempty"`
-	ForSystemTimeExpr    *AnyResolvedExprProto       `protobuf:"bytes,3,opt,name=for_system_time_expr,json=forSystemTimeExpr" json:"for_system_time_expr,omitempty"`
-	ColumnIndexList      []int64                     `protobuf:"varint,4,rep,name=column_index_list,json=columnIndexList" json:"column_index_list,omitempty"`
-	Alias                *string                     `protobuf:"bytes,5,opt,name=alias" json:"alias,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                    `json:"-"`
-	XXX_unrecognized     []byte                      `json:"-"`
-	XXX_sizecache        int32                       `json:"-"`
+	Parent               *ResolvedScanProto    `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Table                *TableRefProto        `protobuf:"bytes,2,opt,name=table" json:"table,omitempty"`
+	ForSystemTimeExpr    *AnyResolvedExprProto `protobuf:"bytes,3,opt,name=for_system_time_expr,json=forSystemTimeExpr" json:"for_system_time_expr,omitempty"`
+	ColumnIndexList      []int64               `protobuf:"varint,4,rep,name=column_index_list,json=columnIndexList" json:"column_index_list,omitempty"`
+	Alias                *string               `protobuf:"bytes,5,opt,name=alias" json:"alias,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}              `json:"-"`
+	XXX_unrecognized     []byte                `json:"-"`
+	XXX_sizecache        int32                 `json:"-"`
 }
 
 func (m *ResolvedTableScanProto) Reset()         { *m = ResolvedTableScanProto{} }
@@ -3343,7 +3339,7 @@ func (m *ResolvedTableScanProto) GetParent() *ResolvedScanProto {
 	return nil
 }
 
-func (m *ResolvedTableScanProto) GetTable() *resolved_ast.TableRefProto {
+func (m *ResolvedTableScanProto) GetTable() *TableRefProto {
 	if m != nil {
 		return m.Table
 	}
@@ -3377,14 +3373,14 @@ func (m *ResolvedTableScanProto) GetAlias() string {
 // When the join is a LEFT/RIGHT/FULL join, ResolvedColumns that came from
 // the non-joined side get NULL values.
 type ResolvedJoinScanProto struct {
-	Parent               *ResolvedScanProto                           `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	JoinType             *resolved_ast.ResolvedJoinScanEnums_JoinType `protobuf:"varint,2,opt,name=join_type,json=joinType,enum=zetasql.ResolvedJoinScanEnums_JoinType" json:"join_type,omitempty"`
-	LeftScan             *AnyResolvedScanProto                        `protobuf:"bytes,3,opt,name=left_scan,json=leftScan" json:"left_scan,omitempty"`
-	RightScan            *AnyResolvedScanProto                        `protobuf:"bytes,4,opt,name=right_scan,json=rightScan" json:"right_scan,omitempty"`
-	JoinExpr             *AnyResolvedExprProto                        `protobuf:"bytes,5,opt,name=join_expr,json=joinExpr" json:"join_expr,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                     `json:"-"`
-	XXX_unrecognized     []byte                                       `json:"-"`
-	XXX_sizecache        int32                                        `json:"-"`
+	Parent               *ResolvedScanProto              `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	JoinType             *ResolvedJoinScanEnums_JoinType `protobuf:"varint,2,opt,name=join_type,json=joinType,enum=zetasql.ResolvedJoinScanEnums_JoinType" json:"join_type,omitempty"`
+	LeftScan             *AnyResolvedScanProto           `protobuf:"bytes,3,opt,name=left_scan,json=leftScan" json:"left_scan,omitempty"`
+	RightScan            *AnyResolvedScanProto           `protobuf:"bytes,4,opt,name=right_scan,json=rightScan" json:"right_scan,omitempty"`
+	JoinExpr             *AnyResolvedExprProto           `protobuf:"bytes,5,opt,name=join_expr,json=joinExpr" json:"join_expr,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                        `json:"-"`
+	XXX_unrecognized     []byte                          `json:"-"`
+	XXX_sizecache        int32                           `json:"-"`
 }
 
 func (m *ResolvedJoinScanProto) Reset()         { *m = ResolvedJoinScanProto{} }
@@ -3419,11 +3415,11 @@ func (m *ResolvedJoinScanProto) GetParent() *ResolvedScanProto {
 	return nil
 }
 
-func (m *ResolvedJoinScanProto) GetJoinType() resolved_ast.ResolvedJoinScanEnums_JoinType {
+func (m *ResolvedJoinScanProto) GetJoinType() ResolvedJoinScanEnums_JoinType {
 	if m != nil && m.JoinType != nil {
 		return *m.JoinType
 	}
-	return resolved_ast.ResolvedJoinScanEnums_INNER
+	return ResolvedJoinScanEnums_INNER
 }
 
 func (m *ResolvedJoinScanProto) GetLeftScan() *AnyResolvedScanProto {
@@ -3475,16 +3471,16 @@ func (m *ResolvedJoinScanProto) GetJoinExpr() *AnyResolvedExprProto {
 // This node's column_list can have columns from input_scan, <element_column>
 // and <array_offset_column>.
 type ResolvedArrayScanProto struct {
-	Parent               *ResolvedScanProto                `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	InputScan            *AnyResolvedScanProto             `protobuf:"bytes,2,opt,name=input_scan,json=inputScan" json:"input_scan,omitempty"`
-	ArrayExpr            *AnyResolvedExprProto             `protobuf:"bytes,3,opt,name=array_expr,json=arrayExpr" json:"array_expr,omitempty"`
-	ElementColumn        *resolved_ast.ResolvedColumnProto `protobuf:"bytes,4,opt,name=element_column,json=elementColumn" json:"element_column,omitempty"`
-	ArrayOffsetColumn    *ResolvedColumnHolderProto        `protobuf:"bytes,5,opt,name=array_offset_column,json=arrayOffsetColumn" json:"array_offset_column,omitempty"`
-	JoinExpr             *AnyResolvedExprProto             `protobuf:"bytes,6,opt,name=join_expr,json=joinExpr" json:"join_expr,omitempty"`
-	IsOuter              *bool                             `protobuf:"varint,7,opt,name=is_outer,json=isOuter" json:"is_outer,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                          `json:"-"`
-	XXX_unrecognized     []byte                            `json:"-"`
-	XXX_sizecache        int32                             `json:"-"`
+	Parent               *ResolvedScanProto         `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	InputScan            *AnyResolvedScanProto      `protobuf:"bytes,2,opt,name=input_scan,json=inputScan" json:"input_scan,omitempty"`
+	ArrayExpr            *AnyResolvedExprProto      `protobuf:"bytes,3,opt,name=array_expr,json=arrayExpr" json:"array_expr,omitempty"`
+	ElementColumn        *ResolvedColumnProto       `protobuf:"bytes,4,opt,name=element_column,json=elementColumn" json:"element_column,omitempty"`
+	ArrayOffsetColumn    *ResolvedColumnHolderProto `protobuf:"bytes,5,opt,name=array_offset_column,json=arrayOffsetColumn" json:"array_offset_column,omitempty"`
+	JoinExpr             *AnyResolvedExprProto      `protobuf:"bytes,6,opt,name=join_expr,json=joinExpr" json:"join_expr,omitempty"`
+	IsOuter              *bool                      `protobuf:"varint,7,opt,name=is_outer,json=isOuter" json:"is_outer,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                   `json:"-"`
+	XXX_unrecognized     []byte                     `json:"-"`
+	XXX_sizecache        int32                      `json:"-"`
 }
 
 func (m *ResolvedArrayScanProto) Reset()         { *m = ResolvedArrayScanProto{} }
@@ -3533,7 +3529,7 @@ func (m *ResolvedArrayScanProto) GetArrayExpr() *AnyResolvedExprProto {
 	return nil
 }
 
-func (m *ResolvedArrayScanProto) GetElementColumn() *resolved_ast.ResolvedColumnProto {
+func (m *ResolvedArrayScanProto) GetElementColumn() *ResolvedColumnProto {
 	if m != nil {
 		return m.ElementColumn
 	}
@@ -3563,11 +3559,11 @@ func (m *ResolvedArrayScanProto) GetIsOuter() bool {
 
 // This wrapper is used for an optional ResolvedColumn inside another node.
 type ResolvedColumnHolderProto struct {
-	Parent               *ResolvedArgumentProto            `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Column               *resolved_ast.ResolvedColumnProto `protobuf:"bytes,2,opt,name=column" json:"column,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                          `json:"-"`
-	XXX_unrecognized     []byte                            `json:"-"`
-	XXX_sizecache        int32                             `json:"-"`
+	Parent               *ResolvedArgumentProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Column               *ResolvedColumnProto   `protobuf:"bytes,2,opt,name=column" json:"column,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}               `json:"-"`
+	XXX_unrecognized     []byte                 `json:"-"`
+	XXX_sizecache        int32                  `json:"-"`
 }
 
 func (m *ResolvedColumnHolderProto) Reset()         { *m = ResolvedColumnHolderProto{} }
@@ -3602,7 +3598,7 @@ func (m *ResolvedColumnHolderProto) GetParent() *ResolvedArgumentProto {
 	return nil
 }
 
-func (m *ResolvedColumnHolderProto) GetColumn() *resolved_ast.ResolvedColumnProto {
+func (m *ResolvedColumnHolderProto) GetColumn() *ResolvedColumnProto {
 	if m != nil {
 		return m.Column
 	}
@@ -3939,12 +3935,12 @@ func (m *ResolvedAggregateScanProto) GetRollupColumnList() []*ResolvedColumnRefP
 // <column_list> and specifies how columns from <scan> map to output columns.
 // Each column from <scan> can map to zero or more output columns.
 type ResolvedSetOperationItemProto struct {
-	Parent               *ResolvedArgumentProto              `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Scan                 *AnyResolvedScanProto               `protobuf:"bytes,2,opt,name=scan" json:"scan,omitempty"`
-	OutputColumnList     []*resolved_ast.ResolvedColumnProto `protobuf:"bytes,3,rep,name=output_column_list,json=outputColumnList" json:"output_column_list,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                            `json:"-"`
-	XXX_unrecognized     []byte                              `json:"-"`
-	XXX_sizecache        int32                               `json:"-"`
+	Parent               *ResolvedArgumentProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Scan                 *AnyResolvedScanProto  `protobuf:"bytes,2,opt,name=scan" json:"scan,omitempty"`
+	OutputColumnList     []*ResolvedColumnProto `protobuf:"bytes,3,rep,name=output_column_list,json=outputColumnList" json:"output_column_list,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}               `json:"-"`
+	XXX_unrecognized     []byte                 `json:"-"`
+	XXX_sizecache        int32                  `json:"-"`
 }
 
 func (m *ResolvedSetOperationItemProto) Reset()         { *m = ResolvedSetOperationItemProto{} }
@@ -3986,7 +3982,7 @@ func (m *ResolvedSetOperationItemProto) GetScan() *AnyResolvedScanProto {
 	return nil
 }
 
-func (m *ResolvedSetOperationItemProto) GetOutputColumnList() []*resolved_ast.ResolvedColumnProto {
+func (m *ResolvedSetOperationItemProto) GetOutputColumnList() []*ResolvedColumnProto {
 	if m != nil {
 		return m.OutputColumnList
 	}
@@ -4017,12 +4013,12 @@ func (m *ResolvedSetOperationItemProto) GetOutputColumnList() []*resolved_ast.Re
 // - For n (>2) input scans, the above operations generalize so the output is
 //   the same as if the inputs were combined incrementally from left to right.
 type ResolvedSetOperationScanProto struct {
-	Parent               *ResolvedScanProto                                           `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	OpType               *resolved_ast.ResolvedSetOperationScanEnums_SetOperationType `protobuf:"varint,2,opt,name=op_type,json=opType,enum=zetasql.ResolvedSetOperationScanEnums_SetOperationType" json:"op_type,omitempty"`
-	InputItemList        []*ResolvedSetOperationItemProto                             `protobuf:"bytes,4,rep,name=input_item_list,json=inputItemList" json:"input_item_list,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                                     `json:"-"`
-	XXX_unrecognized     []byte                                                       `json:"-"`
-	XXX_sizecache        int32                                                        `json:"-"`
+	Parent               *ResolvedScanProto                              `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	OpType               *ResolvedSetOperationScanEnums_SetOperationType `protobuf:"varint,2,opt,name=op_type,json=opType,enum=zetasql.ResolvedSetOperationScanEnums_SetOperationType" json:"op_type,omitempty"`
+	InputItemList        []*ResolvedSetOperationItemProto                `protobuf:"bytes,4,rep,name=input_item_list,json=inputItemList" json:"input_item_list,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                                        `json:"-"`
+	XXX_unrecognized     []byte                                          `json:"-"`
+	XXX_sizecache        int32                                           `json:"-"`
 }
 
 func (m *ResolvedSetOperationScanProto) Reset()         { *m = ResolvedSetOperationScanProto{} }
@@ -4057,11 +4053,11 @@ func (m *ResolvedSetOperationScanProto) GetParent() *ResolvedScanProto {
 	return nil
 }
 
-func (m *ResolvedSetOperationScanProto) GetOpType() resolved_ast.ResolvedSetOperationScanEnums_SetOperationType {
+func (m *ResolvedSetOperationScanProto) GetOpType() ResolvedSetOperationScanEnums_SetOperationType {
 	if m != nil && m.OpType != nil {
 		return *m.OpType
 	}
-	return resolved_ast.ResolvedSetOperationScanEnums_UNION_ALL
+	return ResolvedSetOperationScanEnums_UNION_ALL
 }
 
 func (m *ResolvedSetOperationScanProto) GetInputItemList() []*ResolvedSetOperationItemProto {
@@ -4361,17 +4357,17 @@ func (m *ResolvedAnalyticScanProto) GetFunctionGroupList() []*ResolvedAnalyticFu
 // <partition_by_list> can be empty. If <partition_by_list> is not empty,
 // <unit> must be ROWS and <method> must be RESERVOIR.
 type ResolvedSampleScanProto struct {
-	Parent               *ResolvedScanProto                               `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	InputScan            *AnyResolvedScanProto                            `protobuf:"bytes,2,opt,name=input_scan,json=inputScan" json:"input_scan,omitempty"`
-	Method               *string                                          `protobuf:"bytes,3,opt,name=method" json:"method,omitempty"`
-	Size                 *AnyResolvedExprProto                            `protobuf:"bytes,4,opt,name=size" json:"size,omitempty"`
-	Unit                 *resolved_ast.ResolvedSampleScanEnums_SampleUnit `protobuf:"varint,5,opt,name=unit,enum=zetasql.ResolvedSampleScanEnums_SampleUnit" json:"unit,omitempty"`
-	RepeatableArgument   *AnyResolvedExprProto                            `protobuf:"bytes,6,opt,name=repeatable_argument,json=repeatableArgument" json:"repeatable_argument,omitempty"`
-	WeightColumn         *ResolvedColumnHolderProto                       `protobuf:"bytes,7,opt,name=weight_column,json=weightColumn" json:"weight_column,omitempty"`
-	PartitionByList      []*AnyResolvedExprProto                          `protobuf:"bytes,8,rep,name=partition_by_list,json=partitionByList" json:"partition_by_list,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                         `json:"-"`
-	XXX_unrecognized     []byte                                           `json:"-"`
-	XXX_sizecache        int32                                            `json:"-"`
+	Parent               *ResolvedScanProto                  `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	InputScan            *AnyResolvedScanProto               `protobuf:"bytes,2,opt,name=input_scan,json=inputScan" json:"input_scan,omitempty"`
+	Method               *string                             `protobuf:"bytes,3,opt,name=method" json:"method,omitempty"`
+	Size                 *AnyResolvedExprProto               `protobuf:"bytes,4,opt,name=size" json:"size,omitempty"`
+	Unit                 *ResolvedSampleScanEnums_SampleUnit `protobuf:"varint,5,opt,name=unit,enum=zetasql.ResolvedSampleScanEnums_SampleUnit" json:"unit,omitempty"`
+	RepeatableArgument   *AnyResolvedExprProto               `protobuf:"bytes,6,opt,name=repeatable_argument,json=repeatableArgument" json:"repeatable_argument,omitempty"`
+	WeightColumn         *ResolvedColumnHolderProto          `protobuf:"bytes,7,opt,name=weight_column,json=weightColumn" json:"weight_column,omitempty"`
+	PartitionByList      []*AnyResolvedExprProto             `protobuf:"bytes,8,rep,name=partition_by_list,json=partitionByList" json:"partition_by_list,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                            `json:"-"`
+	XXX_unrecognized     []byte                              `json:"-"`
+	XXX_sizecache        int32                               `json:"-"`
 }
 
 func (m *ResolvedSampleScanProto) Reset()         { *m = ResolvedSampleScanProto{} }
@@ -4427,11 +4423,11 @@ func (m *ResolvedSampleScanProto) GetSize() *AnyResolvedExprProto {
 	return nil
 }
 
-func (m *ResolvedSampleScanProto) GetUnit() resolved_ast.ResolvedSampleScanEnums_SampleUnit {
+func (m *ResolvedSampleScanProto) GetUnit() ResolvedSampleScanEnums_SampleUnit {
 	if m != nil && m.Unit != nil {
 		return *m.Unit
 	}
-	return resolved_ast.ResolvedSampleScanEnums_ROWS
+	return ResolvedSampleScanEnums_ROWS
 }
 
 func (m *ResolvedSampleScanProto) GetRepeatableArgument() *AnyResolvedExprProto {
@@ -4461,12 +4457,12 @@ func (m *ResolvedSampleScanProto) GetPartitionByList() []*AnyResolvedExprProto {
 // when appropriate.  This node is not an expression itself - it is a
 // container that holds an expression.
 type ResolvedComputedColumnProto struct {
-	Parent               *ResolvedArgumentProto            `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Column               *resolved_ast.ResolvedColumnProto `protobuf:"bytes,2,opt,name=column" json:"column,omitempty"`
-	Expr                 *AnyResolvedExprProto             `protobuf:"bytes,3,opt,name=expr" json:"expr,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                          `json:"-"`
-	XXX_unrecognized     []byte                            `json:"-"`
-	XXX_sizecache        int32                             `json:"-"`
+	Parent               *ResolvedArgumentProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Column               *ResolvedColumnProto   `protobuf:"bytes,2,opt,name=column" json:"column,omitempty"`
+	Expr                 *AnyResolvedExprProto  `protobuf:"bytes,3,opt,name=expr" json:"expr,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}               `json:"-"`
+	XXX_unrecognized     []byte                 `json:"-"`
+	XXX_sizecache        int32                  `json:"-"`
 }
 
 func (m *ResolvedComputedColumnProto) Reset()         { *m = ResolvedComputedColumnProto{} }
@@ -4501,7 +4497,7 @@ func (m *ResolvedComputedColumnProto) GetParent() *ResolvedArgumentProto {
 	return nil
 }
 
-func (m *ResolvedComputedColumnProto) GetColumn() *resolved_ast.ResolvedColumnProto {
+func (m *ResolvedComputedColumnProto) GetColumn() *ResolvedColumnProto {
 	if m != nil {
 		return m.Column
 	}
@@ -4526,14 +4522,14 @@ func (m *ResolvedComputedColumnProto) GetExpr() *AnyResolvedExprProto {
 // values. NULLS_FIRST indicates that NULLS sort prior to non-NULL values,
 // and NULLS_LAST indicates that NULLS sort after non-NULL values.
 type ResolvedOrderByItemProto struct {
-	Parent               *ResolvedArgumentProto                               `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	ColumnRef            *ResolvedColumnRefProto                              `protobuf:"bytes,2,opt,name=column_ref,json=columnRef" json:"column_ref,omitempty"`
-	CollationName        *AnyResolvedExprProto                                `protobuf:"bytes,3,opt,name=collation_name,json=collationName" json:"collation_name,omitempty"`
-	IsDescending         *bool                                                `protobuf:"varint,4,opt,name=is_descending,json=isDescending" json:"is_descending,omitempty"`
-	NullOrder            *resolved_ast.ResolvedOrderByItemEnums_NullOrderMode `protobuf:"varint,5,opt,name=null_order,json=nullOrder,enum=zetasql.ResolvedOrderByItemEnums_NullOrderMode" json:"null_order,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                             `json:"-"`
-	XXX_unrecognized     []byte                                               `json:"-"`
-	XXX_sizecache        int32                                                `json:"-"`
+	Parent               *ResolvedArgumentProto                  `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	ColumnRef            *ResolvedColumnRefProto                 `protobuf:"bytes,2,opt,name=column_ref,json=columnRef" json:"column_ref,omitempty"`
+	CollationName        *AnyResolvedExprProto                   `protobuf:"bytes,3,opt,name=collation_name,json=collationName" json:"collation_name,omitempty"`
+	IsDescending         *bool                                   `protobuf:"varint,4,opt,name=is_descending,json=isDescending" json:"is_descending,omitempty"`
+	NullOrder            *ResolvedOrderByItemEnums_NullOrderMode `protobuf:"varint,5,opt,name=null_order,json=nullOrder,enum=zetasql.ResolvedOrderByItemEnums_NullOrderMode" json:"null_order,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                                `json:"-"`
+	XXX_unrecognized     []byte                                  `json:"-"`
+	XXX_sizecache        int32                                   `json:"-"`
 }
 
 func (m *ResolvedOrderByItemProto) Reset()         { *m = ResolvedOrderByItemProto{} }
@@ -4589,11 +4585,11 @@ func (m *ResolvedOrderByItemProto) GetIsDescending() bool {
 	return false
 }
 
-func (m *ResolvedOrderByItemProto) GetNullOrder() resolved_ast.ResolvedOrderByItemEnums_NullOrderMode {
+func (m *ResolvedOrderByItemProto) GetNullOrder() ResolvedOrderByItemEnums_NullOrderMode {
 	if m != nil && m.NullOrder != nil {
 		return *m.NullOrder
 	}
-	return resolved_ast.ResolvedOrderByItemEnums_ORDER_UNSPECIFIED
+	return ResolvedOrderByItemEnums_ORDER_UNSPECIFIED
 }
 
 // This is used in CREATE TABLE statements to provide column annotations
@@ -4771,10 +4767,10 @@ func (m *ResolvedGeneratedColumnInfoProto) GetIsOnWrite() bool {
 type ResolvedColumnDefinitionProto struct {
 	Parent               *ResolvedArgumentProto            `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
 	Name                 *string                           `protobuf:"bytes,2,opt,name=name" json:"name,omitempty"`
-	Type                 *public.TypeProto                 `protobuf:"bytes,3,opt,name=type" json:"type,omitempty"`
+	Type                 *TypeProto                        `protobuf:"bytes,3,opt,name=type" json:"type,omitempty"`
 	Annotations          *ResolvedColumnAnnotationsProto   `protobuf:"bytes,4,opt,name=annotations" json:"annotations,omitempty"`
 	IsHidden             *bool                             `protobuf:"varint,5,opt,name=is_hidden,json=isHidden" json:"is_hidden,omitempty"`
-	Column               *resolved_ast.ResolvedColumnProto `protobuf:"bytes,6,opt,name=column" json:"column,omitempty"`
+	Column               *ResolvedColumnProto              `protobuf:"bytes,6,opt,name=column" json:"column,omitempty"`
 	GeneratedColumnInfo  *ResolvedGeneratedColumnInfoProto `protobuf:"bytes,7,opt,name=generated_column_info,json=generatedColumnInfo" json:"generated_column_info,omitempty"`
 	XXX_NoUnkeyedLiteral struct{}                          `json:"-"`
 	XXX_unrecognized     []byte                            `json:"-"`
@@ -4820,7 +4816,7 @@ func (m *ResolvedColumnDefinitionProto) GetName() string {
 	return ""
 }
 
-func (m *ResolvedColumnDefinitionProto) GetType() *public.TypeProto {
+func (m *ResolvedColumnDefinitionProto) GetType() *TypeProto {
 	if m != nil {
 		return m.Type
 	}
@@ -4841,7 +4837,7 @@ func (m *ResolvedColumnDefinitionProto) GetIsHidden() bool {
 	return false
 }
 
-func (m *ResolvedColumnDefinitionProto) GetColumn() *resolved_ast.ResolvedColumnProto {
+func (m *ResolvedColumnDefinitionProto) GetColumn() *ResolvedColumnProto {
 	if m != nil {
 		return m.Column
 	}
@@ -4948,19 +4944,19 @@ func (m *ResolvedPrimaryKeyProto) GetOptionList() []*ResolvedOptionProto {
 // <option_list> for foreign key table constraints. Empty for foreign key
 // column attributes (see instead ResolvedColumnAnnotations).
 type ResolvedForeignKeyProto struct {
-	Parent                      *ResolvedArgumentProto                                `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	ConstraintName              *string                                               `protobuf:"bytes,2,opt,name=constraint_name,json=constraintName" json:"constraint_name,omitempty"`
-	ReferencingColumnOffsetList []int64                                               `protobuf:"varint,3,rep,name=referencing_column_offset_list,json=referencingColumnOffsetList" json:"referencing_column_offset_list,omitempty"`
-	ReferencedTable             *resolved_ast.TableRefProto                           `protobuf:"bytes,4,opt,name=referenced_table,json=referencedTable" json:"referenced_table,omitempty"`
-	ReferencedColumnOffsetList  []int64                                               `protobuf:"varint,5,rep,name=referenced_column_offset_list,json=referencedColumnOffsetList" json:"referenced_column_offset_list,omitempty"`
-	MatchMode                   *resolved_ast.ResolvedForeignKeyEnums_MatchMode       `protobuf:"varint,6,opt,name=match_mode,json=matchMode,enum=zetasql.ResolvedForeignKeyEnums_MatchMode" json:"match_mode,omitempty"`
-	UpdateAction                *resolved_ast.ResolvedForeignKeyEnums_ActionOperation `protobuf:"varint,7,opt,name=update_action,json=updateAction,enum=zetasql.ResolvedForeignKeyEnums_ActionOperation" json:"update_action,omitempty"`
-	DeleteAction                *resolved_ast.ResolvedForeignKeyEnums_ActionOperation `protobuf:"varint,8,opt,name=delete_action,json=deleteAction,enum=zetasql.ResolvedForeignKeyEnums_ActionOperation" json:"delete_action,omitempty"`
-	Enforced                    *bool                                                 `protobuf:"varint,9,opt,name=enforced" json:"enforced,omitempty"`
-	OptionList                  []*ResolvedOptionProto                                `protobuf:"bytes,10,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
-	XXX_NoUnkeyedLiteral        struct{}                                              `json:"-"`
-	XXX_unrecognized            []byte                                                `json:"-"`
-	XXX_sizecache               int32                                                 `json:"-"`
+	Parent                      *ResolvedArgumentProto                   `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	ConstraintName              *string                                  `protobuf:"bytes,2,opt,name=constraint_name,json=constraintName" json:"constraint_name,omitempty"`
+	ReferencingColumnOffsetList []int64                                  `protobuf:"varint,3,rep,name=referencing_column_offset_list,json=referencingColumnOffsetList" json:"referencing_column_offset_list,omitempty"`
+	ReferencedTable             *TableRefProto                           `protobuf:"bytes,4,opt,name=referenced_table,json=referencedTable" json:"referenced_table,omitempty"`
+	ReferencedColumnOffsetList  []int64                                  `protobuf:"varint,5,rep,name=referenced_column_offset_list,json=referencedColumnOffsetList" json:"referenced_column_offset_list,omitempty"`
+	MatchMode                   *ResolvedForeignKeyEnums_MatchMode       `protobuf:"varint,6,opt,name=match_mode,json=matchMode,enum=zetasql.ResolvedForeignKeyEnums_MatchMode" json:"match_mode,omitempty"`
+	UpdateAction                *ResolvedForeignKeyEnums_ActionOperation `protobuf:"varint,7,opt,name=update_action,json=updateAction,enum=zetasql.ResolvedForeignKeyEnums_ActionOperation" json:"update_action,omitempty"`
+	DeleteAction                *ResolvedForeignKeyEnums_ActionOperation `protobuf:"varint,8,opt,name=delete_action,json=deleteAction,enum=zetasql.ResolvedForeignKeyEnums_ActionOperation" json:"delete_action,omitempty"`
+	Enforced                    *bool                                    `protobuf:"varint,9,opt,name=enforced" json:"enforced,omitempty"`
+	OptionList                  []*ResolvedOptionProto                   `protobuf:"bytes,10,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
+	XXX_NoUnkeyedLiteral        struct{}                                 `json:"-"`
+	XXX_unrecognized            []byte                                   `json:"-"`
+	XXX_sizecache               int32                                    `json:"-"`
 }
 
 func (m *ResolvedForeignKeyProto) Reset()         { *m = ResolvedForeignKeyProto{} }
@@ -5009,7 +5005,7 @@ func (m *ResolvedForeignKeyProto) GetReferencingColumnOffsetList() []int64 {
 	return nil
 }
 
-func (m *ResolvedForeignKeyProto) GetReferencedTable() *resolved_ast.TableRefProto {
+func (m *ResolvedForeignKeyProto) GetReferencedTable() *TableRefProto {
 	if m != nil {
 		return m.ReferencedTable
 	}
@@ -5023,25 +5019,25 @@ func (m *ResolvedForeignKeyProto) GetReferencedColumnOffsetList() []int64 {
 	return nil
 }
 
-func (m *ResolvedForeignKeyProto) GetMatchMode() resolved_ast.ResolvedForeignKeyEnums_MatchMode {
+func (m *ResolvedForeignKeyProto) GetMatchMode() ResolvedForeignKeyEnums_MatchMode {
 	if m != nil && m.MatchMode != nil {
 		return *m.MatchMode
 	}
-	return resolved_ast.ResolvedForeignKeyEnums_SIMPLE
+	return ResolvedForeignKeyEnums_SIMPLE
 }
 
-func (m *ResolvedForeignKeyProto) GetUpdateAction() resolved_ast.ResolvedForeignKeyEnums_ActionOperation {
+func (m *ResolvedForeignKeyProto) GetUpdateAction() ResolvedForeignKeyEnums_ActionOperation {
 	if m != nil && m.UpdateAction != nil {
 		return *m.UpdateAction
 	}
-	return resolved_ast.ResolvedForeignKeyEnums_NO_ACTION
+	return ResolvedForeignKeyEnums_NO_ACTION
 }
 
-func (m *ResolvedForeignKeyProto) GetDeleteAction() resolved_ast.ResolvedForeignKeyEnums_ActionOperation {
+func (m *ResolvedForeignKeyProto) GetDeleteAction() ResolvedForeignKeyEnums_ActionOperation {
 	if m != nil && m.DeleteAction != nil {
 		return *m.DeleteAction
 	}
-	return resolved_ast.ResolvedForeignKeyEnums_NO_ACTION
+	return ResolvedForeignKeyEnums_NO_ACTION
 }
 
 func (m *ResolvedForeignKeyProto) GetEnforced() bool {
@@ -5149,12 +5145,12 @@ func (m *ResolvedCheckConstraintProto) GetOptionList() []*ResolvedOptionProto {
 // This is used in ResolvedQueryStmt to provide a user-visible name
 // for each output column.
 type ResolvedOutputColumnProto struct {
-	Parent               *ResolvedArgumentProto            `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Name                 *string                           `protobuf:"bytes,2,opt,name=name" json:"name,omitempty"`
-	Column               *resolved_ast.ResolvedColumnProto `protobuf:"bytes,3,opt,name=column" json:"column,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                          `json:"-"`
-	XXX_unrecognized     []byte                            `json:"-"`
-	XXX_sizecache        int32                             `json:"-"`
+	Parent               *ResolvedArgumentProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Name                 *string                `protobuf:"bytes,2,opt,name=name" json:"name,omitempty"`
+	Column               *ResolvedColumnProto   `protobuf:"bytes,3,opt,name=column" json:"column,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}               `json:"-"`
+	XXX_unrecognized     []byte                 `json:"-"`
+	XXX_sizecache        int32                  `json:"-"`
 }
 
 func (m *ResolvedOutputColumnProto) Reset()         { *m = ResolvedOutputColumnProto{} }
@@ -5196,7 +5192,7 @@ func (m *ResolvedOutputColumnProto) GetName() string {
 	return ""
 }
 
-func (m *ResolvedOutputColumnProto) GetColumn() *resolved_ast.ResolvedColumnProto {
+func (m *ResolvedOutputColumnProto) GetColumn() *ResolvedColumnProto {
 	if m != nil {
 		return m.Column
 	}
@@ -5302,14 +5298,14 @@ func (m *ResolvedProjectScanProto) GetInputScan() *AnyResolvedScanProto {
 // <argument_list> The vector of resolved arguments for this TVF call.
 // <alias> The AS alias for the scan, or empty if none.
 type ResolvedTVFScanProto struct {
-	Parent               *ResolvedScanProto                        `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Tvf                  *resolved_ast.TableValuedFunctionRefProto `protobuf:"bytes,2,opt,name=tvf" json:"tvf,omitempty"`
-	Signature            *proto1.TVFSignatureProto                 `protobuf:"bytes,3,opt,name=signature" json:"signature,omitempty"`
-	ArgumentList         []*ResolvedTVFArgumentProto               `protobuf:"bytes,5,rep,name=argument_list,json=argumentList" json:"argument_list,omitempty"`
-	Alias                *string                                   `protobuf:"bytes,6,opt,name=alias" json:"alias,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                  `json:"-"`
-	XXX_unrecognized     []byte                                    `json:"-"`
-	XXX_sizecache        int32                                     `json:"-"`
+	Parent               *ResolvedScanProto           `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Tvf                  *TableValuedFunctionRefProto `protobuf:"bytes,2,opt,name=tvf" json:"tvf,omitempty"`
+	Signature            *TVFSignatureProto           `protobuf:"bytes,3,opt,name=signature" json:"signature,omitempty"`
+	ArgumentList         []*ResolvedTVFArgumentProto  `protobuf:"bytes,5,rep,name=argument_list,json=argumentList" json:"argument_list,omitempty"`
+	Alias                *string                      `protobuf:"bytes,6,opt,name=alias" json:"alias,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                     `json:"-"`
+	XXX_unrecognized     []byte                       `json:"-"`
+	XXX_sizecache        int32                        `json:"-"`
 }
 
 func (m *ResolvedTVFScanProto) Reset()         { *m = ResolvedTVFScanProto{} }
@@ -5344,14 +5340,14 @@ func (m *ResolvedTVFScanProto) GetParent() *ResolvedScanProto {
 	return nil
 }
 
-func (m *ResolvedTVFScanProto) GetTvf() *resolved_ast.TableValuedFunctionRefProto {
+func (m *ResolvedTVFScanProto) GetTvf() *TableValuedFunctionRefProto {
 	if m != nil {
 		return m.Tvf
 	}
 	return nil
 }
 
-func (m *ResolvedTVFScanProto) GetSignature() *proto1.TVFSignatureProto {
+func (m *ResolvedTVFScanProto) GetSignature() *TVFSignatureProto {
 	if m != nil {
 		return m.Signature
 	}
@@ -5386,15 +5382,15 @@ func (m *ResolvedTVFScanProto) GetAlias() string {
 // i.e. <scan>'s column_list may have fewer columns or out-of-order columns,
 // and this vector maps those columns into specific TVF input columns.
 type ResolvedTVFArgumentProto struct {
-	Parent               *ResolvedArgumentProto              `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Expr                 *AnyResolvedExprProto               `protobuf:"bytes,2,opt,name=expr" json:"expr,omitempty"`
-	Scan                 *AnyResolvedScanProto               `protobuf:"bytes,3,opt,name=scan" json:"scan,omitempty"`
-	Model                *ResolvedModelProto                 `protobuf:"bytes,5,opt,name=model" json:"model,omitempty"`
-	Connection           *ResolvedConnectionProto            `protobuf:"bytes,6,opt,name=connection" json:"connection,omitempty"`
-	ArgumentColumnList   []*resolved_ast.ResolvedColumnProto `protobuf:"bytes,4,rep,name=argument_column_list,json=argumentColumnList" json:"argument_column_list,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                            `json:"-"`
-	XXX_unrecognized     []byte                              `json:"-"`
-	XXX_sizecache        int32                               `json:"-"`
+	Parent               *ResolvedArgumentProto   `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Expr                 *AnyResolvedExprProto    `protobuf:"bytes,2,opt,name=expr" json:"expr,omitempty"`
+	Scan                 *AnyResolvedScanProto    `protobuf:"bytes,3,opt,name=scan" json:"scan,omitempty"`
+	Model                *ResolvedModelProto      `protobuf:"bytes,5,opt,name=model" json:"model,omitempty"`
+	Connection           *ResolvedConnectionProto `protobuf:"bytes,6,opt,name=connection" json:"connection,omitempty"`
+	ArgumentColumnList   []*ResolvedColumnProto   `protobuf:"bytes,4,rep,name=argument_column_list,json=argumentColumnList" json:"argument_column_list,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                 `json:"-"`
+	XXX_unrecognized     []byte                   `json:"-"`
+	XXX_sizecache        int32                    `json:"-"`
 }
 
 func (m *ResolvedTVFArgumentProto) Reset()         { *m = ResolvedTVFArgumentProto{} }
@@ -5457,7 +5453,7 @@ func (m *ResolvedTVFArgumentProto) GetConnection() *ResolvedConnectionProto {
 	return nil
 }
 
-func (m *ResolvedTVFArgumentProto) GetArgumentColumnList() []*resolved_ast.ResolvedColumnProto {
+func (m *ResolvedTVFArgumentProto) GetArgumentColumnList() []*ResolvedColumnProto {
 	if m != nil {
 		return m.ArgumentColumnList
 	}
@@ -6046,11 +6042,11 @@ func (*AnyResolvedStatementProto) XXX_OneofWrappers() []interface{} {
 }
 
 type ResolvedStatementProto struct {
-	Parent               *resolved_ast.ResolvedNodeProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	HintList             []*ResolvedOptionProto          `protobuf:"bytes,2,rep,name=hint_list,json=hintList" json:"hint_list,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                        `json:"-"`
-	XXX_unrecognized     []byte                          `json:"-"`
-	XXX_sizecache        int32                           `json:"-"`
+	Parent               *ResolvedNodeProto     `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	HintList             []*ResolvedOptionProto `protobuf:"bytes,2,rep,name=hint_list,json=hintList" json:"hint_list,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}               `json:"-"`
+	XXX_unrecognized     []byte                 `json:"-"`
+	XXX_sizecache        int32                  `json:"-"`
 }
 
 func (m *ResolvedStatementProto) Reset()         { *m = ResolvedStatementProto{} }
@@ -6078,7 +6074,7 @@ func (m *ResolvedStatementProto) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_ResolvedStatementProto proto.InternalMessageInfo
 
-func (m *ResolvedStatementProto) GetParent() *resolved_ast.ResolvedNodeProto {
+func (m *ResolvedStatementProto) GetParent() *ResolvedNodeProto {
 	if m != nil {
 		return m.Parent
 	}
@@ -6468,13 +6464,13 @@ func (*AnyResolvedCreateStatementProto) XXX_OneofWrappers() []interface{} {
 }
 
 type ResolvedCreateStatementProto struct {
-	Parent               *ResolvedStatementProto                                `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	NamePath             []string                                               `protobuf:"bytes,2,rep,name=name_path,json=namePath" json:"name_path,omitempty"`
-	CreateScope          *resolved_ast.ResolvedCreateStatementEnums_CreateScope `protobuf:"varint,5,opt,name=create_scope,json=createScope,enum=zetasql.ResolvedCreateStatementEnums_CreateScope" json:"create_scope,omitempty"`
-	CreateMode           *resolved_ast.ResolvedCreateStatementEnums_CreateMode  `protobuf:"varint,4,opt,name=create_mode,json=createMode,enum=zetasql.ResolvedCreateStatementEnums_CreateMode" json:"create_mode,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                               `json:"-"`
-	XXX_unrecognized     []byte                                                 `json:"-"`
-	XXX_sizecache        int32                                                  `json:"-"`
+	Parent               *ResolvedStatementProto                   `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	NamePath             []string                                  `protobuf:"bytes,2,rep,name=name_path,json=namePath" json:"name_path,omitempty"`
+	CreateScope          *ResolvedCreateStatementEnums_CreateScope `protobuf:"varint,5,opt,name=create_scope,json=createScope,enum=zetasql.ResolvedCreateStatementEnums_CreateScope" json:"create_scope,omitempty"`
+	CreateMode           *ResolvedCreateStatementEnums_CreateMode  `protobuf:"varint,4,opt,name=create_mode,json=createMode,enum=zetasql.ResolvedCreateStatementEnums_CreateMode" json:"create_mode,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                                  `json:"-"`
+	XXX_unrecognized     []byte                                    `json:"-"`
+	XXX_sizecache        int32                                     `json:"-"`
 }
 
 func (m *ResolvedCreateStatementProto) Reset()         { *m = ResolvedCreateStatementProto{} }
@@ -6516,18 +6512,18 @@ func (m *ResolvedCreateStatementProto) GetNamePath() []string {
 	return nil
 }
 
-func (m *ResolvedCreateStatementProto) GetCreateScope() resolved_ast.ResolvedCreateStatementEnums_CreateScope {
+func (m *ResolvedCreateStatementProto) GetCreateScope() ResolvedCreateStatementEnums_CreateScope {
 	if m != nil && m.CreateScope != nil {
 		return *m.CreateScope
 	}
-	return resolved_ast.ResolvedCreateStatementEnums_CREATE_DEFAULT_SCOPE
+	return ResolvedCreateStatementEnums_CREATE_DEFAULT_SCOPE
 }
 
-func (m *ResolvedCreateStatementProto) GetCreateMode() resolved_ast.ResolvedCreateStatementEnums_CreateMode {
+func (m *ResolvedCreateStatementProto) GetCreateMode() ResolvedCreateStatementEnums_CreateMode {
 	if m != nil && m.CreateMode != nil {
 		return *m.CreateMode
 	}
-	return resolved_ast.ResolvedCreateStatementEnums_CREATE_DEFAULT
+	return ResolvedCreateStatementEnums_CREATE_DEFAULT
 }
 
 // Represents one of indexed items in CREATE INDEX statement, with the
@@ -6599,13 +6595,13 @@ func (m *ResolvedIndexItemProto) GetDescending() bool {
 //                       offset (0-based) for the corresponding
 //                       <element_column>.
 type ResolvedUnnestItemProto struct {
-	Parent               *ResolvedArgumentProto            `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	ArrayExpr            *AnyResolvedExprProto             `protobuf:"bytes,2,opt,name=array_expr,json=arrayExpr" json:"array_expr,omitempty"`
-	ElementColumn        *resolved_ast.ResolvedColumnProto `protobuf:"bytes,3,opt,name=element_column,json=elementColumn" json:"element_column,omitempty"`
-	ArrayOffsetColumn    *ResolvedColumnHolderProto        `protobuf:"bytes,4,opt,name=array_offset_column,json=arrayOffsetColumn" json:"array_offset_column,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                          `json:"-"`
-	XXX_unrecognized     []byte                            `json:"-"`
-	XXX_sizecache        int32                             `json:"-"`
+	Parent               *ResolvedArgumentProto     `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	ArrayExpr            *AnyResolvedExprProto      `protobuf:"bytes,2,opt,name=array_expr,json=arrayExpr" json:"array_expr,omitempty"`
+	ElementColumn        *ResolvedColumnProto       `protobuf:"bytes,3,opt,name=element_column,json=elementColumn" json:"element_column,omitempty"`
+	ArrayOffsetColumn    *ResolvedColumnHolderProto `protobuf:"bytes,4,opt,name=array_offset_column,json=arrayOffsetColumn" json:"array_offset_column,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                   `json:"-"`
+	XXX_unrecognized     []byte                     `json:"-"`
+	XXX_sizecache        int32                      `json:"-"`
 }
 
 func (m *ResolvedUnnestItemProto) Reset()         { *m = ResolvedUnnestItemProto{} }
@@ -6647,7 +6643,7 @@ func (m *ResolvedUnnestItemProto) GetArrayExpr() *AnyResolvedExprProto {
 	return nil
 }
 
-func (m *ResolvedUnnestItemProto) GetElementColumn() *resolved_ast.ResolvedColumnProto {
+func (m *ResolvedUnnestItemProto) GetElementColumn() *ResolvedColumnProto {
 	if m != nil {
 		return m.ElementColumn
 	}
@@ -6909,19 +6905,19 @@ func (*AnyResolvedCreateTableStmtBaseProto) XXX_OneofWrappers() []interface{} {
 }
 
 type ResolvedCreateTableStmtBaseProto struct {
-	Parent               *ResolvedCreateStatementProto       `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	OptionList           []*ResolvedOptionProto              `protobuf:"bytes,2,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
-	ColumnDefinitionList []*ResolvedColumnDefinitionProto    `protobuf:"bytes,3,rep,name=column_definition_list,json=columnDefinitionList" json:"column_definition_list,omitempty"`
-	PseudoColumnList     []*resolved_ast.ResolvedColumnProto `protobuf:"bytes,7,rep,name=pseudo_column_list,json=pseudoColumnList" json:"pseudo_column_list,omitempty"`
-	PrimaryKey           *ResolvedPrimaryKeyProto            `protobuf:"bytes,4,opt,name=primary_key,json=primaryKey" json:"primary_key,omitempty"`
-	ForeignKeyList       []*ResolvedForeignKeyProto          `protobuf:"bytes,9,rep,name=foreign_key_list,json=foreignKeyList" json:"foreign_key_list,omitempty"`
-	CheckConstraintList  []*ResolvedCheckConstraintProto     `protobuf:"bytes,10,rep,name=check_constraint_list,json=checkConstraintList" json:"check_constraint_list,omitempty"`
-	PartitionByList      []*AnyResolvedExprProto             `protobuf:"bytes,5,rep,name=partition_by_list,json=partitionByList" json:"partition_by_list,omitempty"`
-	ClusterByList        []*AnyResolvedExprProto             `protobuf:"bytes,6,rep,name=cluster_by_list,json=clusterByList" json:"cluster_by_list,omitempty"`
-	IsValueTable         *bool                               `protobuf:"varint,8,opt,name=is_value_table,json=isValueTable" json:"is_value_table,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                            `json:"-"`
-	XXX_unrecognized     []byte                              `json:"-"`
-	XXX_sizecache        int32                               `json:"-"`
+	Parent               *ResolvedCreateStatementProto    `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	OptionList           []*ResolvedOptionProto           `protobuf:"bytes,2,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
+	ColumnDefinitionList []*ResolvedColumnDefinitionProto `protobuf:"bytes,3,rep,name=column_definition_list,json=columnDefinitionList" json:"column_definition_list,omitempty"`
+	PseudoColumnList     []*ResolvedColumnProto           `protobuf:"bytes,7,rep,name=pseudo_column_list,json=pseudoColumnList" json:"pseudo_column_list,omitempty"`
+	PrimaryKey           *ResolvedPrimaryKeyProto         `protobuf:"bytes,4,opt,name=primary_key,json=primaryKey" json:"primary_key,omitempty"`
+	ForeignKeyList       []*ResolvedForeignKeyProto       `protobuf:"bytes,9,rep,name=foreign_key_list,json=foreignKeyList" json:"foreign_key_list,omitempty"`
+	CheckConstraintList  []*ResolvedCheckConstraintProto  `protobuf:"bytes,10,rep,name=check_constraint_list,json=checkConstraintList" json:"check_constraint_list,omitempty"`
+	PartitionByList      []*AnyResolvedExprProto          `protobuf:"bytes,5,rep,name=partition_by_list,json=partitionByList" json:"partition_by_list,omitempty"`
+	ClusterByList        []*AnyResolvedExprProto          `protobuf:"bytes,6,rep,name=cluster_by_list,json=clusterByList" json:"cluster_by_list,omitempty"`
+	IsValueTable         *bool                            `protobuf:"varint,8,opt,name=is_value_table,json=isValueTable" json:"is_value_table,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                         `json:"-"`
+	XXX_unrecognized     []byte                           `json:"-"`
+	XXX_sizecache        int32                            `json:"-"`
 }
 
 func (m *ResolvedCreateTableStmtBaseProto) Reset()         { *m = ResolvedCreateTableStmtBaseProto{} }
@@ -6970,7 +6966,7 @@ func (m *ResolvedCreateTableStmtBaseProto) GetColumnDefinitionList() []*Resolved
 	return nil
 }
 
-func (m *ResolvedCreateTableStmtBaseProto) GetPseudoColumnList() []*resolved_ast.ResolvedColumnProto {
+func (m *ResolvedCreateTableStmtBaseProto) GetPseudoColumnList() []*ResolvedColumnProto {
 	if m != nil {
 		return m.PseudoColumnList
 	}
@@ -7374,12 +7370,12 @@ func (*AnyResolvedCreateViewBaseProto) XXX_OneofWrappers() []interface{} {
 }
 
 type ResolvedCreateViewBaseProto struct {
-	Parent           *ResolvedCreateStatementProto                          `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	OptionList       []*ResolvedOptionProto                                 `protobuf:"bytes,2,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
-	OutputColumnList []*ResolvedOutputColumnProto                           `protobuf:"bytes,3,rep,name=output_column_list,json=outputColumnList" json:"output_column_list,omitempty"`
-	Query            *AnyResolvedScanProto                                  `protobuf:"bytes,5,opt,name=query" json:"query,omitempty"`
-	Sql              *string                                                `protobuf:"bytes,6,opt,name=sql" json:"sql,omitempty"`
-	SqlSecurity      *resolved_ast.ResolvedCreateStatementEnums_SqlSecurity `protobuf:"varint,7,opt,name=sql_security,json=sqlSecurity,enum=zetasql.ResolvedCreateStatementEnums_SqlSecurity" json:"sql_security,omitempty"`
+	Parent           *ResolvedCreateStatementProto             `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	OptionList       []*ResolvedOptionProto                    `protobuf:"bytes,2,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
+	OutputColumnList []*ResolvedOutputColumnProto              `protobuf:"bytes,3,rep,name=output_column_list,json=outputColumnList" json:"output_column_list,omitempty"`
+	Query            *AnyResolvedScanProto                     `protobuf:"bytes,5,opt,name=query" json:"query,omitempty"`
+	Sql              *string                                   `protobuf:"bytes,6,opt,name=sql" json:"sql,omitempty"`
+	SqlSecurity      *ResolvedCreateStatementEnums_SqlSecurity `protobuf:"varint,7,opt,name=sql_security,json=sqlSecurity,enum=zetasql.ResolvedCreateStatementEnums_SqlSecurity" json:"sql_security,omitempty"`
 	// If true, this view produces a value table. Rather than producing
 	// rows with named columns, it produces rows with a single unnamed
 	// value type.  output_column_list will have exactly one column, with
@@ -7450,11 +7446,11 @@ func (m *ResolvedCreateViewBaseProto) GetSql() string {
 	return ""
 }
 
-func (m *ResolvedCreateViewBaseProto) GetSqlSecurity() resolved_ast.ResolvedCreateStatementEnums_SqlSecurity {
+func (m *ResolvedCreateViewBaseProto) GetSqlSecurity() ResolvedCreateStatementEnums_SqlSecurity {
 	if m != nil && m.SqlSecurity != nil {
 		return *m.SqlSecurity
 	}
-	return resolved_ast.ResolvedCreateStatementEnums_SQL_SECURITY_UNSPECIFIED
+	return ResolvedCreateStatementEnums_SQL_SECURITY_UNSPECIFIED
 }
 
 func (m *ResolvedCreateViewBaseProto) GetIsValueTable() bool {
@@ -7868,12 +7864,12 @@ func (m *ResolvedShowStmtProto) GetLikeExpr() *ResolvedLiteralProto {
 //       or could be arbitrary strings. ZetaSQL does not validate that
 //       the string is valid.
 type ResolvedBeginStmtProto struct {
-	Parent               *ResolvedStatementProto                            `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	ReadWriteMode        *resolved_ast.ResolvedBeginStmtEnums_ReadWriteMode `protobuf:"varint,3,opt,name=read_write_mode,json=readWriteMode,enum=zetasql.ResolvedBeginStmtEnums_ReadWriteMode" json:"read_write_mode,omitempty"`
-	IsolationLevelList   []string                                           `protobuf:"bytes,2,rep,name=isolation_level_list,json=isolationLevelList" json:"isolation_level_list,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                           `json:"-"`
-	XXX_unrecognized     []byte                                             `json:"-"`
-	XXX_sizecache        int32                                              `json:"-"`
+	Parent               *ResolvedStatementProto               `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	ReadWriteMode        *ResolvedBeginStmtEnums_ReadWriteMode `protobuf:"varint,3,opt,name=read_write_mode,json=readWriteMode,enum=zetasql.ResolvedBeginStmtEnums_ReadWriteMode" json:"read_write_mode,omitempty"`
+	IsolationLevelList   []string                              `protobuf:"bytes,2,rep,name=isolation_level_list,json=isolationLevelList" json:"isolation_level_list,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                              `json:"-"`
+	XXX_unrecognized     []byte                                `json:"-"`
+	XXX_sizecache        int32                                 `json:"-"`
 }
 
 func (m *ResolvedBeginStmtProto) Reset()         { *m = ResolvedBeginStmtProto{} }
@@ -7908,11 +7904,11 @@ func (m *ResolvedBeginStmtProto) GetParent() *ResolvedStatementProto {
 	return nil
 }
 
-func (m *ResolvedBeginStmtProto) GetReadWriteMode() resolved_ast.ResolvedBeginStmtEnums_ReadWriteMode {
+func (m *ResolvedBeginStmtProto) GetReadWriteMode() ResolvedBeginStmtEnums_ReadWriteMode {
 	if m != nil && m.ReadWriteMode != nil {
 		return *m.ReadWriteMode
 	}
-	return resolved_ast.ResolvedBeginStmtEnums_MODE_UNSPECIFIED
+	return ResolvedBeginStmtEnums_MODE_UNSPECIFIED
 }
 
 func (m *ResolvedBeginStmtProto) GetIsolationLevelList() []string {
@@ -7941,12 +7937,12 @@ func (m *ResolvedBeginStmtProto) GetIsolationLevelList() []string {
 //       or could be arbitrary strings. ZetaSQL does not validate that
 //       the string is valid.
 type ResolvedSetTransactionStmtProto struct {
-	Parent               *ResolvedStatementProto                            `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	ReadWriteMode        *resolved_ast.ResolvedBeginStmtEnums_ReadWriteMode `protobuf:"varint,3,opt,name=read_write_mode,json=readWriteMode,enum=zetasql.ResolvedBeginStmtEnums_ReadWriteMode" json:"read_write_mode,omitempty"`
-	IsolationLevelList   []string                                           `protobuf:"bytes,2,rep,name=isolation_level_list,json=isolationLevelList" json:"isolation_level_list,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                           `json:"-"`
-	XXX_unrecognized     []byte                                             `json:"-"`
-	XXX_sizecache        int32                                              `json:"-"`
+	Parent               *ResolvedStatementProto               `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	ReadWriteMode        *ResolvedBeginStmtEnums_ReadWriteMode `protobuf:"varint,3,opt,name=read_write_mode,json=readWriteMode,enum=zetasql.ResolvedBeginStmtEnums_ReadWriteMode" json:"read_write_mode,omitempty"`
+	IsolationLevelList   []string                              `protobuf:"bytes,2,rep,name=isolation_level_list,json=isolationLevelList" json:"isolation_level_list,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                              `json:"-"`
+	XXX_unrecognized     []byte                                `json:"-"`
+	XXX_sizecache        int32                                 `json:"-"`
 }
 
 func (m *ResolvedSetTransactionStmtProto) Reset()         { *m = ResolvedSetTransactionStmtProto{} }
@@ -7981,11 +7977,11 @@ func (m *ResolvedSetTransactionStmtProto) GetParent() *ResolvedStatementProto {
 	return nil
 }
 
-func (m *ResolvedSetTransactionStmtProto) GetReadWriteMode() resolved_ast.ResolvedBeginStmtEnums_ReadWriteMode {
+func (m *ResolvedSetTransactionStmtProto) GetReadWriteMode() ResolvedBeginStmtEnums_ReadWriteMode {
 	if m != nil && m.ReadWriteMode != nil {
 		return *m.ReadWriteMode
 	}
-	return resolved_ast.ResolvedBeginStmtEnums_MODE_UNSPECIFIED
+	return ResolvedBeginStmtEnums_MODE_UNSPECIFIED
 }
 
 func (m *ResolvedSetTransactionStmtProto) GetIsolationLevelList() []string {
@@ -8715,13 +8711,13 @@ func (m *ResolvedWindowOrderingProto) GetHintList() []*ResolvedOptionProto {
 // is one-sided in the input query, the resolver will generate an
 // implicit ending boundary.
 type ResolvedWindowFrameProto struct {
-	Parent               *ResolvedArgumentProto                           `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	FrameUnit            *resolved_ast.ResolvedWindowFrameEnums_FrameUnit `protobuf:"varint,2,opt,name=frame_unit,json=frameUnit,enum=zetasql.ResolvedWindowFrameEnums_FrameUnit" json:"frame_unit,omitempty"`
-	StartExpr            *ResolvedWindowFrameExprProto                    `protobuf:"bytes,3,opt,name=start_expr,json=startExpr" json:"start_expr,omitempty"`
-	EndExpr              *ResolvedWindowFrameExprProto                    `protobuf:"bytes,4,opt,name=end_expr,json=endExpr" json:"end_expr,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                         `json:"-"`
-	XXX_unrecognized     []byte                                           `json:"-"`
-	XXX_sizecache        int32                                            `json:"-"`
+	Parent               *ResolvedArgumentProto              `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	FrameUnit            *ResolvedWindowFrameEnums_FrameUnit `protobuf:"varint,2,opt,name=frame_unit,json=frameUnit,enum=zetasql.ResolvedWindowFrameEnums_FrameUnit" json:"frame_unit,omitempty"`
+	StartExpr            *ResolvedWindowFrameExprProto       `protobuf:"bytes,3,opt,name=start_expr,json=startExpr" json:"start_expr,omitempty"`
+	EndExpr              *ResolvedWindowFrameExprProto       `protobuf:"bytes,4,opt,name=end_expr,json=endExpr" json:"end_expr,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                            `json:"-"`
+	XXX_unrecognized     []byte                              `json:"-"`
+	XXX_sizecache        int32                               `json:"-"`
 }
 
 func (m *ResolvedWindowFrameProto) Reset()         { *m = ResolvedWindowFrameProto{} }
@@ -8756,11 +8752,11 @@ func (m *ResolvedWindowFrameProto) GetParent() *ResolvedArgumentProto {
 	return nil
 }
 
-func (m *ResolvedWindowFrameProto) GetFrameUnit() resolved_ast.ResolvedWindowFrameEnums_FrameUnit {
+func (m *ResolvedWindowFrameProto) GetFrameUnit() ResolvedWindowFrameEnums_FrameUnit {
 	if m != nil && m.FrameUnit != nil {
 		return *m.FrameUnit
 	}
-	return resolved_ast.ResolvedWindowFrameEnums_ROWS
+	return ResolvedWindowFrameEnums_ROWS
 }
 
 func (m *ResolvedWindowFrameProto) GetStartExpr() *ResolvedWindowFrameExprProto {
@@ -8860,12 +8856,12 @@ func (m *ResolvedAnalyticFunctionGroupProto) GetAnalyticFunctionList() []*Resolv
 // ordering expression.  See (broken link) for more
 // details.
 type ResolvedWindowFrameExprProto struct {
-	Parent               *ResolvedArgumentProto                                  `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	BoundaryType         *resolved_ast.ResolvedWindowFrameExprEnums_BoundaryType `protobuf:"varint,2,opt,name=boundary_type,json=boundaryType,enum=zetasql.ResolvedWindowFrameExprEnums_BoundaryType" json:"boundary_type,omitempty"`
-	Expression           *AnyResolvedExprProto                                   `protobuf:"bytes,3,opt,name=expression" json:"expression,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                                `json:"-"`
-	XXX_unrecognized     []byte                                                  `json:"-"`
-	XXX_sizecache        int32                                                   `json:"-"`
+	Parent               *ResolvedArgumentProto                     `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	BoundaryType         *ResolvedWindowFrameExprEnums_BoundaryType `protobuf:"varint,2,opt,name=boundary_type,json=boundaryType,enum=zetasql.ResolvedWindowFrameExprEnums_BoundaryType" json:"boundary_type,omitempty"`
+	Expression           *AnyResolvedExprProto                      `protobuf:"bytes,3,opt,name=expression" json:"expression,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                                   `json:"-"`
+	XXX_unrecognized     []byte                                     `json:"-"`
+	XXX_sizecache        int32                                      `json:"-"`
 }
 
 func (m *ResolvedWindowFrameExprProto) Reset()         { *m = ResolvedWindowFrameExprProto{} }
@@ -8900,11 +8896,11 @@ func (m *ResolvedWindowFrameExprProto) GetParent() *ResolvedArgumentProto {
 	return nil
 }
 
-func (m *ResolvedWindowFrameExprProto) GetBoundaryType() resolved_ast.ResolvedWindowFrameExprEnums_BoundaryType {
+func (m *ResolvedWindowFrameExprProto) GetBoundaryType() ResolvedWindowFrameExprEnums_BoundaryType {
 	if m != nil && m.BoundaryType != nil {
 		return *m.BoundaryType
 	}
-	return resolved_ast.ResolvedWindowFrameExprEnums_UNBOUNDED_PRECEDING
+	return ResolvedWindowFrameExprEnums_UNBOUNDED_PRECEDING
 }
 
 func (m *ResolvedWindowFrameExprProto) GetExpression() *AnyResolvedExprProto {
@@ -9207,16 +9203,16 @@ type ResolvedInsertStmtProto struct {
 	TableScan *ResolvedTableScanProto `protobuf:"bytes,2,opt,name=table_scan,json=tableScan" json:"table_scan,omitempty"`
 	// Behavior on duplicate rows (normally defined to mean duplicate
 	// primary keys).
-	InsertMode            *resolved_ast.ResolvedInsertStmtEnums_InsertMode `protobuf:"varint,3,opt,name=insert_mode,json=insertMode,enum=zetasql.ResolvedInsertStmtEnums_InsertMode" json:"insert_mode,omitempty"`
-	AssertRowsModified    *ResolvedAssertRowsModifiedProto                 `protobuf:"bytes,4,opt,name=assert_rows_modified,json=assertRowsModified" json:"assert_rows_modified,omitempty"`
-	InsertColumnList      []*resolved_ast.ResolvedColumnProto              `protobuf:"bytes,5,rep,name=insert_column_list,json=insertColumnList" json:"insert_column_list,omitempty"`
-	QueryParameterList    []*ResolvedColumnRefProto                        `protobuf:"bytes,9,rep,name=query_parameter_list,json=queryParameterList" json:"query_parameter_list,omitempty"`
-	Query                 *AnyResolvedScanProto                            `protobuf:"bytes,6,opt,name=query" json:"query,omitempty"`
-	QueryOutputColumnList []*resolved_ast.ResolvedColumnProto              `protobuf:"bytes,8,rep,name=query_output_column_list,json=queryOutputColumnList" json:"query_output_column_list,omitempty"`
-	RowList               []*ResolvedInsertRowProto                        `protobuf:"bytes,7,rep,name=row_list,json=rowList" json:"row_list,omitempty"`
-	XXX_NoUnkeyedLiteral  struct{}                                         `json:"-"`
-	XXX_unrecognized      []byte                                           `json:"-"`
-	XXX_sizecache         int32                                            `json:"-"`
+	InsertMode            *ResolvedInsertStmtEnums_InsertMode `protobuf:"varint,3,opt,name=insert_mode,json=insertMode,enum=zetasql.ResolvedInsertStmtEnums_InsertMode" json:"insert_mode,omitempty"`
+	AssertRowsModified    *ResolvedAssertRowsModifiedProto    `protobuf:"bytes,4,opt,name=assert_rows_modified,json=assertRowsModified" json:"assert_rows_modified,omitempty"`
+	InsertColumnList      []*ResolvedColumnProto              `protobuf:"bytes,5,rep,name=insert_column_list,json=insertColumnList" json:"insert_column_list,omitempty"`
+	QueryParameterList    []*ResolvedColumnRefProto           `protobuf:"bytes,9,rep,name=query_parameter_list,json=queryParameterList" json:"query_parameter_list,omitempty"`
+	Query                 *AnyResolvedScanProto               `protobuf:"bytes,6,opt,name=query" json:"query,omitempty"`
+	QueryOutputColumnList []*ResolvedColumnProto              `protobuf:"bytes,8,rep,name=query_output_column_list,json=queryOutputColumnList" json:"query_output_column_list,omitempty"`
+	RowList               []*ResolvedInsertRowProto           `protobuf:"bytes,7,rep,name=row_list,json=rowList" json:"row_list,omitempty"`
+	XXX_NoUnkeyedLiteral  struct{}                            `json:"-"`
+	XXX_unrecognized      []byte                              `json:"-"`
+	XXX_sizecache         int32                               `json:"-"`
 }
 
 func (m *ResolvedInsertStmtProto) Reset()         { *m = ResolvedInsertStmtProto{} }
@@ -9258,11 +9254,11 @@ func (m *ResolvedInsertStmtProto) GetTableScan() *ResolvedTableScanProto {
 	return nil
 }
 
-func (m *ResolvedInsertStmtProto) GetInsertMode() resolved_ast.ResolvedInsertStmtEnums_InsertMode {
+func (m *ResolvedInsertStmtProto) GetInsertMode() ResolvedInsertStmtEnums_InsertMode {
 	if m != nil && m.InsertMode != nil {
 		return *m.InsertMode
 	}
-	return resolved_ast.ResolvedInsertStmtEnums_OR_ERROR
+	return ResolvedInsertStmtEnums_OR_ERROR
 }
 
 func (m *ResolvedInsertStmtProto) GetAssertRowsModified() *ResolvedAssertRowsModifiedProto {
@@ -9272,7 +9268,7 @@ func (m *ResolvedInsertStmtProto) GetAssertRowsModified() *ResolvedAssertRowsMod
 	return nil
 }
 
-func (m *ResolvedInsertStmtProto) GetInsertColumnList() []*resolved_ast.ResolvedColumnProto {
+func (m *ResolvedInsertStmtProto) GetInsertColumnList() []*ResolvedColumnProto {
 	if m != nil {
 		return m.InsertColumnList
 	}
@@ -9293,7 +9289,7 @@ func (m *ResolvedInsertStmtProto) GetQuery() *AnyResolvedScanProto {
 	return nil
 }
 
-func (m *ResolvedInsertStmtProto) GetQueryOutputColumnList() []*resolved_ast.ResolvedColumnProto {
+func (m *ResolvedInsertStmtProto) GetQueryOutputColumnList() []*ResolvedColumnProto {
 	if m != nil {
 		return m.QueryOutputColumnList
 	}
@@ -9726,17 +9722,17 @@ func (m *ResolvedUpdateArrayItemProto) GetUpdateItem() *ResolvedUpdateItemProto 
 //
 // See (broken link) for more detail on nested DML.
 type ResolvedUpdateStmtProto struct {
-	Parent               *ResolvedStatementProto                            `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	TableScan            *ResolvedTableScanProto                            `protobuf:"bytes,2,opt,name=table_scan,json=tableScan" json:"table_scan,omitempty"`
-	ColumnAccessList     []resolved_ast.ResolvedStatementEnums_ObjectAccess `protobuf:"varint,8,rep,name=column_access_list,json=columnAccessList,enum=zetasql.ResolvedStatementEnums_ObjectAccess" json:"column_access_list,omitempty"`
-	AssertRowsModified   *ResolvedAssertRowsModifiedProto                   `protobuf:"bytes,3,opt,name=assert_rows_modified,json=assertRowsModified" json:"assert_rows_modified,omitempty"`
-	ArrayOffsetColumn    *ResolvedColumnHolderProto                         `protobuf:"bytes,7,opt,name=array_offset_column,json=arrayOffsetColumn" json:"array_offset_column,omitempty"`
-	WhereExpr            *AnyResolvedExprProto                              `protobuf:"bytes,4,opt,name=where_expr,json=whereExpr" json:"where_expr,omitempty"`
-	UpdateItemList       []*ResolvedUpdateItemProto                         `protobuf:"bytes,5,rep,name=update_item_list,json=updateItemList" json:"update_item_list,omitempty"`
-	FromScan             *AnyResolvedScanProto                              `protobuf:"bytes,6,opt,name=from_scan,json=fromScan" json:"from_scan,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                           `json:"-"`
-	XXX_unrecognized     []byte                                             `json:"-"`
-	XXX_sizecache        int32                                              `json:"-"`
+	Parent               *ResolvedStatementProto               `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	TableScan            *ResolvedTableScanProto               `protobuf:"bytes,2,opt,name=table_scan,json=tableScan" json:"table_scan,omitempty"`
+	ColumnAccessList     []ResolvedStatementEnums_ObjectAccess `protobuf:"varint,8,rep,name=column_access_list,json=columnAccessList,enum=zetasql.ResolvedStatementEnums_ObjectAccess" json:"column_access_list,omitempty"`
+	AssertRowsModified   *ResolvedAssertRowsModifiedProto      `protobuf:"bytes,3,opt,name=assert_rows_modified,json=assertRowsModified" json:"assert_rows_modified,omitempty"`
+	ArrayOffsetColumn    *ResolvedColumnHolderProto            `protobuf:"bytes,7,opt,name=array_offset_column,json=arrayOffsetColumn" json:"array_offset_column,omitempty"`
+	WhereExpr            *AnyResolvedExprProto                 `protobuf:"bytes,4,opt,name=where_expr,json=whereExpr" json:"where_expr,omitempty"`
+	UpdateItemList       []*ResolvedUpdateItemProto            `protobuf:"bytes,5,rep,name=update_item_list,json=updateItemList" json:"update_item_list,omitempty"`
+	FromScan             *AnyResolvedScanProto                 `protobuf:"bytes,6,opt,name=from_scan,json=fromScan" json:"from_scan,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                              `json:"-"`
+	XXX_unrecognized     []byte                                `json:"-"`
+	XXX_sizecache        int32                                 `json:"-"`
 }
 
 func (m *ResolvedUpdateStmtProto) Reset()         { *m = ResolvedUpdateStmtProto{} }
@@ -9778,7 +9774,7 @@ func (m *ResolvedUpdateStmtProto) GetTableScan() *ResolvedTableScanProto {
 	return nil
 }
 
-func (m *ResolvedUpdateStmtProto) GetColumnAccessList() []resolved_ast.ResolvedStatementEnums_ObjectAccess {
+func (m *ResolvedUpdateStmtProto) GetColumnAccessList() []ResolvedStatementEnums_ObjectAccess {
 	if m != nil {
 		return m.ColumnAccessList
 	}
@@ -9864,16 +9860,16 @@ func (m *ResolvedUpdateStmtProto) GetFromScan() *AnyResolvedScanProto {
 //      -- If <action_type> is UPDATE, only columns from <table_scan> are
 //         allowed in <update_item_list>.
 type ResolvedMergeWhenProto struct {
-	Parent               *ResolvedArgumentProto                          `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	MatchType            *resolved_ast.ResolvedMergeWhenEnums_MatchType  `protobuf:"varint,2,opt,name=match_type,json=matchType,enum=zetasql.ResolvedMergeWhenEnums_MatchType" json:"match_type,omitempty"`
-	MatchExpr            *AnyResolvedExprProto                           `protobuf:"bytes,3,opt,name=match_expr,json=matchExpr" json:"match_expr,omitempty"`
-	ActionType           *resolved_ast.ResolvedMergeWhenEnums_ActionType `protobuf:"varint,4,opt,name=action_type,json=actionType,enum=zetasql.ResolvedMergeWhenEnums_ActionType" json:"action_type,omitempty"`
-	InsertColumnList     []*resolved_ast.ResolvedColumnProto             `protobuf:"bytes,5,rep,name=insert_column_list,json=insertColumnList" json:"insert_column_list,omitempty"`
-	InsertRow            *ResolvedInsertRowProto                         `protobuf:"bytes,6,opt,name=insert_row,json=insertRow" json:"insert_row,omitempty"`
-	UpdateItemList       []*ResolvedUpdateItemProto                      `protobuf:"bytes,7,rep,name=update_item_list,json=updateItemList" json:"update_item_list,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                        `json:"-"`
-	XXX_unrecognized     []byte                                          `json:"-"`
-	XXX_sizecache        int32                                           `json:"-"`
+	Parent               *ResolvedArgumentProto             `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	MatchType            *ResolvedMergeWhenEnums_MatchType  `protobuf:"varint,2,opt,name=match_type,json=matchType,enum=zetasql.ResolvedMergeWhenEnums_MatchType" json:"match_type,omitempty"`
+	MatchExpr            *AnyResolvedExprProto              `protobuf:"bytes,3,opt,name=match_expr,json=matchExpr" json:"match_expr,omitempty"`
+	ActionType           *ResolvedMergeWhenEnums_ActionType `protobuf:"varint,4,opt,name=action_type,json=actionType,enum=zetasql.ResolvedMergeWhenEnums_ActionType" json:"action_type,omitempty"`
+	InsertColumnList     []*ResolvedColumnProto             `protobuf:"bytes,5,rep,name=insert_column_list,json=insertColumnList" json:"insert_column_list,omitempty"`
+	InsertRow            *ResolvedInsertRowProto            `protobuf:"bytes,6,opt,name=insert_row,json=insertRow" json:"insert_row,omitempty"`
+	UpdateItemList       []*ResolvedUpdateItemProto         `protobuf:"bytes,7,rep,name=update_item_list,json=updateItemList" json:"update_item_list,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                           `json:"-"`
+	XXX_unrecognized     []byte                             `json:"-"`
+	XXX_sizecache        int32                              `json:"-"`
 }
 
 func (m *ResolvedMergeWhenProto) Reset()         { *m = ResolvedMergeWhenProto{} }
@@ -9908,11 +9904,11 @@ func (m *ResolvedMergeWhenProto) GetParent() *ResolvedArgumentProto {
 	return nil
 }
 
-func (m *ResolvedMergeWhenProto) GetMatchType() resolved_ast.ResolvedMergeWhenEnums_MatchType {
+func (m *ResolvedMergeWhenProto) GetMatchType() ResolvedMergeWhenEnums_MatchType {
 	if m != nil && m.MatchType != nil {
 		return *m.MatchType
 	}
-	return resolved_ast.ResolvedMergeWhenEnums_MATCHED
+	return ResolvedMergeWhenEnums_MATCHED
 }
 
 func (m *ResolvedMergeWhenProto) GetMatchExpr() *AnyResolvedExprProto {
@@ -9922,14 +9918,14 @@ func (m *ResolvedMergeWhenProto) GetMatchExpr() *AnyResolvedExprProto {
 	return nil
 }
 
-func (m *ResolvedMergeWhenProto) GetActionType() resolved_ast.ResolvedMergeWhenEnums_ActionType {
+func (m *ResolvedMergeWhenProto) GetActionType() ResolvedMergeWhenEnums_ActionType {
 	if m != nil && m.ActionType != nil {
 		return *m.ActionType
 	}
-	return resolved_ast.ResolvedMergeWhenEnums_INSERT
+	return ResolvedMergeWhenEnums_INSERT
 }
 
-func (m *ResolvedMergeWhenProto) GetInsertColumnList() []*resolved_ast.ResolvedColumnProto {
+func (m *ResolvedMergeWhenProto) GetInsertColumnList() []*ResolvedColumnProto {
 	if m != nil {
 		return m.InsertColumnList
 	}
@@ -9973,15 +9969,15 @@ func (m *ResolvedMergeWhenProto) GetUpdateItemList() []*ResolvedUpdateItemProto 
 //
 // See (broken link) for more detail on MERGE statement.
 type ResolvedMergeStmtProto struct {
-	Parent               *ResolvedStatementProto                            `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	TableScan            *ResolvedTableScanProto                            `protobuf:"bytes,2,opt,name=table_scan,json=tableScan" json:"table_scan,omitempty"`
-	ColumnAccessList     []resolved_ast.ResolvedStatementEnums_ObjectAccess `protobuf:"varint,6,rep,name=column_access_list,json=columnAccessList,enum=zetasql.ResolvedStatementEnums_ObjectAccess" json:"column_access_list,omitempty"`
-	FromScan             *AnyResolvedScanProto                              `protobuf:"bytes,3,opt,name=from_scan,json=fromScan" json:"from_scan,omitempty"`
-	MergeExpr            *AnyResolvedExprProto                              `protobuf:"bytes,4,opt,name=merge_expr,json=mergeExpr" json:"merge_expr,omitempty"`
-	WhenClauseList       []*ResolvedMergeWhenProto                          `protobuf:"bytes,5,rep,name=when_clause_list,json=whenClauseList" json:"when_clause_list,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                           `json:"-"`
-	XXX_unrecognized     []byte                                             `json:"-"`
-	XXX_sizecache        int32                                              `json:"-"`
+	Parent               *ResolvedStatementProto               `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	TableScan            *ResolvedTableScanProto               `protobuf:"bytes,2,opt,name=table_scan,json=tableScan" json:"table_scan,omitempty"`
+	ColumnAccessList     []ResolvedStatementEnums_ObjectAccess `protobuf:"varint,6,rep,name=column_access_list,json=columnAccessList,enum=zetasql.ResolvedStatementEnums_ObjectAccess" json:"column_access_list,omitempty"`
+	FromScan             *AnyResolvedScanProto                 `protobuf:"bytes,3,opt,name=from_scan,json=fromScan" json:"from_scan,omitempty"`
+	MergeExpr            *AnyResolvedExprProto                 `protobuf:"bytes,4,opt,name=merge_expr,json=mergeExpr" json:"merge_expr,omitempty"`
+	WhenClauseList       []*ResolvedMergeWhenProto             `protobuf:"bytes,5,rep,name=when_clause_list,json=whenClauseList" json:"when_clause_list,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                              `json:"-"`
+	XXX_unrecognized     []byte                                `json:"-"`
+	XXX_sizecache        int32                                 `json:"-"`
 }
 
 func (m *ResolvedMergeStmtProto) Reset()         { *m = ResolvedMergeStmtProto{} }
@@ -10023,7 +10019,7 @@ func (m *ResolvedMergeStmtProto) GetTableScan() *ResolvedTableScanProto {
 	return nil
 }
 
-func (m *ResolvedMergeStmtProto) GetColumnAccessList() []resolved_ast.ResolvedStatementEnums_ObjectAccess {
+func (m *ResolvedMergeStmtProto) GetColumnAccessList() []ResolvedStatementEnums_ObjectAccess {
 	if m != nil {
 		return m.ColumnAccessList
 	}
@@ -11351,18 +11347,18 @@ func (m *ResolvedRenameStmtProto) GetNewNamePath() []string {
 // use the <grantee_expr_list>.  Once <grantee_expr_list> is the only
 // one, then it should be marked as NOT_IGNORABLE.
 type ResolvedCreateRowAccessPolicyStmtProto struct {
-	Parent               *ResolvedStatementProto                               `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	CreateMode           *resolved_ast.ResolvedCreateStatementEnums_CreateMode `protobuf:"varint,2,opt,name=create_mode,json=createMode,enum=zetasql.ResolvedCreateStatementEnums_CreateMode" json:"create_mode,omitempty"`
-	Name                 *string                                               `protobuf:"bytes,3,opt,name=name" json:"name,omitempty"`
-	TargetNamePath       []string                                              `protobuf:"bytes,4,rep,name=target_name_path,json=targetNamePath" json:"target_name_path,omitempty"`
-	GranteeList          []string                                              `protobuf:"bytes,5,rep,name=grantee_list,json=granteeList" json:"grantee_list,omitempty"`
-	GranteeExprList      []*AnyResolvedExprProto                               `protobuf:"bytes,9,rep,name=grantee_expr_list,json=granteeExprList" json:"grantee_expr_list,omitempty"`
-	TableScan            *ResolvedTableScanProto                               `protobuf:"bytes,6,opt,name=table_scan,json=tableScan" json:"table_scan,omitempty"`
-	Predicate            *AnyResolvedExprProto                                 `protobuf:"bytes,7,opt,name=predicate" json:"predicate,omitempty"`
-	PredicateStr         *string                                               `protobuf:"bytes,8,opt,name=predicate_str,json=predicateStr" json:"predicate_str,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                              `json:"-"`
-	XXX_unrecognized     []byte                                                `json:"-"`
-	XXX_sizecache        int32                                                 `json:"-"`
+	Parent               *ResolvedStatementProto                  `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	CreateMode           *ResolvedCreateStatementEnums_CreateMode `protobuf:"varint,2,opt,name=create_mode,json=createMode,enum=zetasql.ResolvedCreateStatementEnums_CreateMode" json:"create_mode,omitempty"`
+	Name                 *string                                  `protobuf:"bytes,3,opt,name=name" json:"name,omitempty"`
+	TargetNamePath       []string                                 `protobuf:"bytes,4,rep,name=target_name_path,json=targetNamePath" json:"target_name_path,omitempty"`
+	GranteeList          []string                                 `protobuf:"bytes,5,rep,name=grantee_list,json=granteeList" json:"grantee_list,omitempty"`
+	GranteeExprList      []*AnyResolvedExprProto                  `protobuf:"bytes,9,rep,name=grantee_expr_list,json=granteeExprList" json:"grantee_expr_list,omitempty"`
+	TableScan            *ResolvedTableScanProto                  `protobuf:"bytes,6,opt,name=table_scan,json=tableScan" json:"table_scan,omitempty"`
+	Predicate            *AnyResolvedExprProto                    `protobuf:"bytes,7,opt,name=predicate" json:"predicate,omitempty"`
+	PredicateStr         *string                                  `protobuf:"bytes,8,opt,name=predicate_str,json=predicateStr" json:"predicate_str,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                                 `json:"-"`
+	XXX_unrecognized     []byte                                   `json:"-"`
+	XXX_sizecache        int32                                    `json:"-"`
 }
 
 func (m *ResolvedCreateRowAccessPolicyStmtProto) Reset() {
@@ -11399,11 +11395,11 @@ func (m *ResolvedCreateRowAccessPolicyStmtProto) GetParent() *ResolvedStatementP
 	return nil
 }
 
-func (m *ResolvedCreateRowAccessPolicyStmtProto) GetCreateMode() resolved_ast.ResolvedCreateStatementEnums_CreateMode {
+func (m *ResolvedCreateRowAccessPolicyStmtProto) GetCreateMode() ResolvedCreateStatementEnums_CreateMode {
 	if m != nil && m.CreateMode != nil {
 		return *m.CreateMode
 	}
-	return resolved_ast.ResolvedCreateStatementEnums_CREATE_DEFAULT
+	return ResolvedCreateStatementEnums_CREATE_DEFAULT
 }
 
 func (m *ResolvedCreateRowAccessPolicyStmtProto) GetName() string {
@@ -11968,22 +11964,22 @@ func (m *ResolvedCreateConstantStmtProto) GetExpr() *AnyResolvedExprProto {
 // too complicated, we could switch to use ResolvedArgumentRefs, or
 // something new.
 type ResolvedCreateFunctionStmtProto struct {
-	Parent                  *ResolvedCreateStatementProto                               `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	HasExplicitReturnType   *bool                                                       `protobuf:"varint,13,opt,name=has_explicit_return_type,json=hasExplicitReturnType" json:"has_explicit_return_type,omitempty"`
-	ReturnType              *public.TypeProto                                           `protobuf:"bytes,3,opt,name=return_type,json=returnType" json:"return_type,omitempty"`
-	ArgumentNameList        []string                                                    `protobuf:"bytes,11,rep,name=argument_name_list,json=argumentNameList" json:"argument_name_list,omitempty"`
-	Signature               *proto1.FunctionSignatureProto                              `protobuf:"bytes,10,opt,name=signature" json:"signature,omitempty"`
-	IsAggregate             *bool                                                       `protobuf:"varint,8,opt,name=is_aggregate,json=isAggregate" json:"is_aggregate,omitempty"`
-	Language                *string                                                     `protobuf:"bytes,4,opt,name=language" json:"language,omitempty"`
-	Code                    *string                                                     `protobuf:"bytes,5,opt,name=code" json:"code,omitempty"`
-	AggregateExpressionList []*ResolvedComputedColumnProto                              `protobuf:"bytes,9,rep,name=aggregate_expression_list,json=aggregateExpressionList" json:"aggregate_expression_list,omitempty"`
-	FunctionExpression      *AnyResolvedExprProto                                       `protobuf:"bytes,6,opt,name=function_expression,json=functionExpression" json:"function_expression,omitempty"`
-	OptionList              []*ResolvedOptionProto                                      `protobuf:"bytes,7,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
-	SqlSecurity             *resolved_ast.ResolvedCreateStatementEnums_SqlSecurity      `protobuf:"varint,12,opt,name=sql_security,json=sqlSecurity,enum=zetasql.ResolvedCreateStatementEnums_SqlSecurity" json:"sql_security,omitempty"`
-	DeterminismLevel        *resolved_ast.ResolvedCreateStatementEnums_DeterminismLevel `protobuf:"varint,14,opt,name=determinism_level,json=determinismLevel,enum=zetasql.ResolvedCreateStatementEnums_DeterminismLevel" json:"determinism_level,omitempty"`
-	XXX_NoUnkeyedLiteral    struct{}                                                    `json:"-"`
-	XXX_unrecognized        []byte                                                      `json:"-"`
-	XXX_sizecache           int32                                                       `json:"-"`
+	Parent                  *ResolvedCreateStatementProto                  `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	HasExplicitReturnType   *bool                                          `protobuf:"varint,13,opt,name=has_explicit_return_type,json=hasExplicitReturnType" json:"has_explicit_return_type,omitempty"`
+	ReturnType              *TypeProto                                     `protobuf:"bytes,3,opt,name=return_type,json=returnType" json:"return_type,omitempty"`
+	ArgumentNameList        []string                                       `protobuf:"bytes,11,rep,name=argument_name_list,json=argumentNameList" json:"argument_name_list,omitempty"`
+	Signature               *FunctionSignatureProto                        `protobuf:"bytes,10,opt,name=signature" json:"signature,omitempty"`
+	IsAggregate             *bool                                          `protobuf:"varint,8,opt,name=is_aggregate,json=isAggregate" json:"is_aggregate,omitempty"`
+	Language                *string                                        `protobuf:"bytes,4,opt,name=language" json:"language,omitempty"`
+	Code                    *string                                        `protobuf:"bytes,5,opt,name=code" json:"code,omitempty"`
+	AggregateExpressionList []*ResolvedComputedColumnProto                 `protobuf:"bytes,9,rep,name=aggregate_expression_list,json=aggregateExpressionList" json:"aggregate_expression_list,omitempty"`
+	FunctionExpression      *AnyResolvedExprProto                          `protobuf:"bytes,6,opt,name=function_expression,json=functionExpression" json:"function_expression,omitempty"`
+	OptionList              []*ResolvedOptionProto                         `protobuf:"bytes,7,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
+	SqlSecurity             *ResolvedCreateStatementEnums_SqlSecurity      `protobuf:"varint,12,opt,name=sql_security,json=sqlSecurity,enum=zetasql.ResolvedCreateStatementEnums_SqlSecurity" json:"sql_security,omitempty"`
+	DeterminismLevel        *ResolvedCreateStatementEnums_DeterminismLevel `protobuf:"varint,14,opt,name=determinism_level,json=determinismLevel,enum=zetasql.ResolvedCreateStatementEnums_DeterminismLevel" json:"determinism_level,omitempty"`
+	XXX_NoUnkeyedLiteral    struct{}                                       `json:"-"`
+	XXX_unrecognized        []byte                                         `json:"-"`
+	XXX_sizecache           int32                                          `json:"-"`
 }
 
 func (m *ResolvedCreateFunctionStmtProto) Reset()         { *m = ResolvedCreateFunctionStmtProto{} }
@@ -12025,7 +12021,7 @@ func (m *ResolvedCreateFunctionStmtProto) GetHasExplicitReturnType() bool {
 	return false
 }
 
-func (m *ResolvedCreateFunctionStmtProto) GetReturnType() *public.TypeProto {
+func (m *ResolvedCreateFunctionStmtProto) GetReturnType() *TypeProto {
 	if m != nil {
 		return m.ReturnType
 	}
@@ -12039,7 +12035,7 @@ func (m *ResolvedCreateFunctionStmtProto) GetArgumentNameList() []string {
 	return nil
 }
 
-func (m *ResolvedCreateFunctionStmtProto) GetSignature() *proto1.FunctionSignatureProto {
+func (m *ResolvedCreateFunctionStmtProto) GetSignature() *FunctionSignatureProto {
 	if m != nil {
 		return m.Signature
 	}
@@ -12088,18 +12084,18 @@ func (m *ResolvedCreateFunctionStmtProto) GetOptionList() []*ResolvedOptionProto
 	return nil
 }
 
-func (m *ResolvedCreateFunctionStmtProto) GetSqlSecurity() resolved_ast.ResolvedCreateStatementEnums_SqlSecurity {
+func (m *ResolvedCreateFunctionStmtProto) GetSqlSecurity() ResolvedCreateStatementEnums_SqlSecurity {
 	if m != nil && m.SqlSecurity != nil {
 		return *m.SqlSecurity
 	}
-	return resolved_ast.ResolvedCreateStatementEnums_SQL_SECURITY_UNSPECIFIED
+	return ResolvedCreateStatementEnums_SQL_SECURITY_UNSPECIFIED
 }
 
-func (m *ResolvedCreateFunctionStmtProto) GetDeterminismLevel() resolved_ast.ResolvedCreateStatementEnums_DeterminismLevel {
+func (m *ResolvedCreateFunctionStmtProto) GetDeterminismLevel() ResolvedCreateStatementEnums_DeterminismLevel {
 	if m != nil && m.DeterminismLevel != nil {
 		return *m.DeterminismLevel
 	}
-	return resolved_ast.ResolvedCreateStatementEnums_DETERMINISM_UNSPECIFIED
+	return ResolvedCreateStatementEnums_DETERMINISM_UNSPECIFIED
 }
 
 // This represents an argument definition, e.g. in a function's argument
@@ -12118,13 +12114,13 @@ func (m *ResolvedCreateFunctionStmtProto) GetDeterminismLevel() resolved_ast.Res
 // be considered unnecessary and deprecated.
 // TODO We could remove this node in the future.
 type ResolvedArgumentDefProto struct {
-	Parent               *ResolvedArgumentProto                              `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Name                 *string                                             `protobuf:"bytes,2,opt,name=name" json:"name,omitempty"`
-	Type                 *public.TypeProto                                   `protobuf:"bytes,3,opt,name=type" json:"type,omitempty"`
-	ArgumentKind         *resolved_ast.ResolvedArgumentDefEnums_ArgumentKind `protobuf:"varint,4,opt,name=argument_kind,json=argumentKind,enum=zetasql.ResolvedArgumentDefEnums_ArgumentKind" json:"argument_kind,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                            `json:"-"`
-	XXX_unrecognized     []byte                                              `json:"-"`
-	XXX_sizecache        int32                                               `json:"-"`
+	Parent               *ResolvedArgumentProto                 `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Name                 *string                                `protobuf:"bytes,2,opt,name=name" json:"name,omitempty"`
+	Type                 *TypeProto                             `protobuf:"bytes,3,opt,name=type" json:"type,omitempty"`
+	ArgumentKind         *ResolvedArgumentDefEnums_ArgumentKind `protobuf:"varint,4,opt,name=argument_kind,json=argumentKind,enum=zetasql.ResolvedArgumentDefEnums_ArgumentKind" json:"argument_kind,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                               `json:"-"`
+	XXX_unrecognized     []byte                                 `json:"-"`
+	XXX_sizecache        int32                                  `json:"-"`
 }
 
 func (m *ResolvedArgumentDefProto) Reset()         { *m = ResolvedArgumentDefProto{} }
@@ -12166,18 +12162,18 @@ func (m *ResolvedArgumentDefProto) GetName() string {
 	return ""
 }
 
-func (m *ResolvedArgumentDefProto) GetType() *public.TypeProto {
+func (m *ResolvedArgumentDefProto) GetType() *TypeProto {
 	if m != nil {
 		return m.Type
 	}
 	return nil
 }
 
-func (m *ResolvedArgumentDefProto) GetArgumentKind() resolved_ast.ResolvedArgumentDefEnums_ArgumentKind {
+func (m *ResolvedArgumentDefProto) GetArgumentKind() ResolvedArgumentDefEnums_ArgumentKind {
 	if m != nil && m.ArgumentKind != nil {
 		return *m.ArgumentKind
 	}
-	return resolved_ast.ResolvedArgumentDefEnums_SCALAR
+	return ResolvedArgumentDefEnums_SCALAR
 }
 
 // This represents an argument reference, e.g. in a function's body.
@@ -12190,12 +12186,12 @@ func (m *ResolvedArgumentDefProto) GetArgumentKind() resolved_ast.ResolvedArgume
 //         for the entire function call (over all rows in all groups).
 //         (This is copied from the ResolvedArgumentDef for convenience.)
 type ResolvedArgumentRefProto struct {
-	Parent               *ResolvedExprProto                                  `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Name                 *string                                             `protobuf:"bytes,2,opt,name=name" json:"name,omitempty"`
-	ArgumentKind         *resolved_ast.ResolvedArgumentDefEnums_ArgumentKind `protobuf:"varint,3,opt,name=argument_kind,json=argumentKind,enum=zetasql.ResolvedArgumentDefEnums_ArgumentKind" json:"argument_kind,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                            `json:"-"`
-	XXX_unrecognized     []byte                                              `json:"-"`
-	XXX_sizecache        int32                                               `json:"-"`
+	Parent               *ResolvedExprProto                     `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Name                 *string                                `protobuf:"bytes,2,opt,name=name" json:"name,omitempty"`
+	ArgumentKind         *ResolvedArgumentDefEnums_ArgumentKind `protobuf:"varint,3,opt,name=argument_kind,json=argumentKind,enum=zetasql.ResolvedArgumentDefEnums_ArgumentKind" json:"argument_kind,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                               `json:"-"`
+	XXX_unrecognized     []byte                                 `json:"-"`
+	XXX_sizecache        int32                                  `json:"-"`
 }
 
 func (m *ResolvedArgumentRefProto) Reset()         { *m = ResolvedArgumentRefProto{} }
@@ -12237,11 +12233,11 @@ func (m *ResolvedArgumentRefProto) GetName() string {
 	return ""
 }
 
-func (m *ResolvedArgumentRefProto) GetArgumentKind() resolved_ast.ResolvedArgumentDefEnums_ArgumentKind {
+func (m *ResolvedArgumentRefProto) GetArgumentKind() ResolvedArgumentDefEnums_ArgumentKind {
 	if m != nil && m.ArgumentKind != nil {
 		return *m.ArgumentKind
 	}
-	return resolved_ast.ResolvedArgumentDefEnums_SCALAR
+	return ResolvedArgumentDefEnums_SCALAR
 }
 
 // This statement creates a user-defined table-valued function:
@@ -12335,19 +12331,19 @@ func (m *ResolvedArgumentRefProto) GetArgumentKind() resolved_ast.ResolvedArgume
 // TODO: Update this description once ZetaSQL supports more types
 // of templated function parameters. Currently only ANY TABLE is supported.
 type ResolvedCreateTableFunctionStmtProto struct {
-	Parent               *ResolvedCreateStatementProto                          `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	ArgumentNameList     []string                                               `protobuf:"bytes,2,rep,name=argument_name_list,json=argumentNameList" json:"argument_name_list,omitempty"`
-	Signature            *proto1.FunctionSignatureProto                         `protobuf:"bytes,3,opt,name=signature" json:"signature,omitempty"`
-	OptionList           []*ResolvedOptionProto                                 `protobuf:"bytes,4,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
-	Language             *string                                                `protobuf:"bytes,5,opt,name=language" json:"language,omitempty"`
-	Code                 *string                                                `protobuf:"bytes,6,opt,name=code" json:"code,omitempty"`
-	Query                *AnyResolvedScanProto                                  `protobuf:"bytes,7,opt,name=query" json:"query,omitempty"`
-	OutputColumnList     []*ResolvedOutputColumnProto                           `protobuf:"bytes,8,rep,name=output_column_list,json=outputColumnList" json:"output_column_list,omitempty"`
-	IsValueTable         *bool                                                  `protobuf:"varint,9,opt,name=is_value_table,json=isValueTable" json:"is_value_table,omitempty"`
-	SqlSecurity          *resolved_ast.ResolvedCreateStatementEnums_SqlSecurity `protobuf:"varint,10,opt,name=sql_security,json=sqlSecurity,enum=zetasql.ResolvedCreateStatementEnums_SqlSecurity" json:"sql_security,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                               `json:"-"`
-	XXX_unrecognized     []byte                                                 `json:"-"`
-	XXX_sizecache        int32                                                  `json:"-"`
+	Parent               *ResolvedCreateStatementProto             `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	ArgumentNameList     []string                                  `protobuf:"bytes,2,rep,name=argument_name_list,json=argumentNameList" json:"argument_name_list,omitempty"`
+	Signature            *FunctionSignatureProto                   `protobuf:"bytes,3,opt,name=signature" json:"signature,omitempty"`
+	OptionList           []*ResolvedOptionProto                    `protobuf:"bytes,4,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
+	Language             *string                                   `protobuf:"bytes,5,opt,name=language" json:"language,omitempty"`
+	Code                 *string                                   `protobuf:"bytes,6,opt,name=code" json:"code,omitempty"`
+	Query                *AnyResolvedScanProto                     `protobuf:"bytes,7,opt,name=query" json:"query,omitempty"`
+	OutputColumnList     []*ResolvedOutputColumnProto              `protobuf:"bytes,8,rep,name=output_column_list,json=outputColumnList" json:"output_column_list,omitempty"`
+	IsValueTable         *bool                                     `protobuf:"varint,9,opt,name=is_value_table,json=isValueTable" json:"is_value_table,omitempty"`
+	SqlSecurity          *ResolvedCreateStatementEnums_SqlSecurity `protobuf:"varint,10,opt,name=sql_security,json=sqlSecurity,enum=zetasql.ResolvedCreateStatementEnums_SqlSecurity" json:"sql_security,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                                  `json:"-"`
+	XXX_unrecognized     []byte                                    `json:"-"`
+	XXX_sizecache        int32                                     `json:"-"`
 }
 
 func (m *ResolvedCreateTableFunctionStmtProto) Reset()         { *m = ResolvedCreateTableFunctionStmtProto{} }
@@ -12389,7 +12385,7 @@ func (m *ResolvedCreateTableFunctionStmtProto) GetArgumentNameList() []string {
 	return nil
 }
 
-func (m *ResolvedCreateTableFunctionStmtProto) GetSignature() *proto1.FunctionSignatureProto {
+func (m *ResolvedCreateTableFunctionStmtProto) GetSignature() *FunctionSignatureProto {
 	if m != nil {
 		return m.Signature
 	}
@@ -12438,11 +12434,11 @@ func (m *ResolvedCreateTableFunctionStmtProto) GetIsValueTable() bool {
 	return false
 }
 
-func (m *ResolvedCreateTableFunctionStmtProto) GetSqlSecurity() resolved_ast.ResolvedCreateStatementEnums_SqlSecurity {
+func (m *ResolvedCreateTableFunctionStmtProto) GetSqlSecurity() ResolvedCreateStatementEnums_SqlSecurity {
 	if m != nil && m.SqlSecurity != nil {
 		return *m.SqlSecurity
 	}
-	return resolved_ast.ResolvedCreateStatementEnums_SQL_SECURITY_UNSPECIFIED
+	return ResolvedCreateStatementEnums_SQL_SECURITY_UNSPECIFIED
 }
 
 // This represents a relation argument reference in a table-valued function's
@@ -12569,11 +12565,11 @@ func (m *ResolvedArgumentListProto) GetArgList() []*ResolvedArgumentDefProto {
 
 // This wrapper is used for an optional FunctionSignature.
 type ResolvedFunctionSignatureHolderProto struct {
-	Parent               *ResolvedArgumentProto         `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Signature            *proto1.FunctionSignatureProto `protobuf:"bytes,2,opt,name=signature" json:"signature,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                       `json:"-"`
-	XXX_unrecognized     []byte                         `json:"-"`
-	XXX_sizecache        int32                          `json:"-"`
+	Parent               *ResolvedArgumentProto  `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Signature            *FunctionSignatureProto `protobuf:"bytes,2,opt,name=signature" json:"signature,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                `json:"-"`
+	XXX_unrecognized     []byte                  `json:"-"`
+	XXX_sizecache        int32                   `json:"-"`
 }
 
 func (m *ResolvedFunctionSignatureHolderProto) Reset()         { *m = ResolvedFunctionSignatureHolderProto{} }
@@ -12608,7 +12604,7 @@ func (m *ResolvedFunctionSignatureHolderProto) GetParent() *ResolvedArgumentProt
 	return nil
 }
 
-func (m *ResolvedFunctionSignatureHolderProto) GetSignature() *proto1.FunctionSignatureProto {
+func (m *ResolvedFunctionSignatureHolderProto) GetSignature() *FunctionSignatureProto {
 	if m != nil {
 		return m.Signature
 	}
@@ -12715,13 +12711,13 @@ func (m *ResolvedDropFunctionStmtProto) GetSignature() *ResolvedFunctionSignatur
 // <signature> Resolved FunctionSignature for this procedure.
 // <argument_list> Procedure arguments.
 type ResolvedCallStmtProto struct {
-	Parent               *ResolvedStatementProto         `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Procedure            *resolved_ast.ProcedureRefProto `protobuf:"bytes,2,opt,name=procedure" json:"procedure,omitempty"`
-	Signature            *proto1.FunctionSignatureProto  `protobuf:"bytes,3,opt,name=signature" json:"signature,omitempty"`
-	ArgumentList         []*AnyResolvedExprProto         `protobuf:"bytes,4,rep,name=argument_list,json=argumentList" json:"argument_list,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                        `json:"-"`
-	XXX_unrecognized     []byte                          `json:"-"`
-	XXX_sizecache        int32                           `json:"-"`
+	Parent               *ResolvedStatementProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Procedure            *ProcedureRefProto      `protobuf:"bytes,2,opt,name=procedure" json:"procedure,omitempty"`
+	Signature            *FunctionSignatureProto `protobuf:"bytes,3,opt,name=signature" json:"signature,omitempty"`
+	ArgumentList         []*AnyResolvedExprProto `protobuf:"bytes,4,rep,name=argument_list,json=argumentList" json:"argument_list,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                `json:"-"`
+	XXX_unrecognized     []byte                  `json:"-"`
+	XXX_sizecache        int32                   `json:"-"`
 }
 
 func (m *ResolvedCallStmtProto) Reset()         { *m = ResolvedCallStmtProto{} }
@@ -12756,14 +12752,14 @@ func (m *ResolvedCallStmtProto) GetParent() *ResolvedStatementProto {
 	return nil
 }
 
-func (m *ResolvedCallStmtProto) GetProcedure() *resolved_ast.ProcedureRefProto {
+func (m *ResolvedCallStmtProto) GetProcedure() *ProcedureRefProto {
 	if m != nil {
 		return m.Procedure
 	}
 	return nil
 }
 
-func (m *ResolvedCallStmtProto) GetSignature() *proto1.FunctionSignatureProto {
+func (m *ResolvedCallStmtProto) GetSignature() *FunctionSignatureProto {
 	if m != nil {
 		return m.Signature
 	}
@@ -12804,16 +12800,16 @@ func (m *ResolvedCallStmtProto) GetArgumentList() []*AnyResolvedExprProto {
 // See (broken link) for more detail on IMPORT MODULE.
 // See (broken link) for more detail on IMPORT PROTO.
 type ResolvedImportStmtProto struct {
-	Parent               *ResolvedStatementProto                          `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	ImportKind           *resolved_ast.ResolvedImportStmtEnums_ImportKind `protobuf:"varint,2,opt,name=import_kind,json=importKind,enum=zetasql.ResolvedImportStmtEnums_ImportKind" json:"import_kind,omitempty"`
-	NamePath             []string                                         `protobuf:"bytes,3,rep,name=name_path,json=namePath" json:"name_path,omitempty"`
-	FilePath             *string                                          `protobuf:"bytes,4,opt,name=file_path,json=filePath" json:"file_path,omitempty"`
-	AliasPath            []string                                         `protobuf:"bytes,5,rep,name=alias_path,json=aliasPath" json:"alias_path,omitempty"`
-	IntoAliasPath        []string                                         `protobuf:"bytes,7,rep,name=into_alias_path,json=intoAliasPath" json:"into_alias_path,omitempty"`
-	OptionList           []*ResolvedOptionProto                           `protobuf:"bytes,6,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                         `json:"-"`
-	XXX_unrecognized     []byte                                           `json:"-"`
-	XXX_sizecache        int32                                            `json:"-"`
+	Parent               *ResolvedStatementProto             `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	ImportKind           *ResolvedImportStmtEnums_ImportKind `protobuf:"varint,2,opt,name=import_kind,json=importKind,enum=zetasql.ResolvedImportStmtEnums_ImportKind" json:"import_kind,omitempty"`
+	NamePath             []string                            `protobuf:"bytes,3,rep,name=name_path,json=namePath" json:"name_path,omitempty"`
+	FilePath             *string                             `protobuf:"bytes,4,opt,name=file_path,json=filePath" json:"file_path,omitempty"`
+	AliasPath            []string                            `protobuf:"bytes,5,rep,name=alias_path,json=aliasPath" json:"alias_path,omitempty"`
+	IntoAliasPath        []string                            `protobuf:"bytes,7,rep,name=into_alias_path,json=intoAliasPath" json:"into_alias_path,omitempty"`
+	OptionList           []*ResolvedOptionProto              `protobuf:"bytes,6,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                            `json:"-"`
+	XXX_unrecognized     []byte                              `json:"-"`
+	XXX_sizecache        int32                               `json:"-"`
 }
 
 func (m *ResolvedImportStmtProto) Reset()         { *m = ResolvedImportStmtProto{} }
@@ -12848,11 +12844,11 @@ func (m *ResolvedImportStmtProto) GetParent() *ResolvedStatementProto {
 	return nil
 }
 
-func (m *ResolvedImportStmtProto) GetImportKind() resolved_ast.ResolvedImportStmtEnums_ImportKind {
+func (m *ResolvedImportStmtProto) GetImportKind() ResolvedImportStmtEnums_ImportKind {
 	if m != nil && m.ImportKind != nil {
 		return *m.ImportKind
 	}
-	return resolved_ast.ResolvedImportStmtEnums_MODULE
+	return ResolvedImportStmtEnums_MODULE
 }
 
 func (m *ResolvedImportStmtProto) GetNamePath() []string {
@@ -12959,12 +12955,12 @@ func (m *ResolvedModuleStmtProto) GetOptionList() []*ResolvedOptionProto {
 // <kind> the MAX/MIN kind of this HAVING
 // <having_expr> the HAVING expression (y in the above example)
 type ResolvedAggregateHavingModifierProto struct {
-	Parent               *ResolvedArgumentProto                                                `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	Kind                 *resolved_ast.ResolvedAggregateHavingModifierEnums_HavingModifierKind `protobuf:"varint,2,opt,name=kind,enum=zetasql.ResolvedAggregateHavingModifierEnums_HavingModifierKind" json:"kind,omitempty"`
-	HavingExpr           *AnyResolvedExprProto                                                 `protobuf:"bytes,3,opt,name=having_expr,json=havingExpr" json:"having_expr,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                                                              `json:"-"`
-	XXX_unrecognized     []byte                                                                `json:"-"`
-	XXX_sizecache        int32                                                                 `json:"-"`
+	Parent               *ResolvedArgumentProto                                   `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	Kind                 *ResolvedAggregateHavingModifierEnums_HavingModifierKind `protobuf:"varint,2,opt,name=kind,enum=zetasql.ResolvedAggregateHavingModifierEnums_HavingModifierKind" json:"kind,omitempty"`
+	HavingExpr           *AnyResolvedExprProto                                    `protobuf:"bytes,3,opt,name=having_expr,json=havingExpr" json:"having_expr,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                                                 `json:"-"`
+	XXX_unrecognized     []byte                                                   `json:"-"`
+	XXX_sizecache        int32                                                    `json:"-"`
 }
 
 func (m *ResolvedAggregateHavingModifierProto) Reset()         { *m = ResolvedAggregateHavingModifierProto{} }
@@ -12999,11 +12995,11 @@ func (m *ResolvedAggregateHavingModifierProto) GetParent() *ResolvedArgumentProt
 	return nil
 }
 
-func (m *ResolvedAggregateHavingModifierProto) GetKind() resolved_ast.ResolvedAggregateHavingModifierEnums_HavingModifierKind {
+func (m *ResolvedAggregateHavingModifierProto) GetKind() ResolvedAggregateHavingModifierEnums_HavingModifierKind {
 	if m != nil && m.Kind != nil {
 		return *m.Kind
 	}
-	return resolved_ast.ResolvedAggregateHavingModifierEnums_INVALID
+	return ResolvedAggregateHavingModifierEnums_INVALID
 }
 
 func (m *ResolvedAggregateHavingModifierProto) GetHavingExpr() *AnyResolvedExprProto {
@@ -13127,14 +13123,14 @@ func (m *ResolvedCreateMaterializedViewStmtProto) GetClusterByList() []*AnyResol
 //        or routine that does not yet exist, so long as the entity is
 //        created before the procedure is called.
 type ResolvedCreateProcedureStmtProto struct {
-	Parent               *ResolvedCreateStatementProto  `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
-	ArgumentNameList     []string                       `protobuf:"bytes,2,rep,name=argument_name_list,json=argumentNameList" json:"argument_name_list,omitempty"`
-	Signature            *proto1.FunctionSignatureProto `protobuf:"bytes,3,opt,name=signature" json:"signature,omitempty"`
-	OptionList           []*ResolvedOptionProto         `protobuf:"bytes,4,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
-	ProcedureBody        *string                        `protobuf:"bytes,5,opt,name=procedure_body,json=procedureBody" json:"procedure_body,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                       `json:"-"`
-	XXX_unrecognized     []byte                         `json:"-"`
-	XXX_sizecache        int32                          `json:"-"`
+	Parent               *ResolvedCreateStatementProto `protobuf:"bytes,1,opt,name=parent" json:"parent,omitempty"`
+	ArgumentNameList     []string                      `protobuf:"bytes,2,rep,name=argument_name_list,json=argumentNameList" json:"argument_name_list,omitempty"`
+	Signature            *FunctionSignatureProto       `protobuf:"bytes,3,opt,name=signature" json:"signature,omitempty"`
+	OptionList           []*ResolvedOptionProto        `protobuf:"bytes,4,rep,name=option_list,json=optionList" json:"option_list,omitempty"`
+	ProcedureBody        *string                       `protobuf:"bytes,5,opt,name=procedure_body,json=procedureBody" json:"procedure_body,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}                      `json:"-"`
+	XXX_unrecognized     []byte                        `json:"-"`
+	XXX_sizecache        int32                         `json:"-"`
 }
 
 func (m *ResolvedCreateProcedureStmtProto) Reset()         { *m = ResolvedCreateProcedureStmtProto{} }
@@ -13176,7 +13172,7 @@ func (m *ResolvedCreateProcedureStmtProto) GetArgumentNameList() []string {
 	return nil
 }
 
-func (m *ResolvedCreateProcedureStmtProto) GetSignature() *proto1.FunctionSignatureProto {
+func (m *ResolvedCreateProcedureStmtProto) GetSignature() *FunctionSignatureProto {
 	if m != nil {
 		return m.Signature
 	}

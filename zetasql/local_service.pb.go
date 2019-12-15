@@ -13,9 +13,6 @@ import (
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
 	math "math"
-	proto1 "zetasql/proto"
-	public "zetasql/public"
-	resolved_ast "zetasql/resolved_ast"
 )
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -30,11 +27,11 @@ var _ = math.Inf
 const _ = proto.ProtoPackageIsVersion3 // please upgrade the proto package
 
 type PrepareRequest struct {
-	Sql     *string                      `protobuf:"bytes,1,opt,name=sql" json:"sql,omitempty"`
-	Options *proto1.AnalyzerOptionsProto `protobuf:"bytes,2,opt,name=options" json:"options,omitempty"`
+	Sql     *string               `protobuf:"bytes,1,opt,name=sql" json:"sql,omitempty"`
+	Options *AnalyzerOptionsProto `protobuf:"bytes,2,opt,name=options" json:"options,omitempty"`
 	// Serialized descriptor pools of all types in the request.
 	FileDescriptorSet    []*descriptor.FileDescriptorSet `protobuf:"bytes,3,rep,name=file_descriptor_set,json=fileDescriptorSet" json:"file_descriptor_set,omitempty"`
-	SimpleCatalog        *proto1.SimpleCatalogProto      `protobuf:"bytes,4,opt,name=simple_catalog,json=simpleCatalog" json:"simple_catalog,omitempty"`
+	SimpleCatalog        *SimpleCatalogProto             `protobuf:"bytes,4,opt,name=simple_catalog,json=simpleCatalog" json:"simple_catalog,omitempty"`
 	RegisteredCatalogId  *int64                          `protobuf:"varint,5,opt,name=registered_catalog_id,json=registeredCatalogId" json:"registered_catalog_id,omitempty"`
 	XXX_NoUnkeyedLiteral struct{}                        `json:"-"`
 	XXX_unrecognized     []byte                          `json:"-"`
@@ -73,7 +70,7 @@ func (m *PrepareRequest) GetSql() string {
 	return ""
 }
 
-func (m *PrepareRequest) GetOptions() *proto1.AnalyzerOptionsProto {
+func (m *PrepareRequest) GetOptions() *AnalyzerOptionsProto {
 	if m != nil {
 		return m.Options
 	}
@@ -87,7 +84,7 @@ func (m *PrepareRequest) GetFileDescriptorSet() []*descriptor.FileDescriptorSet 
 	return nil
 }
 
-func (m *PrepareRequest) GetSimpleCatalog() *proto1.SimpleCatalogProto {
+func (m *PrepareRequest) GetSimpleCatalog() *SimpleCatalogProto {
 	if m != nil {
 		return m.SimpleCatalog
 	}
@@ -102,11 +99,11 @@ func (m *PrepareRequest) GetRegisteredCatalogId() int64 {
 }
 
 type PrepareResponse struct {
-	PreparedExpressionId *int64            `protobuf:"varint,1,opt,name=prepared_expression_id,json=preparedExpressionId" json:"prepared_expression_id,omitempty"`
-	OutputType           *public.TypeProto `protobuf:"bytes,2,opt,name=output_type,json=outputType" json:"output_type,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}          `json:"-"`
-	XXX_unrecognized     []byte            `json:"-"`
-	XXX_sizecache        int32             `json:"-"`
+	PreparedExpressionId *int64     `protobuf:"varint,1,opt,name=prepared_expression_id,json=preparedExpressionId" json:"prepared_expression_id,omitempty"`
+	OutputType           *TypeProto `protobuf:"bytes,2,opt,name=output_type,json=outputType" json:"output_type,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}   `json:"-"`
+	XXX_unrecognized     []byte     `json:"-"`
+	XXX_sizecache        int32      `json:"-"`
 }
 
 func (m *PrepareResponse) Reset()         { *m = PrepareResponse{} }
@@ -141,7 +138,7 @@ func (m *PrepareResponse) GetPreparedExpressionId() int64 {
 	return 0
 }
 
-func (m *PrepareResponse) GetOutputType() *public.TypeProto {
+func (m *PrepareResponse) GetOutputType() *TypeProto {
 	if m != nil {
 		return m.OutputType
 	}
@@ -223,12 +220,12 @@ func (m *EvaluateRequest) GetPreparedExpressionId() int64 {
 }
 
 type EvaluateRequest_Parameter struct {
-	Name                 *string            `protobuf:"bytes,1,opt,name=name" json:"name,omitempty"`
-	Value                *public.ValueProto `protobuf:"bytes,2,opt,name=value" json:"value,omitempty"`
-	Type                 *public.TypeProto  `protobuf:"bytes,3,opt,name=type" json:"type,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}           `json:"-"`
-	XXX_unrecognized     []byte             `json:"-"`
-	XXX_sizecache        int32              `json:"-"`
+	Name                 *string     `protobuf:"bytes,1,opt,name=name" json:"name,omitempty"`
+	Value                *ValueProto `protobuf:"bytes,2,opt,name=value" json:"value,omitempty"`
+	Type                 *TypeProto  `protobuf:"bytes,3,opt,name=type" json:"type,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}    `json:"-"`
+	XXX_unrecognized     []byte      `json:"-"`
+	XXX_sizecache        int32       `json:"-"`
 }
 
 func (m *EvaluateRequest_Parameter) Reset()         { *m = EvaluateRequest_Parameter{} }
@@ -263,14 +260,14 @@ func (m *EvaluateRequest_Parameter) GetName() string {
 	return ""
 }
 
-func (m *EvaluateRequest_Parameter) GetValue() *public.ValueProto {
+func (m *EvaluateRequest_Parameter) GetValue() *ValueProto {
 	if m != nil {
 		return m.Value
 	}
 	return nil
 }
 
-func (m *EvaluateRequest_Parameter) GetType() *public.TypeProto {
+func (m *EvaluateRequest_Parameter) GetType() *TypeProto {
 	if m != nil {
 		return m.Type
 	}
@@ -278,12 +275,12 @@ func (m *EvaluateRequest_Parameter) GetType() *public.TypeProto {
 }
 
 type EvaluateResponse struct {
-	Value                *public.ValueProto `protobuf:"bytes,1,opt,name=value" json:"value,omitempty"`
-	Type                 *public.TypeProto  `protobuf:"bytes,2,opt,name=type" json:"type,omitempty"`
-	PreparedExpressionId *int64             `protobuf:"varint,3,opt,name=prepared_expression_id,json=preparedExpressionId" json:"prepared_expression_id,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}           `json:"-"`
-	XXX_unrecognized     []byte             `json:"-"`
-	XXX_sizecache        int32              `json:"-"`
+	Value                *ValueProto `protobuf:"bytes,1,opt,name=value" json:"value,omitempty"`
+	Type                 *TypeProto  `protobuf:"bytes,2,opt,name=type" json:"type,omitempty"`
+	PreparedExpressionId *int64      `protobuf:"varint,3,opt,name=prepared_expression_id,json=preparedExpressionId" json:"prepared_expression_id,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}    `json:"-"`
+	XXX_unrecognized     []byte      `json:"-"`
+	XXX_sizecache        int32       `json:"-"`
 }
 
 func (m *EvaluateResponse) Reset()         { *m = EvaluateResponse{} }
@@ -311,14 +308,14 @@ func (m *EvaluateResponse) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_EvaluateResponse proto.InternalMessageInfo
 
-func (m *EvaluateResponse) GetValue() *public.ValueProto {
+func (m *EvaluateResponse) GetValue() *ValueProto {
 	if m != nil {
 		return m.Value
 	}
 	return nil
 }
 
-func (m *EvaluateResponse) GetType() *public.TypeProto {
+func (m *EvaluateResponse) GetType() *TypeProto {
 	if m != nil {
 		return m.Type
 	}
@@ -372,7 +369,7 @@ func (m *UnprepareRequest) GetPreparedExpressionId() int64 {
 }
 
 type TableFromProtoRequest struct {
-	Proto                *public.ProtoTypeProto        `protobuf:"bytes,1,opt,name=proto" json:"proto,omitempty"`
+	Proto                *ProtoTypeProto               `protobuf:"bytes,1,opt,name=proto" json:"proto,omitempty"`
 	FileDescriptorSet    *descriptor.FileDescriptorSet `protobuf:"bytes,2,opt,name=file_descriptor_set,json=fileDescriptorSet" json:"file_descriptor_set,omitempty"`
 	XXX_NoUnkeyedLiteral struct{}                      `json:"-"`
 	XXX_unrecognized     []byte                        `json:"-"`
@@ -404,7 +401,7 @@ func (m *TableFromProtoRequest) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_TableFromProtoRequest proto.InternalMessageInfo
 
-func (m *TableFromProtoRequest) GetProto() *public.ProtoTypeProto {
+func (m *TableFromProtoRequest) GetProto() *ProtoTypeProto {
 	if m != nil {
 		return m.Proto
 	}
@@ -466,8 +463,8 @@ func (m *RegisteredParseResumeLocationProto) GetBytePosition() int32 {
 }
 
 type AnalyzeRequest struct {
-	Options           *proto1.AnalyzerOptionsProto    `protobuf:"bytes,1,opt,name=options" json:"options,omitempty"`
-	SimpleCatalog     *proto1.SimpleCatalogProto      `protobuf:"bytes,2,opt,name=simple_catalog,json=simpleCatalog" json:"simple_catalog,omitempty"`
+	Options           *AnalyzerOptionsProto           `protobuf:"bytes,1,opt,name=options" json:"options,omitempty"`
+	SimpleCatalog     *SimpleCatalogProto             `protobuf:"bytes,2,opt,name=simple_catalog,json=simpleCatalog" json:"simple_catalog,omitempty"`
 	FileDescriptorSet []*descriptor.FileDescriptorSet `protobuf:"bytes,3,rep,name=file_descriptor_set,json=fileDescriptorSet" json:"file_descriptor_set,omitempty"`
 	// Set if using a registered catalog, in which case simple_catalog and
 	// file_descriptor_set will be ignored.
@@ -508,14 +505,14 @@ func (m *AnalyzeRequest) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_AnalyzeRequest proto.InternalMessageInfo
 
-func (m *AnalyzeRequest) GetOptions() *proto1.AnalyzerOptionsProto {
+func (m *AnalyzeRequest) GetOptions() *AnalyzerOptionsProto {
 	if m != nil {
 		return m.Options
 	}
 	return nil
 }
 
-func (m *AnalyzeRequest) GetSimpleCatalog() *proto1.SimpleCatalogProto {
+func (m *AnalyzeRequest) GetSimpleCatalog() *SimpleCatalogProto {
 	if m != nil {
 		return m.SimpleCatalog
 	}
@@ -545,7 +542,7 @@ type AnalyzeRequest_SqlStatement struct {
 }
 
 type AnalyzeRequest_ParseResumeLocation struct {
-	ParseResumeLocation *public.ParseResumeLocationProto `protobuf:"bytes,6,opt,name=parse_resume_location,json=parseResumeLocation,oneof"`
+	ParseResumeLocation *ParseResumeLocationProto `protobuf:"bytes,6,opt,name=parse_resume_location,json=parseResumeLocation,oneof"`
 }
 
 type AnalyzeRequest_RegisteredParseResumeLocation struct {
@@ -578,7 +575,7 @@ func (m *AnalyzeRequest) GetSqlStatement() string {
 	return ""
 }
 
-func (m *AnalyzeRequest) GetParseResumeLocation() *public.ParseResumeLocationProto {
+func (m *AnalyzeRequest) GetParseResumeLocation() *ParseResumeLocationProto {
 	if x, ok := m.GetTarget().(*AnalyzeRequest_ParseResumeLocation); ok {
 		return x.ParseResumeLocation
 	}
@@ -651,11 +648,11 @@ type isAnalyzeResponse_Result interface {
 }
 
 type AnalyzeResponse_ResolvedStatement struct {
-	ResolvedStatement *resolved_ast.AnyResolvedStatementProto `protobuf:"bytes,1,opt,name=resolved_statement,json=resolvedStatement,oneof"`
+	ResolvedStatement *AnyResolvedStatementProto `protobuf:"bytes,1,opt,name=resolved_statement,json=resolvedStatement,oneof"`
 }
 
 type AnalyzeResponse_ResolvedExpression struct {
-	ResolvedExpression *resolved_ast.AnyResolvedExprProto `protobuf:"bytes,3,opt,name=resolved_expression,json=resolvedExpression,oneof"`
+	ResolvedExpression *AnyResolvedExprProto `protobuf:"bytes,3,opt,name=resolved_expression,json=resolvedExpression,oneof"`
 }
 
 func (*AnalyzeResponse_ResolvedStatement) isAnalyzeResponse_Result() {}
@@ -669,14 +666,14 @@ func (m *AnalyzeResponse) GetResult() isAnalyzeResponse_Result {
 	return nil
 }
 
-func (m *AnalyzeResponse) GetResolvedStatement() *resolved_ast.AnyResolvedStatementProto {
+func (m *AnalyzeResponse) GetResolvedStatement() *AnyResolvedStatementProto {
 	if x, ok := m.GetResult().(*AnalyzeResponse_ResolvedStatement); ok {
 		return x.ResolvedStatement
 	}
 	return nil
 }
 
-func (m *AnalyzeResponse) GetResolvedExpression() *resolved_ast.AnyResolvedExprProto {
+func (m *AnalyzeResponse) GetResolvedExpression() *AnyResolvedExprProto {
 	if x, ok := m.GetResult().(*AnalyzeResponse_ResolvedExpression); ok {
 		return x.ResolvedExpression
 	}
@@ -699,7 +696,7 @@ func (*AnalyzeResponse) XXX_OneofWrappers() []interface{} {
 }
 
 type BuildSqlRequest struct {
-	SimpleCatalog     *proto1.SimpleCatalogProto      `protobuf:"bytes,1,opt,name=simple_catalog,json=simpleCatalog" json:"simple_catalog,omitempty"`
+	SimpleCatalog     *SimpleCatalogProto             `protobuf:"bytes,1,opt,name=simple_catalog,json=simpleCatalog" json:"simple_catalog,omitempty"`
 	FileDescriptorSet []*descriptor.FileDescriptorSet `protobuf:"bytes,2,rep,name=file_descriptor_set,json=fileDescriptorSet" json:"file_descriptor_set,omitempty"`
 	// Set if using a registered catalog, in which case simple_catalog and
 	// file_descriptor_set will be ignored.
@@ -738,7 +735,7 @@ func (m *BuildSqlRequest) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_BuildSqlRequest proto.InternalMessageInfo
 
-func (m *BuildSqlRequest) GetSimpleCatalog() *proto1.SimpleCatalogProto {
+func (m *BuildSqlRequest) GetSimpleCatalog() *SimpleCatalogProto {
 	if m != nil {
 		return m.SimpleCatalog
 	}
@@ -764,11 +761,11 @@ type isBuildSqlRequest_Target interface {
 }
 
 type BuildSqlRequest_ResolvedStatement struct {
-	ResolvedStatement *resolved_ast.AnyResolvedStatementProto `protobuf:"bytes,4,opt,name=resolved_statement,json=resolvedStatement,oneof"`
+	ResolvedStatement *AnyResolvedStatementProto `protobuf:"bytes,4,opt,name=resolved_statement,json=resolvedStatement,oneof"`
 }
 
 type BuildSqlRequest_ResolvedExpression struct {
-	ResolvedExpression *resolved_ast.AnyResolvedExprProto `protobuf:"bytes,5,opt,name=resolved_expression,json=resolvedExpression,oneof"`
+	ResolvedExpression *AnyResolvedExprProto `protobuf:"bytes,5,opt,name=resolved_expression,json=resolvedExpression,oneof"`
 }
 
 func (*BuildSqlRequest_ResolvedStatement) isBuildSqlRequest_Target() {}
@@ -782,14 +779,14 @@ func (m *BuildSqlRequest) GetTarget() isBuildSqlRequest_Target {
 	return nil
 }
 
-func (m *BuildSqlRequest) GetResolvedStatement() *resolved_ast.AnyResolvedStatementProto {
+func (m *BuildSqlRequest) GetResolvedStatement() *AnyResolvedStatementProto {
 	if x, ok := m.GetTarget().(*BuildSqlRequest_ResolvedStatement); ok {
 		return x.ResolvedStatement
 	}
 	return nil
 }
 
-func (m *BuildSqlRequest) GetResolvedExpression() *resolved_ast.AnyResolvedExprProto {
+func (m *BuildSqlRequest) GetResolvedExpression() *AnyResolvedExprProto {
 	if x, ok := m.GetTarget().(*BuildSqlRequest_ResolvedExpression); ok {
 		return x.ResolvedExpression
 	}
@@ -967,7 +964,7 @@ func (m *ExtractTableNamesFromStatementResponse_TableName) GetTableNameSegment()
 }
 
 type ExtractTableNamesFromNextStatementRequest struct {
-	ParseResumeLocation *public.ParseResumeLocationProto `protobuf:"bytes,1,req,name=parse_resume_location,json=parseResumeLocation" json:"parse_resume_location,omitempty"`
+	ParseResumeLocation *ParseResumeLocationProto `protobuf:"bytes,1,req,name=parse_resume_location,json=parseResumeLocation" json:"parse_resume_location,omitempty"`
 	// If language options are not provided, the parser would use a default
 	// LanguageOptions object. Refer to the LanguageOptions class definition
 	// for the exact implementation details.
@@ -986,10 +983,10 @@ type ExtractTableNamesFromNextStatementRequest struct {
 	// See LanguageOptions::SupportsStatementKind and
 	// LanguageOptions::supported_statement_kinds_ definitions for the source of
 	// truth on this example.
-	Options              *proto1.LanguageOptionsProto `protobuf:"bytes,2,opt,name=options" json:"options,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                     `json:"-"`
-	XXX_unrecognized     []byte                       `json:"-"`
-	XXX_sizecache        int32                        `json:"-"`
+	Options              *LanguageOptionsProto `protobuf:"bytes,2,opt,name=options" json:"options,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}              `json:"-"`
+	XXX_unrecognized     []byte                `json:"-"`
+	XXX_sizecache        int32                 `json:"-"`
 }
 
 func (m *ExtractTableNamesFromNextStatementRequest) Reset() {
@@ -1019,14 +1016,14 @@ func (m *ExtractTableNamesFromNextStatementRequest) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_ExtractTableNamesFromNextStatementRequest proto.InternalMessageInfo
 
-func (m *ExtractTableNamesFromNextStatementRequest) GetParseResumeLocation() *public.ParseResumeLocationProto {
+func (m *ExtractTableNamesFromNextStatementRequest) GetParseResumeLocation() *ParseResumeLocationProto {
 	if m != nil {
 		return m.ParseResumeLocation
 	}
 	return nil
 }
 
-func (m *ExtractTableNamesFromNextStatementRequest) GetOptions() *proto1.LanguageOptionsProto {
+func (m *ExtractTableNamesFromNextStatementRequest) GetOptions() *LanguageOptionsProto {
 	if m != nil {
 		return m.Options
 	}
@@ -1206,7 +1203,7 @@ func (m *FormatSqlResponse) GetSql() string {
 }
 
 type RegisterCatalogRequest struct {
-	SimpleCatalog        *proto1.SimpleCatalogProto      `protobuf:"bytes,1,opt,name=simple_catalog,json=simpleCatalog" json:"simple_catalog,omitempty"`
+	SimpleCatalog        *SimpleCatalogProto             `protobuf:"bytes,1,opt,name=simple_catalog,json=simpleCatalog" json:"simple_catalog,omitempty"`
 	FileDescriptorSet    []*descriptor.FileDescriptorSet `protobuf:"bytes,2,rep,name=file_descriptor_set,json=fileDescriptorSet" json:"file_descriptor_set,omitempty"`
 	XXX_NoUnkeyedLiteral struct{}                        `json:"-"`
 	XXX_unrecognized     []byte                          `json:"-"`
@@ -1238,7 +1235,7 @@ func (m *RegisterCatalogRequest) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_RegisterCatalogRequest proto.InternalMessageInfo
 
-func (m *RegisterCatalogRequest) GetSimpleCatalog() *proto1.SimpleCatalogProto {
+func (m *RegisterCatalogRequest) GetSimpleCatalog() *SimpleCatalogProto {
 	if m != nil {
 		return m.SimpleCatalog
 	}
@@ -1331,10 +1328,10 @@ func (m *UnregisterRequest) GetRegisteredId() int64 {
 }
 
 type GetBuiltinFunctionsResponse struct {
-	Function             []*proto1.FunctionProto `protobuf:"bytes,1,rep,name=function" json:"function,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                `json:"-"`
-	XXX_unrecognized     []byte                  `json:"-"`
-	XXX_sizecache        int32                   `json:"-"`
+	Function             []*FunctionProto `protobuf:"bytes,1,rep,name=function" json:"function,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}         `json:"-"`
+	XXX_unrecognized     []byte           `json:"-"`
+	XXX_sizecache        int32            `json:"-"`
 }
 
 func (m *GetBuiltinFunctionsResponse) Reset()         { *m = GetBuiltinFunctionsResponse{} }
@@ -1362,7 +1359,7 @@ func (m *GetBuiltinFunctionsResponse) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_GetBuiltinFunctionsResponse proto.InternalMessageInfo
 
-func (m *GetBuiltinFunctionsResponse) GetFunction() []*proto1.FunctionProto {
+func (m *GetBuiltinFunctionsResponse) GetFunction() []*FunctionProto {
 	if m != nil {
 		return m.Function
 	}
@@ -1371,7 +1368,7 @@ func (m *GetBuiltinFunctionsResponse) GetFunction() []*proto1.FunctionProto {
 
 type AddSimpleTableRequest struct {
 	RegisteredCatalogId  *int64                          `protobuf:"varint,1,opt,name=registered_catalog_id,json=registeredCatalogId" json:"registered_catalog_id,omitempty"`
-	Table                *public.SimpleTableProto        `protobuf:"bytes,2,opt,name=table" json:"table,omitempty"`
+	Table                *SimpleTableProto               `protobuf:"bytes,2,opt,name=table" json:"table,omitempty"`
 	FileDescriptorSet    []*descriptor.FileDescriptorSet `protobuf:"bytes,3,rep,name=file_descriptor_set,json=fileDescriptorSet" json:"file_descriptor_set,omitempty"`
 	XXX_NoUnkeyedLiteral struct{}                        `json:"-"`
 	XXX_unrecognized     []byte                          `json:"-"`
@@ -1410,7 +1407,7 @@ func (m *AddSimpleTableRequest) GetRegisteredCatalogId() int64 {
 	return 0
 }
 
-func (m *AddSimpleTableRequest) GetTable() *public.SimpleTableProto {
+func (m *AddSimpleTableRequest) GetTable() *SimpleTableProto {
 	if m != nil {
 		return m.Table
 	}
@@ -1425,11 +1422,11 @@ func (m *AddSimpleTableRequest) GetFileDescriptorSet() []*descriptor.FileDescrip
 }
 
 type LanguageOptionsRequest struct {
-	MaximumFeatures      *bool                   `protobuf:"varint,1,opt,name=maximum_features,json=maximumFeatures" json:"maximum_features,omitempty"`
-	LanguageVersion      *public.LanguageVersion `protobuf:"varint,2,opt,name=language_version,json=languageVersion,enum=zetasql.LanguageVersion" json:"language_version,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}                `json:"-"`
-	XXX_unrecognized     []byte                  `json:"-"`
-	XXX_sizecache        int32                   `json:"-"`
+	MaximumFeatures      *bool            `protobuf:"varint,1,opt,name=maximum_features,json=maximumFeatures" json:"maximum_features,omitempty"`
+	LanguageVersion      *LanguageVersion `protobuf:"varint,2,opt,name=language_version,json=languageVersion,enum=zetasql.LanguageVersion" json:"language_version,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}         `json:"-"`
+	XXX_unrecognized     []byte           `json:"-"`
+	XXX_sizecache        int32            `json:"-"`
 }
 
 func (m *LanguageOptionsRequest) Reset()         { *m = LanguageOptionsRequest{} }
@@ -1464,11 +1461,11 @@ func (m *LanguageOptionsRequest) GetMaximumFeatures() bool {
 	return false
 }
 
-func (m *LanguageOptionsRequest) GetLanguageVersion() public.LanguageVersion {
+func (m *LanguageOptionsRequest) GetLanguageVersion() LanguageVersion {
 	if m != nil && m.LanguageVersion != nil {
 		return *m.LanguageVersion
 	}
-	return public.LanguageVersion_VERSION_CURRENT
+	return LanguageVersion_VERSION_CURRENT
 }
 
 func init() {
@@ -1632,11 +1629,11 @@ type ZetaSqlLocalServiceClient interface {
 	// Cleanup the prepared expression kept at server side with given id.
 	Unprepare(ctx context.Context, in *UnprepareRequest, opts ...grpc.CallOption) (*empty.Empty, error)
 	// Get a table schema from a proto.
-	GetTableFromProto(ctx context.Context, in *TableFromProtoRequest, opts ...grpc.CallOption) (*public.SimpleTableProto, error)
+	GetTableFromProto(ctx context.Context, in *TableFromProtoRequest, opts ...grpc.CallOption) (*SimpleTableProto, error)
 	// Register a catalog at server side so that it can be reused.
 	RegisterCatalog(ctx context.Context, in *RegisterCatalogRequest, opts ...grpc.CallOption) (*RegisterResponse, error)
 	// Register a parse resume location
-	RegisterParseResumeLocation(ctx context.Context, in *public.ParseResumeLocationProto, opts ...grpc.CallOption) (*RegisterResponse, error)
+	RegisterParseResumeLocation(ctx context.Context, in *ParseResumeLocationProto, opts ...grpc.CallOption) (*RegisterResponse, error)
 	// Analyze a SQL statement, return the resolved AST and an optional byte
 	// position if end of input is not yet reached.
 	Analyze(ctx context.Context, in *AnalyzeRequest, opts ...grpc.CallOption) (*AnalyzeResponse, error)
@@ -1686,11 +1683,11 @@ type ZetaSqlLocalServiceClient interface {
 	// Cleanup a registered parse resume location.
 	UnregisterParseResumeLocation(ctx context.Context, in *UnregisterRequest, opts ...grpc.CallOption) (*empty.Empty, error)
 	// Get ZetaSQL builtin functions specified by given options.
-	GetBuiltinFunctions(ctx context.Context, in *proto1.ZetaSQLBuiltinFunctionOptionsProto, opts ...grpc.CallOption) (*GetBuiltinFunctionsResponse, error)
+	GetBuiltinFunctions(ctx context.Context, in *ZetaSQLBuiltinFunctionOptionsProto, opts ...grpc.CallOption) (*GetBuiltinFunctionsResponse, error)
 	// Add SimpleTable
 	AddSimpleTable(ctx context.Context, in *AddSimpleTableRequest, opts ...grpc.CallOption) (*empty.Empty, error)
 	// Gets ZetaSQL lanauge options.
-	GetLanguageOptions(ctx context.Context, in *LanguageOptionsRequest, opts ...grpc.CallOption) (*proto1.LanguageOptionsProto, error)
+	GetLanguageOptions(ctx context.Context, in *LanguageOptionsRequest, opts ...grpc.CallOption) (*LanguageOptionsProto, error)
 }
 
 type zetaSqlLocalServiceClient struct {
@@ -1728,8 +1725,8 @@ func (c *zetaSqlLocalServiceClient) Unprepare(ctx context.Context, in *Unprepare
 	return out, nil
 }
 
-func (c *zetaSqlLocalServiceClient) GetTableFromProto(ctx context.Context, in *TableFromProtoRequest, opts ...grpc.CallOption) (*public.SimpleTableProto, error) {
-	out := new(public.SimpleTableProto)
+func (c *zetaSqlLocalServiceClient) GetTableFromProto(ctx context.Context, in *TableFromProtoRequest, opts ...grpc.CallOption) (*SimpleTableProto, error) {
+	out := new(SimpleTableProto)
 	err := c.cc.Invoke(ctx, "/zetasql.local_service.ZetaSqlLocalService/GetTableFromProto", in, out, opts...)
 	if err != nil {
 		return nil, err
@@ -1746,7 +1743,7 @@ func (c *zetaSqlLocalServiceClient) RegisterCatalog(ctx context.Context, in *Reg
 	return out, nil
 }
 
-func (c *zetaSqlLocalServiceClient) RegisterParseResumeLocation(ctx context.Context, in *public.ParseResumeLocationProto, opts ...grpc.CallOption) (*RegisterResponse, error) {
+func (c *zetaSqlLocalServiceClient) RegisterParseResumeLocation(ctx context.Context, in *ParseResumeLocationProto, opts ...grpc.CallOption) (*RegisterResponse, error) {
 	out := new(RegisterResponse)
 	err := c.cc.Invoke(ctx, "/zetasql.local_service.ZetaSqlLocalService/RegisterParseResumeLocation", in, out, opts...)
 	if err != nil {
@@ -1827,7 +1824,7 @@ func (c *zetaSqlLocalServiceClient) UnregisterParseResumeLocation(ctx context.Co
 	return out, nil
 }
 
-func (c *zetaSqlLocalServiceClient) GetBuiltinFunctions(ctx context.Context, in *proto1.ZetaSQLBuiltinFunctionOptionsProto, opts ...grpc.CallOption) (*GetBuiltinFunctionsResponse, error) {
+func (c *zetaSqlLocalServiceClient) GetBuiltinFunctions(ctx context.Context, in *ZetaSQLBuiltinFunctionOptionsProto, opts ...grpc.CallOption) (*GetBuiltinFunctionsResponse, error) {
 	out := new(GetBuiltinFunctionsResponse)
 	err := c.cc.Invoke(ctx, "/zetasql.local_service.ZetaSqlLocalService/GetBuiltinFunctions", in, out, opts...)
 	if err != nil {
@@ -1845,8 +1842,8 @@ func (c *zetaSqlLocalServiceClient) AddSimpleTable(ctx context.Context, in *AddS
 	return out, nil
 }
 
-func (c *zetaSqlLocalServiceClient) GetLanguageOptions(ctx context.Context, in *LanguageOptionsRequest, opts ...grpc.CallOption) (*proto1.LanguageOptionsProto, error) {
-	out := new(proto1.LanguageOptionsProto)
+func (c *zetaSqlLocalServiceClient) GetLanguageOptions(ctx context.Context, in *LanguageOptionsRequest, opts ...grpc.CallOption) (*LanguageOptionsProto, error) {
+	out := new(LanguageOptionsProto)
 	err := c.cc.Invoke(ctx, "/zetasql.local_service.ZetaSqlLocalService/GetLanguageOptions", in, out, opts...)
 	if err != nil {
 		return nil, err
@@ -1868,11 +1865,11 @@ type ZetaSqlLocalServiceServer interface {
 	// Cleanup the prepared expression kept at server side with given id.
 	Unprepare(context.Context, *UnprepareRequest) (*empty.Empty, error)
 	// Get a table schema from a proto.
-	GetTableFromProto(context.Context, *TableFromProtoRequest) (*public.SimpleTableProto, error)
+	GetTableFromProto(context.Context, *TableFromProtoRequest) (*SimpleTableProto, error)
 	// Register a catalog at server side so that it can be reused.
 	RegisterCatalog(context.Context, *RegisterCatalogRequest) (*RegisterResponse, error)
 	// Register a parse resume location
-	RegisterParseResumeLocation(context.Context, *public.ParseResumeLocationProto) (*RegisterResponse, error)
+	RegisterParseResumeLocation(context.Context, *ParseResumeLocationProto) (*RegisterResponse, error)
 	// Analyze a SQL statement, return the resolved AST and an optional byte
 	// position if end of input is not yet reached.
 	Analyze(context.Context, *AnalyzeRequest) (*AnalyzeResponse, error)
@@ -1922,11 +1919,11 @@ type ZetaSqlLocalServiceServer interface {
 	// Cleanup a registered parse resume location.
 	UnregisterParseResumeLocation(context.Context, *UnregisterRequest) (*empty.Empty, error)
 	// Get ZetaSQL builtin functions specified by given options.
-	GetBuiltinFunctions(context.Context, *proto1.ZetaSQLBuiltinFunctionOptionsProto) (*GetBuiltinFunctionsResponse, error)
+	GetBuiltinFunctions(context.Context, *ZetaSQLBuiltinFunctionOptionsProto) (*GetBuiltinFunctionsResponse, error)
 	// Add SimpleTable
 	AddSimpleTable(context.Context, *AddSimpleTableRequest) (*empty.Empty, error)
 	// Gets ZetaSQL lanauge options.
-	GetLanguageOptions(context.Context, *LanguageOptionsRequest) (*proto1.LanguageOptionsProto, error)
+	GetLanguageOptions(context.Context, *LanguageOptionsRequest) (*LanguageOptionsProto, error)
 }
 
 // UnimplementedZetaSqlLocalServiceServer can be embedded to have forward compatible implementations.
@@ -1942,13 +1939,13 @@ func (*UnimplementedZetaSqlLocalServiceServer) Evaluate(ctx context.Context, req
 func (*UnimplementedZetaSqlLocalServiceServer) Unprepare(ctx context.Context, req *UnprepareRequest) (*empty.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Unprepare not implemented")
 }
-func (*UnimplementedZetaSqlLocalServiceServer) GetTableFromProto(ctx context.Context, req *TableFromProtoRequest) (*public.SimpleTableProto, error) {
+func (*UnimplementedZetaSqlLocalServiceServer) GetTableFromProto(ctx context.Context, req *TableFromProtoRequest) (*SimpleTableProto, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetTableFromProto not implemented")
 }
 func (*UnimplementedZetaSqlLocalServiceServer) RegisterCatalog(ctx context.Context, req *RegisterCatalogRequest) (*RegisterResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RegisterCatalog not implemented")
 }
-func (*UnimplementedZetaSqlLocalServiceServer) RegisterParseResumeLocation(ctx context.Context, req *public.ParseResumeLocationProto) (*RegisterResponse, error) {
+func (*UnimplementedZetaSqlLocalServiceServer) RegisterParseResumeLocation(ctx context.Context, req *ParseResumeLocationProto) (*RegisterResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RegisterParseResumeLocation not implemented")
 }
 func (*UnimplementedZetaSqlLocalServiceServer) Analyze(ctx context.Context, req *AnalyzeRequest) (*AnalyzeResponse, error) {
@@ -1975,13 +1972,13 @@ func (*UnimplementedZetaSqlLocalServiceServer) UnregisterCatalog(ctx context.Con
 func (*UnimplementedZetaSqlLocalServiceServer) UnregisterParseResumeLocation(ctx context.Context, req *UnregisterRequest) (*empty.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UnregisterParseResumeLocation not implemented")
 }
-func (*UnimplementedZetaSqlLocalServiceServer) GetBuiltinFunctions(ctx context.Context, req *proto1.ZetaSQLBuiltinFunctionOptionsProto) (*GetBuiltinFunctionsResponse, error) {
+func (*UnimplementedZetaSqlLocalServiceServer) GetBuiltinFunctions(ctx context.Context, req *ZetaSQLBuiltinFunctionOptionsProto) (*GetBuiltinFunctionsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetBuiltinFunctions not implemented")
 }
 func (*UnimplementedZetaSqlLocalServiceServer) AddSimpleTable(ctx context.Context, req *AddSimpleTableRequest) (*empty.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method AddSimpleTable not implemented")
 }
-func (*UnimplementedZetaSqlLocalServiceServer) GetLanguageOptions(ctx context.Context, req *LanguageOptionsRequest) (*proto1.LanguageOptionsProto, error) {
+func (*UnimplementedZetaSqlLocalServiceServer) GetLanguageOptions(ctx context.Context, req *LanguageOptionsRequest) (*LanguageOptionsProto, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetLanguageOptions not implemented")
 }
 
@@ -2080,7 +2077,7 @@ func _ZetaSqlLocalService_RegisterCatalog_Handler(srv interface{}, ctx context.C
 }
 
 func _ZetaSqlLocalService_RegisterParseResumeLocation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(public.ParseResumeLocationProto)
+	in := new(ParseResumeLocationProto)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -2092,7 +2089,7 @@ func _ZetaSqlLocalService_RegisterParseResumeLocation_Handler(srv interface{}, c
 		FullMethod: "/zetasql.local_service.ZetaSqlLocalService/RegisterParseResumeLocation",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ZetaSqlLocalServiceServer).RegisterParseResumeLocation(ctx, req.(*public.ParseResumeLocationProto))
+		return srv.(ZetaSqlLocalServiceServer).RegisterParseResumeLocation(ctx, req.(*ParseResumeLocationProto))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2242,7 +2239,7 @@ func _ZetaSqlLocalService_UnregisterParseResumeLocation_Handler(srv interface{},
 }
 
 func _ZetaSqlLocalService_GetBuiltinFunctions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(proto1.ZetaSQLBuiltinFunctionOptionsProto)
+	in := new(ZetaSQLBuiltinFunctionOptionsProto)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -2254,7 +2251,7 @@ func _ZetaSqlLocalService_GetBuiltinFunctions_Handler(srv interface{}, ctx conte
 		FullMethod: "/zetasql.local_service.ZetaSqlLocalService/GetBuiltinFunctions",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ZetaSqlLocalServiceServer).GetBuiltinFunctions(ctx, req.(*proto1.ZetaSQLBuiltinFunctionOptionsProto))
+		return srv.(ZetaSqlLocalServiceServer).GetBuiltinFunctions(ctx, req.(*ZetaSQLBuiltinFunctionOptionsProto))
 	}
 	return interceptor(ctx, in, info, handler)
 }

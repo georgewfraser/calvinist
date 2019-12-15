@@ -7,7 +7,6 @@ import (
 	fmt "fmt"
 	proto "github.com/golang/protobuf/proto"
 	math "math"
-	public "zetasql/public"
 )
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -45,10 +44,10 @@ var DeprecationWarning_Kind_name = map[int32]string{
 
 var DeprecationWarning_Kind_value = map[string]int32{
 	"__Kind__switch_must_have_a_default__": -1,
-	"UNKNOWN":                              0,
-	"DEPRECATED_FUNCTION":                  1,
-	"DEPRECATED_FUNCTION_SIGNATURE":        2,
-	"PROTO3_FIELD_PRESENCE":                3,
+	"UNKNOWN":                       0,
+	"DEPRECATED_FUNCTION":           1,
+	"DEPRECATED_FUNCTION_SIGNATURE": 2,
+	"PROTO3_FIELD_PRESENCE":         3,
 }
 
 func (x DeprecationWarning_Kind) Enum() *DeprecationWarning_Kind {
@@ -121,13 +120,13 @@ func (m *DeprecationWarning) GetKind() DeprecationWarning_Kind {
 // FunctionSignatures).
 //
 type FreestandingDeprecationWarning struct {
-	Message              *string               `protobuf:"bytes,1,opt,name=message" json:"message,omitempty"`
-	CaretString          *string               `protobuf:"bytes,2,opt,name=caret_string,json=caretString" json:"caret_string,omitempty"`
-	ErrorLocation        *public.ErrorLocation `protobuf:"bytes,3,opt,name=error_location,json=errorLocation" json:"error_location,omitempty"`
-	DeprecationWarning   *DeprecationWarning   `protobuf:"bytes,4,opt,name=deprecation_warning,json=deprecationWarning" json:"deprecation_warning,omitempty"`
-	XXX_NoUnkeyedLiteral struct{}              `json:"-"`
-	XXX_unrecognized     []byte                `json:"-"`
-	XXX_sizecache        int32                 `json:"-"`
+	Message              *string             `protobuf:"bytes,1,opt,name=message" json:"message,omitempty"`
+	CaretString          *string             `protobuf:"bytes,2,opt,name=caret_string,json=caretString" json:"caret_string,omitempty"`
+	ErrorLocation        *ErrorLocation      `protobuf:"bytes,3,opt,name=error_location,json=errorLocation" json:"error_location,omitempty"`
+	DeprecationWarning   *DeprecationWarning `protobuf:"bytes,4,opt,name=deprecation_warning,json=deprecationWarning" json:"deprecation_warning,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}            `json:"-"`
+	XXX_unrecognized     []byte              `json:"-"`
+	XXX_sizecache        int32               `json:"-"`
 }
 
 func (m *FreestandingDeprecationWarning) Reset()         { *m = FreestandingDeprecationWarning{} }
@@ -169,7 +168,7 @@ func (m *FreestandingDeprecationWarning) GetCaretString() string {
 	return ""
 }
 
-func (m *FreestandingDeprecationWarning) GetErrorLocation() *public.ErrorLocation {
+func (m *FreestandingDeprecationWarning) GetErrorLocation() *ErrorLocation {
 	if m != nil {
 		return m.ErrorLocation
 	}
