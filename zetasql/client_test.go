@@ -34,10 +34,8 @@ func TestClient(t *testing.T) {
 
 func testFormatSqlRequest(t *testing.T) {
 	var req zetasql.FormatSqlRequest
-	err := proto.UnmarshalText(`sql: "select 1 from foobar"`, &req)
-	if err != nil {
-		panic(err)
-	}
+	query := "select 1 from foobar"
+	req.Sql = &query
 	resp, err := sql.FormatSql(context.Background(), &req)
 	if err != nil {
 		panic(err)
