@@ -11,8 +11,11 @@ import (
 	"github.com/docker/docker/client"
 	"github.com/docker/go-connections/nat"
 	"github.com/georgewfraser/calvinist/zetasql"
+	"github.com/gogo/protobuf/proto"
 	"google.golang.org/grpc"
 )
+
+var sql zetasql.ZetaSqlLocalServiceClient
 
 func TestClient(t *testing.T) {
 	docker := dockerClient()
@@ -24,15 +27,61 @@ func TestClient(t *testing.T) {
 		panic(err)
 	}
 	defer conn.Close()
-	client := zetasql.NewZetaSqlLocalServiceClient(conn)
-	log.Print("invoke FormatSqlRequest")
-	query := "select 1 from foobar"
-	req := &zetasql.FormatSqlRequest{Sql: &query}
-	resp, err := client.FormatSql(context.Background(), req)
+	sql = zetasql.NewZetaSqlLocalServiceClient(conn)
+	t.Run("FormatSql", testFormatSqlRequest)
+	t.Run("Analyze", testAnalyze)
+}
+
+func testFormatSqlRequest(t *testing.T) {
+	var req zetasql.FormatSqlRequest
+	err := proto.UnmarshalText(`sql: "select 1 from foobar"`, &req)
+	if err != nil {
+		panic(err)
+	}
+	resp, err := sql.FormatSql(context.Background(), &req)
 	if err != nil {
 		panic(err)
 	}
 	println(*resp.Sql)
+}
+
+func testAnalyze(t *testing.T) {
+	var req zetasql.AnalyzeRequest
+	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: "select 1 from foo, bar where foo.id = bar.id"}
+	id := column("id", zetasql.TypeKind_TYPE_INT64)
+	foo := table("foo", id)
+	bar := table("bar", id)
+	req.SimpleCatalog = catalog(foo, bar)
+	resp, err := sql.Analyze(context.Background(), &req)
+	if err != nil {
+		panic(err)
+	}
+	println(proto.MarshalTextString(resp))
+}
+
+func catalog(tables ...*zetasql.SimpleTableProto) *zetasql.SimpleCatalogProto {
+	return &zetasql.SimpleCatalogProto{
+		Table: tables,
+		BuiltinFunctionOptions: &zetasql.ZetaSQLBuiltinFunctionOptionsProto{
+			IncludeFunctionIds: []zetasql.FunctionSignatureId{zetasql.FunctionSignatureId_FN_EQUAL},
+		},
+	}
+}
+
+func table(name string, columns ...*zetasql.SimpleColumnProto) *zetasql.SimpleTableProto {
+	return &zetasql.SimpleTableProto{
+		Name:   &name,
+		Column: columns,
+	}
+}
+
+func column(name string, typeKind zetasql.TypeKind) *zetasql.SimpleColumnProto {
+	return &zetasql.SimpleColumnProto{
+		Name: &name,
+		Type: &zetasql.TypeProto{
+			TypeKind: &typeKind,
+		},
+	}
 }
 
 func dockerClient() *client.Client {
