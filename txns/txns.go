@@ -2,9 +2,11 @@ package txns
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"hash/crc32"
 	"io"
+	"strings"
 )
 
 const MaxTransactionSize = 65535
@@ -28,12 +30,25 @@ type Reader interface {
 
 // Analyze the reads and writes of a transaction
 func (x *Txn) Analyze(store Reader) {
-	var k Key
-	k.Table = 1
-	k.Key = []byte(x.Contents)
-	x.ReadSet = []Key{}
-	x.WriteSet = []Key{k}
+	var mock mockTxn
+	err := json.Unmarshal([]byte(x.Contents), &mock)
+	if err != nil {
+		panic(err)
+	}
+	x.ReadSet = keys(mock.Reads)
+	x.WriteSet = keys(mock.Writes)
 	x.IsAnalyzed = true
+}
+
+func keys(ss []string) []Key {
+	var ks []Key
+	for _, s := range ss {
+		var k Key
+		k.Table = 1
+		k.Key = []byte(s)
+		ks = append(ks, k)
+	}
+	return ks
 }
 
 // Execute runs a transaction against a key-value store.
@@ -124,14 +139,33 @@ func Decode(in io.Reader) (*Txn, error) {
 // ErrCorrupt indicates the checksum of an encoded transaction did not match.
 var ErrCorrupt = errors.New("record is corrupted")
 
-var Write0a, Write0e, Write0i = newTxn("a"), newTxn("e"), newTxn("i")
-var Write1b, Write1f, Write1j = newTxn("b"), newTxn("f"), newTxn("j")
+type mockTxn struct {
+	Reads, Writes []string
+}
 
-func newTxn(contents string) func() *Txn {
+var Write0a, Write0e, Write0i = mockFactory("", "a"), mockFactory("", "e"), mockFactory("", "i")
+var Write1b, Write1f, Write1j = mockFactory("", "b"), mockFactory("", "f"), mockFactory("", "j")
+
+func mockFactory(reads, writes string) func() *Txn {
 	return func() *Txn {
-		var x Txn
-		x.Contents = contents
-		x.Analyze(nil)
-		return &x
+		return MockTxn(reads, writes)
 	}
+}
+
+var nextTxn int64 = 0
+
+func MockTxn(reads, writes string) *Txn {
+	var mock mockTxn
+	mock.Reads = strings.Split(reads, "")
+	mock.Writes = strings.Split(writes, "")
+	json, err := json.Marshal(mock)
+	if err != nil {
+		panic(err)
+	}
+	var x Txn
+	x.Number = nextTxn
+	x.Contents = string(json)
+	x.Analyze(nil)
+	nextTxn++
+	return &x
 }

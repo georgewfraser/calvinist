@@ -61,6 +61,13 @@ func (k Key) Partition() int {
 	return int(sum % uint32(globals.P))
 }
 
+// Hash a key.
+func (k Key) Hash() uint32 {
+	hash := fnv.New32a()
+	hash.Write(k.Key)
+	return hash.Sum32()
+}
+
 // String representation of key.
 func (k Key) String() string {
 	return fmt.Sprintf("%d.%s", k.Table, pebble.DefaultComparer.Format(k.Key))
