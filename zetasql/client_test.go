@@ -30,6 +30,7 @@ func TestClient(t *testing.T) {
 	sql = zetasql.NewZetaSqlLocalServiceClient(conn)
 	t.Run("FormatSql", testFormatSqlRequest)
 	t.Run("Analyze", testAnalyze)
+	t.Run("Evaluate", testEvaluate)
 }
 
 func testFormatSqlRequest(t *testing.T) {
@@ -45,7 +46,7 @@ func testFormatSqlRequest(t *testing.T) {
 
 func testAnalyze(t *testing.T) {
 	var req zetasql.AnalyzeRequest
-	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: "select 1 from foo, bar where foo.id = bar.id"}
+	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: "select * from foo, bar where foo.id = bar.id"}
 	id := column("id", zetasql.TypeKind_TYPE_INT64)
 	foo := table("foo", id)
 	bar := table("bar", id)
@@ -55,6 +56,17 @@ func testAnalyze(t *testing.T) {
 		panic(err)
 	}
 	println(proto.MarshalTextString(resp))
+}
+
+func testEvaluate(t *testing.T) {
+	var req zetasql.EvaluateRequest
+	query := "1 + 1"
+	req.Sql = &query
+	resp, err := sql.Evaluate(context.Background(), &req)
+	if err != nil {
+		panic(err)
+	}
+	println(resp.String())
 }
 
 func catalog(tables ...*zetasql.SimpleTableProto) *zetasql.SimpleCatalogProto {
