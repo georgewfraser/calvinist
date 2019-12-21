@@ -57,7 +57,3 @@ func TestSimpleLocking(t *testing.T) {
 		t.Fatal(len(lm.ready))
 	}
 }
-
-func key(k string) txns.Key {
-	return txns.Key{Table: 1, Key: []byte(k)}
-}

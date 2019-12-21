@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/georgewfraser/calvinist/globals"
+	"github.com/georgewfraser/calvinist/locks"
 	"github.com/georgewfraser/calvinist/seq"
 	"github.com/georgewfraser/calvinist/store"
 	"github.com/georgewfraser/calvinist/timer"
@@ -17,6 +18,7 @@ type Scheduler struct {
 	local      store.Storage
 	partitions [globals.P]*rpc.Client
 	todo       chan *txns.Txn
+	locks      *locks.Manager
 }
 
 // NewScheduler creates a new scheduler.
@@ -26,6 +28,7 @@ func NewScheduler(partition int, since int64, local store.Storage, partitions [g
 	s.local = local
 	s.partitions = partitions
 	s.todo = make(chan *txns.Txn, globals.Concurrency)
+	s.locks = locks.NewManager(partition)
 	go s.readBatches(since)
 	return s
 }
@@ -52,15 +55,17 @@ func (s Scheduler) readRemoteBatch(since, until int64, i int) []*txns.Txn {
 	return part
 }
 
-// Execute the next transaction.
+// Execute the next transaction. This method is not thread-safe! It should be called repeatedly by a single thread per node.
 func (s Scheduler) Execute() {
 	x := <-s.todo
+	s.locks.Lock(x)
 	receive := s.requestRemoteReads(x)
 	rows := s.collectRemoteReads(receive, len(x.ReadSet))
 	writes, abort := x.Execute(snapshot(rows))
 	if !abort {
 		s.flushLocalWrites(writes)
 	}
+	s.locks.Release(x)
 }
 
 func (s Scheduler) requestRemoteReads(x *txns.Txn) chan txns.Row {
