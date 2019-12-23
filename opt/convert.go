@@ -6,7 +6,7 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-func convertAnyStmt(q *zetasql.AnyResolvedStatementProto) Expr {
+func convertAnyStmt(q *zetasql.AnyResolvedStatementProto) OperatorExpr {
 	switch node := q.Node.(type) {
 	case *zetasql.AnyResolvedStatementProto_ResolvedExplainStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedQueryStmtNode:
@@ -48,57 +48,22 @@ func convertAnyStmt(q *zetasql.AnyResolvedStatementProto) Expr {
 	panic(reflect.TypeOf(q.Node))
 }
 
-func convertQueryStmt(q *zetasql.ResolvedQueryStmtProto) Expr {
-	switch node := q.Query.Node.(type) {
-	case *zetasql.AnyResolvedScanProto_ResolvedSingleRowScanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedTableScanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedJoinScanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedArrayScanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedFilterScanNode:
-		return expr(LogicalFilter, convertExpr(node.ResolvedFilterScanNode.FilterExpr), convertResolvedScan(node.ResolvedFilterScanNode.InputScan))
-	case *zetasql.AnyResolvedScanProto_ResolvedSetOperationScanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedOrderByScanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedLimitOffsetScanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedWithRefScanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedAnalyticScanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedSampleScanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedProjectScanNode:
-		outputs := convertOutputColumnList(q.OutputColumnList)
-		exprs, input := convertProjectScan(node.ResolvedProjectScanNode)
-		return expr(LogicalProjection, outputs, exprs, input)
-	case *zetasql.AnyResolvedScanProto_ResolvedWithScanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedTvfscanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedRelationArgumentScanNode:
-	case *zetasql.AnyResolvedScanProto_ResolvedAggregateScanBaseNode:
-	}
-	panic(reflect.TypeOf(q.Query.Node))
+func convertQueryStmt(q *zetasql.ResolvedQueryStmtProto) OperatorExpr {
+	// OutputColumnsList is ignored because it doesn't impact the query plan
+	return convertResolvedScan(q.Query)
 }
 
-func convertOutputColumnList(cs []*zetasql.ResolvedOutputColumnProto) []interface{} {
-	var outputs []interface{}
-	for _, c := range cs {
-		outputs = append(outputs, columnName(c.Column))
-	}
-	return outputs
-}
-
-func convertProjectScan(q *zetasql.ResolvedProjectScanProto) (exprs []interface{}, input Expr) {
-	exprs = convertComputedColumnList(q.GetExprList())
-	input = convertResolvedScan(q.GetInputScan())
-	return
-}
-
-func convertResolvedScan(q *zetasql.AnyResolvedScanProto) Expr {
+func convertResolvedScan(q *zetasql.AnyResolvedScanProto) OperatorExpr {
 	switch node := q.Node.(type) {
 	case *zetasql.AnyResolvedScanProto_ResolvedSingleRowScanNode:
-		return expr(LogicalGet)
+		return expr(LogicalGet{})
 	case *zetasql.AnyResolvedScanProto_ResolvedTableScanNode:
-		return expr(LogicalGet, *node.ResolvedTableScanNode.Table.FullName)
+		return expr(LogicalGet{node.ResolvedTableScanNode.Table})
 	case *zetasql.AnyResolvedScanProto_ResolvedJoinScanNode:
 		return convertJoin(node.ResolvedJoinScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedArrayScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedFilterScanNode:
-		return expr(LogicalFilter, convertExpr(node.ResolvedFilterScanNode.FilterExpr), convertResolvedScan(node.ResolvedFilterScanNode.InputScan))
+		return expr(LogicalFilter{convertExpr(node.ResolvedFilterScanNode.FilterExpr)}, convertResolvedScan(node.ResolvedFilterScanNode.InputScan))
 	case *zetasql.AnyResolvedScanProto_ResolvedSetOperationScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedOrderByScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedLimitOffsetScanNode:
@@ -106,6 +71,7 @@ func convertResolvedScan(q *zetasql.AnyResolvedScanProto) Expr {
 	case *zetasql.AnyResolvedScanProto_ResolvedAnalyticScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedSampleScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedProjectScanNode:
+		return convertProjectScan(node.ResolvedProjectScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedWithScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedTvfscanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedRelationArgumentScanNode:
@@ -114,55 +80,60 @@ func convertResolvedScan(q *zetasql.AnyResolvedScanProto) Expr {
 	panic(reflect.TypeOf(q.Node))
 }
 
-func convertJoin(q *zetasql.ResolvedJoinScanProto) Expr {
+func convertProjectScan(q *zetasql.ResolvedProjectScanProto) OperatorExpr {
+	computed := make(map[int64]ScalarExpr)
+	for _, c := range q.ExprList {
+		computed[*c.Column.ColumnId] = convertExpr(c.Expr)
+	}
+	outputs := make([]Project, len(q.Parent.ColumnList))
+	for i, c := range q.Parent.ColumnList {
+		outputs[i] = Project{computed[*c.ColumnId], c}
+	}
+	input := convertResolvedScan(q.InputScan)
+	return expr(LogicalProjection{outputs}, input)
+}
+
+func convertJoin(q *zetasql.ResolvedJoinScanProto) OperatorExpr {
 	left := convertResolvedScan(q.LeftScan)
 	right := convertResolvedScan(q.RightScan)
-	join := expr(joinType(*q.JoinType), left, right)
+	join := expr(createCrossJoin(*q.JoinType), left, right)
 	if q.JoinExpr != nil {
-		join = expr(LogicalFilter, convertExpr(q.JoinExpr), join)
+		join = expr(LogicalFilter{convertExpr(q.JoinExpr)}, join)
 	}
 	return join
 }
 
-func joinType(t zetasql.ResolvedJoinScanEnums_JoinType) Operator {
+func createCrossJoin(t zetasql.ResolvedJoinScanEnums_JoinType) Operator {
 	switch t {
 	case zetasql.ResolvedJoinScanEnums_INNER:
-		return LogicalInnerJoin
+		return LogicalInnerJoin{}
 	case zetasql.ResolvedJoinScanEnums_LEFT:
-		return LogicalLeftJoin
+		return LogicalLeftJoin{}
 	case zetasql.ResolvedJoinScanEnums_RIGHT:
-		return LogicalRightJoin
+		return LogicalRightJoin{}
 	case zetasql.ResolvedJoinScanEnums_FULL:
-		return LogicalOuterJoin
+		return LogicalOuterJoin{}
 	default:
 		panic(t)
 	}
 }
 
-func convertComputedColumnList(cs []*zetasql.ResolvedComputedColumnProto) []interface{} {
-	var outputs []interface{}
-	for _, c := range cs {
-		outputs = append(outputs, convertExpr(c.GetExpr()), columnName(c.Column))
-	}
-	return outputs
-}
-
-func convertExprList(es []*zetasql.AnyResolvedExprProto) []interface{} {
-	var outputs []interface{}
+func convertExprList(es []*zetasql.AnyResolvedExprProto) []ScalarExpr {
+	var outputs []ScalarExpr
 	for _, e := range es {
 		outputs = append(outputs, convertExpr(e))
 	}
 	return outputs
 }
 
-func convertExpr(e *zetasql.AnyResolvedExprProto) interface{} {
+func convertExpr(e *zetasql.AnyResolvedExprProto) ScalarExpr {
 	switch node := e.Node.(type) {
 	case *zetasql.AnyResolvedExprProto_ResolvedLiteralNode:
 		return convertLiteral(node.ResolvedLiteralNode)
 	case *zetasql.AnyResolvedExprProto_ResolvedParameterNode:
 	case *zetasql.AnyResolvedExprProto_ResolvedExpressionColumnNode:
 	case *zetasql.AnyResolvedExprProto_ResolvedColumnRefNode:
-		return expr(Column, columnName(node.ResolvedColumnRefNode.Column))
+		return Column{node.ResolvedColumnRefNode.Column}
 	case *zetasql.AnyResolvedExprProto_ResolvedFunctionCallBaseNode:
 		return convertFunctionCall(node.ResolvedFunctionCallBaseNode)
 	case *zetasql.AnyResolvedExprProto_ResolvedCastNode:
@@ -180,7 +151,7 @@ func convertExpr(e *zetasql.AnyResolvedExprProto) interface{} {
 	panic(reflect.TypeOf(e.Node))
 }
 
-func convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBaseProto) Expr {
+func convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBaseProto) ScalarExpr {
 	switch node := e.Node.(type) {
 	case *zetasql.AnyResolvedFunctionCallBaseProto_ResolvedFunctionCallNode:
 		return convertScalarFunctionCall(node.ResolvedFunctionCallNode)
@@ -190,14 +161,11 @@ func convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBaseProto) Expr {
 	panic(reflect.TypeOf(e.Node))
 }
 
-func convertScalarFunctionCall(e *zetasql.ResolvedFunctionCallProto) Expr {
-	var args []interface{}
-	args = append(args, *e.Parent.Function.Name)
-	args = append(args, convertExprList(e.Parent.ArgumentList)...)
-	return expr(CallScalarFn, args...)
+func convertScalarFunctionCall(e *zetasql.ResolvedFunctionCallProto) ScalarExpr {
+	return CallFn{e.Parent.Function, convertExprList(e.Parent.ArgumentList)}
 }
 
-func convertNonScalarFunctionCall(e *zetasql.AnyResolvedNonScalarFunctionCallBaseProto) Expr {
+func convertNonScalarFunctionCall(e *zetasql.AnyResolvedNonScalarFunctionCallBaseProto) ScalarExpr {
 	// switch node := e.Node.(type) {
 	// case *zetasql.AnyResolvedNonScalarFunctionCallBaseProto_ResolvedAggregateFunctionCallNode:
 	// case *zetasql.AnyResolvedNonScalarFunctionCallBaseProto_ResolvedAnalyticFunctionCallNode:
@@ -205,30 +173,30 @@ func convertNonScalarFunctionCall(e *zetasql.AnyResolvedNonScalarFunctionCallBas
 	panic("TODO")
 }
 
-func convertLiteral(e *zetasql.ResolvedLiteralProto) interface{} {
+func convertLiteral(e *zetasql.ResolvedLiteralProto) ScalarExpr {
 	return convertValue(e.Value.Value)
 }
 
-func convertValue(e *zetasql.ValueProto) interface{} {
+func convertValue(e *zetasql.ValueProto) ScalarExpr {
 	switch node := e.Value.(type) {
 	case *zetasql.ValueProto_Int32Value:
-		return node.Int32Value
+		return Literal{node.Int32Value}
 	case *zetasql.ValueProto_Int64Value:
-		return node.Int64Value
+		return Literal{node.Int64Value}
 	case *zetasql.ValueProto_Uint32Value:
-		return node.Uint32Value
+		return Literal{node.Uint32Value}
 	case *zetasql.ValueProto_Uint64Value:
-		return node.Uint64Value
+		return Literal{node.Uint64Value}
 	case *zetasql.ValueProto_BoolValue:
-		return node.BoolValue
+		return Literal{node.BoolValue}
 	case *zetasql.ValueProto_FloatValue:
-		return node.FloatValue
+		return Literal{node.FloatValue}
 	case *zetasql.ValueProto_DoubleValue:
-		return node.DoubleValue
+		return Literal{node.DoubleValue}
 	case *zetasql.ValueProto_StringValue:
-		return node.StringValue
+		return Literal{node.StringValue}
 	case *zetasql.ValueProto_BytesValue:
-		return node.BytesValue
+		return Literal{node.BytesValue}
 	case *zetasql.ValueProto_DateValue:
 	case *zetasql.ValueProto_EnumValue:
 	case *zetasql.ValueProto_ArrayValue:
@@ -274,8 +242,4 @@ func convertType(t *zetasql.TypeProto) reflect.Type {
 	case zetasql.TypeKind_TYPE_NUMERIC:
 	}
 	panic(t.String())
-}
-
-func columnName(c *zetasql.ResolvedColumnProto) string {
-	return *c.TableName + "." + *c.Name
 }

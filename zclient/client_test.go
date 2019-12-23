@@ -34,7 +34,7 @@ func testFormatSqlRequest(t *testing.T) {
 
 func testAnalyze(t *testing.T) {
 	var req zetasql.AnalyzeRequest
-	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: "select * from customer, store where customer.store_id = store.store_id"}
+	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: "select customer_id, 'foo' as foo from customer"}
 	req.SimpleCatalog = zclient.AdventureWorks()
 	resp, err := sql.Analyze(context.Background(), &req)
 	if err != nil {
