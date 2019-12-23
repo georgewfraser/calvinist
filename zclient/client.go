@@ -1,9 +1,8 @@
-package zetasql_test
+package zclient
 
 import (
 	"context"
 	"log"
-	"testing"
 
 	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/container"
@@ -11,69 +10,49 @@ import (
 	"github.com/docker/docker/client"
 	"github.com/docker/go-connections/nat"
 	"github.com/georgewfraser/calvinist/zetasql"
-	"github.com/gogo/protobuf/proto"
 	"google.golang.org/grpc"
 )
 
-var sql zetasql.ZetaSqlLocalServiceClient
+func AdventureWorks() *zetasql.SimpleCatalogProto {
+	accountNumber := column("account_number", zetasql.TypeKind_TYPE_UINT64)
+	customerID := column("customer_id", zetasql.TypeKind_TYPE_UINT64)
+	firstName := column("first_name", zetasql.TypeKind_TYPE_STRING)
+	lastName := column("last_name", zetasql.TypeKind_TYPE_STRING)
+	modifiedDate := column("modified_date", zetasql.TypeKind_TYPE_TIMESTAMP)
+	name := column("name", zetasql.TypeKind_TYPE_STRING)
+	personID := column("person_id", zetasql.TypeKind_TYPE_UINT64)
+	storeID := column("store_id", zetasql.TypeKind_TYPE_UINT64)
 
-func TestClient(t *testing.T) {
+	customer := table("customer", customerID, personID, storeID, accountNumber, modifiedDate)
+	person := table("person", personID, firstName, lastName, modifiedDate)
+	store := table("store", storeID, name, modifiedDate)
+
+	return catalog(customer, person, store)
+}
+
+func MockZetaSql() (sql zetasql.ZetaSqlLocalServiceClient, cleanup func()) {
 	docker := dockerClient()
 	container := createZetaSqlServer(docker)
-	defer cleanupContainer(docker, container)
-	log.Print("connect to zetasql server")
 	conn, err := grpc.Dial("localhost:50051", grpc.WithInsecure(), grpc.WithBlock())
 	if err != nil {
 		panic(err)
 	}
-	defer conn.Close()
 	sql = zetasql.NewZetaSqlLocalServiceClient(conn)
-	t.Run("FormatSql", testFormatSqlRequest)
-	t.Run("Analyze", testAnalyze)
-	t.Run("Evaluate", testEvaluate)
-}
-
-func testFormatSqlRequest(t *testing.T) {
-	var req zetasql.FormatSqlRequest
-	query := "select 1 from foobar"
-	req.Sql = &query
-	resp, err := sql.FormatSql(context.Background(), &req)
-	if err != nil {
-		panic(err)
+	cleanup = func() {
+		cleanupContainer(docker, container)
+		conn.Close()
 	}
-	println(*resp.Sql)
-}
-
-func testAnalyze(t *testing.T) {
-	var req zetasql.AnalyzeRequest
-	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: "select * from foo, bar where foo.id = bar.id"}
-	id := column("id", zetasql.TypeKind_TYPE_INT64)
-	foo := table("foo", id)
-	bar := table("bar", id)
-	req.SimpleCatalog = catalog(foo, bar)
-	resp, err := sql.Analyze(context.Background(), &req)
-	if err != nil {
-		panic(err)
-	}
-	println(proto.MarshalTextString(resp))
-}
-
-func testEvaluate(t *testing.T) {
-	var req zetasql.EvaluateRequest
-	query := "1 + 1"
-	req.Sql = &query
-	resp, err := sql.Evaluate(context.Background(), &req)
-	if err != nil {
-		panic(err)
-	}
-	println(resp.String())
+	return
 }
 
 func catalog(tables ...*zetasql.SimpleTableProto) *zetasql.SimpleCatalogProto {
 	return &zetasql.SimpleCatalogProto{
 		Table: tables,
 		BuiltinFunctionOptions: &zetasql.ZetaSQLBuiltinFunctionOptionsProto{
-			IncludeFunctionIds: []zetasql.FunctionSignatureId{zetasql.FunctionSignatureId_FN_EQUAL},
+			IncludeFunctionIds: []zetasql.FunctionSignatureId{
+				zetasql.FunctionSignatureId_FN_EQUAL,
+				zetasql.FunctionSignatureId_FN_COUNT,
+			},
 		},
 	}
 }
