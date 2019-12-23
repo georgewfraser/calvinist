@@ -66,7 +66,9 @@ func convertResolvedScan(q *zetasql.AnyResolvedScanProto) OperatorExpr {
 		return expr(LogicalFilter{convertExpr(node.ResolvedFilterScanNode.FilterExpr)}, convertResolvedScan(node.ResolvedFilterScanNode.InputScan))
 	case *zetasql.AnyResolvedScanProto_ResolvedSetOperationScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedOrderByScanNode:
+		return convertOrderBy(node.ResolvedOrderByScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedLimitOffsetScanNode:
+		return convertLimitOffset(node.ResolvedLimitOffsetScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedWithRefScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedAnalyticScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedSampleScanNode:
@@ -80,6 +82,36 @@ func convertResolvedScan(q *zetasql.AnyResolvedScanProto) OperatorExpr {
 	panic(reflect.TypeOf(q.Node))
 }
 
+func convertOrderBy(q *zetasql.ResolvedOrderByScanProto) OperatorExpr {
+	order := convertOrderByList(q.OrderByItemList)
+	input := convertResolvedScan(q.InputScan)
+	sort := expr(LogicalSort{order}, input)
+	outputs := convertColumnList(q.Parent.ColumnList)
+	return expr(LogicalProjection{outputs}, sort)
+}
+
+func convertOrderByList(os []*zetasql.ResolvedOrderByItemProto) []OrderBy {
+	es := make([]OrderBy, len(os))
+	for i, o := range os {
+		// TODO collation, nulls first/last/unspecified
+		es[i] = OrderBy{
+			Column: o.ColumnRef.Column,
+			Desc:   *o.IsDescending,
+		}
+	}
+	return es
+}
+
+func convertLimitOffset(q *zetasql.ResolvedLimitOffsetScanProto) OperatorExpr {
+	limit := convertExpr(q.Limit)
+	offset := convertExpr(q.Offset)
+	if offset == nil {
+		offset = Literal{0}
+	}
+	input := convertResolvedScan(q.InputScan)
+	return expr(LogicalLimit{limit, offset}, input)
+}
+
 func convertProjectScan(q *zetasql.ResolvedProjectScanProto) OperatorExpr {
 	computed := make(map[int64]ScalarExpr)
 	for _, c := range q.ExprList {
@@ -91,6 +123,14 @@ func convertProjectScan(q *zetasql.ResolvedProjectScanProto) OperatorExpr {
 	}
 	input := convertResolvedScan(q.InputScan)
 	return expr(LogicalProjection{outputs}, input)
+}
+
+func convertColumnList(cs []*zetasql.ResolvedColumnProto) []Project {
+	outputs := make([]Project, len(cs))
+	for i, c := range cs {
+		outputs[i] = Project{nil, c}
+	}
+	return outputs
 }
 
 func convertJoin(q *zetasql.ResolvedJoinScanProto) OperatorExpr {
@@ -127,6 +167,9 @@ func convertExprList(es []*zetasql.AnyResolvedExprProto) []ScalarExpr {
 }
 
 func convertExpr(e *zetasql.AnyResolvedExprProto) ScalarExpr {
+	if e == nil {
+		return nil
+	}
 	switch node := e.Node.(type) {
 	case *zetasql.AnyResolvedExprProto_ResolvedLiteralNode:
 		return convertLiteral(node.ResolvedLiteralNode)

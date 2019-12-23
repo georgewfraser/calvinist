@@ -27,7 +27,7 @@ var convertTests = []struct{ query, expect string }{
 	},
 	{
 		query:  `select customer_id from customer where store_id = 1`,
-		expect: `(LogicalProjection customer.customer_id (LogicalFilter (ZetaSQL:$equal customer.store_id 0x1) (LogicalGet customer)))`,
+		expect: `(LogicalProjection customer.customer_id (LogicalFilter (ZetaSQL:$equal customer.store_id 1) (LogicalGet customer)))`,
 	},
 	{
 		query:  `select customer.customer_id, store.store_id from customer, store`,
@@ -48,6 +48,26 @@ var convertTests = []struct{ query, expect string }{
 	{
 		query:  `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
 		expect: `(LogicalProjection customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalOuterJoin (LogicalGet customer) (LogicalGet store))))`,
+	},
+	{
+		query:  `select customer_id from customer limit 100 offset 10`,
+		expect: `(LogicalLimit 100 10 (LogicalProjection customer.customer_id (LogicalGet customer)))`,
+	},
+	{
+		query:  `select customer_id from customer order by customer_id`,
+		expect: `(LogicalProjection customer.customer_id (LogicalSort customer.customer_id (LogicalGet customer)))`,
+	},
+	{
+		query:  `select customer_id from customer order by modified_date`,
+		expect: `(LogicalProjection customer.customer_id (LogicalSort customer.modified_date (LogicalGet customer)))`,
+	},
+	{
+		query:  `select customer_id from customer order by modified_date limit 100 offset 10`,
+		expect: `(LogicalLimit 100 10 (LogicalProjection customer.customer_id (LogicalSort customer.modified_date (LogicalGet customer))))`,
+	},
+	{
+		query:  `select customer_id from customer order by customer_id + 1`,
+		expect: `(LogicalProjection customer.customer_id (LogicalSort $orderby.$orderbycol1 (LogicalProjection customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date (ZetaSQL:$add customer.customer_id 0x1):$orderby.$orderbycol1 (LogicalGet customer))))`,
 	},
 }
 

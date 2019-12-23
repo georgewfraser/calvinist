@@ -49,12 +49,17 @@ func catalog(tables ...*zetasql.SimpleTableProto) *zetasql.SimpleCatalogProto {
 	return &zetasql.SimpleCatalogProto{
 		Table: tables,
 		BuiltinFunctionOptions: &zetasql.ZetaSQLBuiltinFunctionOptionsProto{
-			IncludeFunctionIds: []zetasql.FunctionSignatureId{
-				zetasql.FunctionSignatureId_FN_EQUAL,
-				zetasql.FunctionSignatureId_FN_COUNT,
-			},
+			IncludeFunctionIds: allFns(),
 		},
 	}
+}
+
+func allFns() []zetasql.FunctionSignatureId {
+	var fns []zetasql.FunctionSignatureId
+	for id := range zetasql.FunctionSignatureId_name {
+		fns = append(fns, zetasql.FunctionSignatureId(id))
+	}
+	return fns
 }
 
 func table(name string, columns ...*zetasql.SimpleColumnProto) *zetasql.SimpleTableProto {

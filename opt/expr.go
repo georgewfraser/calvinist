@@ -37,7 +37,7 @@ func (e CallFn) String() string {
 	s.WriteString(*e.Fn.Name)
 	for _, a := range e.Args {
 		s.WriteRune(' ')
-		s.WriteString(fmt.Sprintf("%v", a))
+		s.WriteString(a.String())
 	}
 	s.WriteRune(')')
 	return s.String()

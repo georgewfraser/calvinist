@@ -76,15 +76,33 @@ type LogicalOuterJoin struct {
 	abstractJoin
 }
 
+type LogicalLimit struct {
+	// Limit and Offset must by non-negative integers or query parameters
+	Limit, Offset ScalarExpr
+}
+
+type LogicalSort struct {
+	Order []OrderBy
+}
+
+type OrderBy struct {
+	Column *zetasql.ResolvedColumnProto
+	Desc   bool
+}
+
 func (LogicalGet) operatorNode()        {}
 func (LogicalFilter) operatorNode()     {}
 func (LogicalProjection) operatorNode() {}
 func (abstractJoin) operatorNode()      {}
+func (LogicalLimit) operatorNode()      {}
+func (LogicalSort) operatorNode()       {}
 
 func (LogicalGet) IsPhysical() bool        { return false }
 func (LogicalFilter) IsPhysical() bool     { return false }
 func (LogicalProjection) IsPhysical() bool { return false }
 func (abstractJoin) IsPhysical() bool      { return false }
+func (LogicalLimit) IsPhysical() bool      { return false }
+func (LogicalSort) IsPhysical() bool       { return false }
 
 func (op LogicalGet) String() string {
 	if op.Table == nil {
@@ -106,6 +124,22 @@ func (op LogicalInnerJoin) String() string { return exprsToString("LogicalInnerJ
 func (op LogicalLeftJoin) String() string  { return exprsToString("LogicalLeftJoin", op.Predicates) }
 func (op LogicalRightJoin) String() string { return exprsToString("LogicalRightJoin", op.Predicates) }
 func (op LogicalOuterJoin) String() string { return exprsToString("LogicalOuterJoin", op.Predicates) }
+func (op LogicalLimit) String() string     { return fmt.Sprintf("LogicalLimit %s %s", op.Limit, op.Offset) }
+func (op LogicalSort) String() string {
+	var s strings.Builder
+	s.WriteString("LogicalSort")
+	for _, o := range op.Order {
+		s.WriteRune(' ')
+		if o.Desc {
+			s.WriteRune('-')
+		}
+		s.WriteString(*o.Column.TableName)
+		s.WriteRune('.')
+		s.WriteString(*o.Column.Name)
+	}
+	return s.String()
+}
+
 func exprsToString(head string, predicates []ScalarExpr) string {
 	var s strings.Builder
 	s.WriteString(head)
