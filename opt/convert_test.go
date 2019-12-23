@@ -69,6 +69,14 @@ var convertTests = []struct{ query, expect string }{
 		query:  `select customer_id from customer order by customer_id + 1`,
 		expect: `(LogicalProjection customer.customer_id (LogicalSort $orderby.$orderbycol1 (LogicalProjection customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date (ZetaSQL:$add customer.customer_id 0x1):$orderby.$orderbycol1 (LogicalGet customer))))`,
 	},
+	{
+		query:  `select customer_id from (select customer_id from customer) as foo`,
+		expect: `(LogicalProjection customer.customer_id (LogicalProjection customer.customer_id (LogicalGet customer)))`,
+	},
+	{
+		query:  `with foo as (select customer_id from customer) select customer_id from foo`,
+		expect: `(LogicalProjection foo.customer_id (LogicalProjection customer.customer_id (LogicalGet customer)))`,
+	},
 }
 
 func TestConvert(t *testing.T) {
@@ -82,7 +90,8 @@ func TestConvert(t *testing.T) {
 		if err != nil {
 			panic(err)
 		}
-		expr := convertAnyStmt(resp.GetResolvedStatement())
+		var opt Optimizer
+		expr := opt.convertAnyStmt(resp.GetResolvedStatement())
 		actual := expr.String()
 		if actual != tt.expect {
 			t.Errorf("convertAnyStmt:\n\tinput\t\t%s\n\texpected\t%s\n\tactual\t\t%s", tt.query, tt.expect, actual)
