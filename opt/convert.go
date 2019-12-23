@@ -84,8 +84,29 @@ func (opt *Optimizer) convertAnyResolvedScan(q *zetasql.AnyResolvedScanProto) Op
 	case *zetasql.AnyResolvedScanProto_ResolvedTvfscanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedRelationArgumentScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedAggregateScanBaseNode:
+		pick := node.ResolvedAggregateScanBaseNode.Node
+		cast := pick.(*zetasql.AnyResolvedAggregateScanBaseProto_ResolvedAggregateScanNode)
+		return opt.convertAggregate(cast.ResolvedAggregateScanNode)
 	}
 	panic(reflect.TypeOf(q.Node))
+}
+
+func (opt *Optimizer) convertAggregate(q *zetasql.ResolvedAggregateScanProto) OperatorExpr {
+	input := opt.convertAnyResolvedScan(q.Parent.InputScan)
+	groupBy := opt.convertComputedColumnList(q.Parent.GroupByList)
+	aggregate := opt.convertComputedColumnList(q.Parent.AggregateList)
+	return expr(LogicalAggregate{groupBy, aggregate}, input)
+}
+
+func (opt *Optimizer) convertComputedColumnList(cs []*zetasql.ResolvedComputedColumnProto) []Project {
+	projects := make([]Project, len(cs))
+	for i, c := range cs {
+		projects[i] = Project{
+			Expr:   opt.convertExpr(c.Expr),
+			Column: c.Column,
+		}
+	}
+	return projects
 }
 
 func (opt *Optimizer) convertWith(q *zetasql.ResolvedWithScanProto) OperatorExpr {
@@ -235,11 +256,17 @@ func (opt *Optimizer) convertScalarFunctionCall(e *zetasql.ResolvedFunctionCallP
 }
 
 func (opt *Optimizer) convertNonScalarFunctionCall(e *zetasql.AnyResolvedNonScalarFunctionCallBaseProto) ScalarExpr {
-	// switch node := e.Node.(type) {
-	// case *zetasql.AnyResolvedNonScalarFunctionCallBaseProto_ResolvedAggregateFunctionCallNode:
-	// case *zetasql.AnyResolvedNonScalarFunctionCallBaseProto_ResolvedAnalyticFunctionCallNode:
-	// }
-	panic("TODO")
+	switch node := e.Node.(type) {
+	case *zetasql.AnyResolvedNonScalarFunctionCallBaseProto_ResolvedAggregateFunctionCallNode:
+		return opt.convertAggregateFunctionCall(node.ResolvedAggregateFunctionCallNode)
+	case *zetasql.AnyResolvedNonScalarFunctionCallBaseProto_ResolvedAnalyticFunctionCallNode:
+	}
+	panic(reflect.TypeOf(e.Node))
+}
+
+func (opt *Optimizer) convertAggregateFunctionCall(e *zetasql.ResolvedAggregateFunctionCallProto) ScalarExpr {
+	// TODO distinct, having {max/min}, order by, limit
+	return CallAggregateFn{e.Parent.Parent.Function, opt.convertExprList(e.Parent.Parent.ArgumentList)}
 }
 
 func (opt *Optimizer) convertLiteral(e *zetasql.ResolvedLiteralProto) ScalarExpr {

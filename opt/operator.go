@@ -76,6 +76,10 @@ type LogicalOuterJoin struct {
 	abstractJoin
 }
 
+type LogicalAggregate struct {
+	GroupBy, Aggregate []Project
+}
+
 type LogicalLimit struct {
 	// Limit and Offset must by non-negative integers or query parameters
 	Limit, Offset ScalarExpr
@@ -94,6 +98,7 @@ func (LogicalGet) operatorNode()        {}
 func (LogicalFilter) operatorNode()     {}
 func (LogicalProjection) operatorNode() {}
 func (abstractJoin) operatorNode()      {}
+func (LogicalAggregate) operatorNode()  {}
 func (LogicalLimit) operatorNode()      {}
 func (LogicalSort) operatorNode()       {}
 
@@ -101,6 +106,7 @@ func (LogicalGet) IsPhysical() bool        { return false }
 func (LogicalFilter) IsPhysical() bool     { return false }
 func (LogicalProjection) IsPhysical() bool { return false }
 func (abstractJoin) IsPhysical() bool      { return false }
+func (LogicalAggregate) IsPhysical() bool  { return false }
 func (LogicalLimit) IsPhysical() bool      { return false }
 func (LogicalSort) IsPhysical() bool       { return false }
 
@@ -112,19 +118,16 @@ func (op LogicalGet) String() string {
 }
 func (op LogicalFilter) String() string { return fmt.Sprintf("LogicalFilter %s", op.Predicate) }
 func (op LogicalProjection) String() string {
-	var s strings.Builder
-	s.WriteString("LogicalProjection")
-	for _, e := range op.Exprs {
-		s.WriteRune(' ')
-		s.WriteString(e.String())
-	}
-	return s.String()
+	return fmt.Sprintf("LogicalProjection%s", projectsToString(op.Exprs))
 }
 func (op LogicalInnerJoin) String() string { return exprsToString("LogicalInnerJoin", op.Predicates) }
 func (op LogicalLeftJoin) String() string  { return exprsToString("LogicalLeftJoin", op.Predicates) }
 func (op LogicalRightJoin) String() string { return exprsToString("LogicalRightJoin", op.Predicates) }
 func (op LogicalOuterJoin) String() string { return exprsToString("LogicalOuterJoin", op.Predicates) }
-func (op LogicalLimit) String() string     { return fmt.Sprintf("LogicalLimit %s %s", op.Limit, op.Offset) }
+func (op LogicalAggregate) String() string {
+	return fmt.Sprintf("LogicalAggregate%s%s", projectsToString(op.GroupBy), projectsToString(op.Aggregate))
+}
+func (op LogicalLimit) String() string { return fmt.Sprintf("LogicalLimit %s %s", op.Limit, op.Offset) }
 func (op LogicalSort) String() string {
 	var s strings.Builder
 	s.WriteString("LogicalSort")
@@ -140,6 +143,14 @@ func (op LogicalSort) String() string {
 	return s.String()
 }
 
+func projectsToString(projects []Project) string {
+	var s strings.Builder
+	for _, e := range projects {
+		s.WriteRune(' ')
+		s.WriteString(e.String())
+	}
+	return s.String()
+}
 func exprsToString(head string, predicates []ScalarExpr) string {
 	var s strings.Builder
 	s.WriteString(head)
@@ -163,7 +174,7 @@ func exprsToString(head string, predicates []ScalarExpr) string {
 	LogicalRightJoin
 	LogicalOuterJoin
 	LogicalSemiJoin
-	LogicalAggregateAndGroupBy
+	LogicalAggregate
 	LogicalInsert
 	LogicalInsertSelect
 	LogicalLimit

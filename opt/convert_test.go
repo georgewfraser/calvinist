@@ -77,6 +77,18 @@ var convertTests = []struct{ query, expect string }{
 		query:  `with foo as (select customer_id from customer) select customer_id from foo`,
 		expect: `(LogicalProjection foo.customer_id (LogicalProjection customer.customer_id (LogicalGet customer)))`,
 	},
+	{
+		query:  `select store_id from customer group by 1`,
+		expect: `(LogicalProjection $groupby.store_id (LogicalAggregate customer.store_id:$groupby.store_id (LogicalGet customer)))`,
+	},
+	{
+		query:  `select store_id from customer group by 1 having count(*) > 1`,
+		expect: `(LogicalProjection $groupby.store_id (LogicalFilter (ZetaSQL:$greater $aggregate.$agg1 1) (LogicalAggregate customer.store_id:$groupby.store_id (ZetaSQL:$count_star):$aggregate.$agg1 (LogicalGet customer))))`,
+	},
+	{
+		query:  `select distinct store_id from customer`,
+		expect: `(LogicalAggregate customer.store_id:$distinct.store_id (LogicalGet customer))`,
+	},
 }
 
 func TestConvert(t *testing.T) {
