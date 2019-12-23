@@ -102,7 +102,7 @@ func TestConvert(t *testing.T) {
 		if err != nil {
 			panic(err)
 		}
-		var opt Optimizer
+		var opt Converter
 		expr := opt.convertAnyStmt(resp.GetResolvedStatement())
 		actual := expr.String()
 		if actual != tt.expect {
