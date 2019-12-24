@@ -1,37 +1,84 @@
 package opt
 
 import (
+	"encoding/binary"
 	"fmt"
+	"hash"
 	"strings"
 
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
+type OperatorType int
+
+const (
+	LogicalGetType OperatorType = iota
+	LogicalQueryDerivedGetType
+	LogicalFilterType
+	LogicalProjectionType
+	LogicalDependentJoinType
+	LogicalMarkJoinType
+	LogicalSingleJoinType
+	LogicalInnerJoinType
+	LogicalLeftJoinType
+	LogicalRightJoinType
+	LogicalOuterJoinType
+	LogicalSemiJoinType
+	LogicalAggregateType
+	LogicalInsertType
+	LogicalInsertSelectType
+	LogicalLimitType
+	LogicalSortType
+	LogicalDeleteType
+	LogicalUpdateType
+
+	UpdateClauseType
+	TableFreeScanType
+	SeqScanType
+	IndexScanType
+	QueryDerivedScanType
+	OrderByType
+	LimitType
+	InnerNLJoinType
+	LeftNLJoinType
+	RightNLJoinType
+	OuterNLJoinType
+	InnerHashJoinType
+	LeftHashJoinType
+	RightHashJoinType
+	OuterHashJoinType
+	InsertType
+	InsertSelectType
+	DeleteType
+	UpdateType
+	HashGroupByType
+	SortGroupByType
+	AggregateType
+)
+
+type Operator interface {
+	operatorNode()
+	Hash(hash.Hash32)
+	Equal(Operator) bool
+	IsPhysical() bool
+	String() string
+}
+
 type OperatorExpr struct {
-	Op       Operator
-	Children []OperatorExpr
+	Op     Operator
+	Inputs []OperatorExpr
 }
 
 func (t OperatorExpr) String() string {
 	var s strings.Builder
 	s.WriteRune('(')
 	s.WriteString(t.Op.String())
-	for _, c := range t.Children {
+	for _, c := range t.Inputs {
 		s.WriteRune(' ')
 		s.WriteString(c.String())
 	}
 	s.WriteRune(')')
 	return s.String()
-}
-
-func expr(op Operator, children ...OperatorExpr) OperatorExpr {
-	return OperatorExpr{op, children}
-}
-
-type Operator interface {
-	operatorNode()
-	IsPhysical() bool
-	String() string
 }
 
 type LogicalGet struct {
@@ -102,6 +149,170 @@ func (LogicalAggregate) operatorNode()  {}
 func (LogicalLimit) operatorNode()      {}
 func (LogicalSort) operatorNode()       {}
 
+// TODO hashes don't reflect identity of operators
+
+func (op LogicalGet) Hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, LogicalGetType)
+	if op.Table != nil {
+		binary.Write(h, binary.LittleEndian, *op.Table.SerializationId)
+	}
+}
+func (op LogicalFilter) Hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, LogicalFilterType)
+	op.Predicate.Hash(h)
+}
+func (op LogicalProjection) Hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, LogicalProjectionType)
+	for _, e := range op.Exprs {
+		e.Hash(h)
+	}
+}
+func (p Project) Hash(h hash.Hash32) {
+	if p.Expr != nil {
+		p.Expr.Hash(h)
+	}
+	binary.Write(h, binary.LittleEndian, *p.Column.ColumnId)
+}
+func (op LogicalInnerJoin) Hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, LogicalInnerJoinType)
+	hashJoin(op.abstractJoin, h)
+}
+func (op LogicalLeftJoin) Hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, LogicalLeftJoinType)
+	hashJoin(op.abstractJoin, h)
+}
+func (op LogicalRightJoin) Hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, LogicalRightJoinType)
+	hashJoin(op.abstractJoin, h)
+}
+func (op LogicalOuterJoin) Hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, LogicalOuterJoinType)
+	hashJoin(op.abstractJoin, h)
+}
+func hashJoin(op abstractJoin, h hash.Hash32) {
+	for _, p := range op.Predicates {
+		p.Hash(h)
+	}
+}
+func (op LogicalAggregate) Hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, LogicalAggregateType)
+	for _, p := range op.GroupBy {
+		p.Hash(h)
+	}
+	for _, p := range op.Aggregate {
+		p.Hash(h)
+	}
+}
+func (op LogicalLimit) Hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, LogicalLimitType)
+	op.Limit.Hash(h)
+	op.Offset.Hash(h)
+}
+func (op LogicalSort) Hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, LogicalSortType)
+	for _, o := range op.Order {
+		o.Hash(h)
+	}
+}
+func (o OrderBy) Hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, *o.Column.ColumnId)
+	binary.Write(h, binary.LittleEndian, o.Desc)
+}
+
+func (left LogicalGet) Equal(right Operator) bool {
+	if right, ok := right.(LogicalGet); ok {
+		return equalTable(left.Table, right.Table)
+	}
+	return false
+}
+func equalTable(left, right *zetasql.TableRefProto) bool {
+	if left == nil || right == nil {
+		return (left == nil) == (right == nil)
+	}
+	return *left.SerializationId == *right.SerializationId
+}
+func (left LogicalFilter) Equal(right Operator) bool {
+	if right, ok := right.(LogicalFilter); ok {
+		return left.Predicate.Equal(right.Predicate)
+	}
+	return false
+}
+func (left LogicalProjection) Equal(right Operator) bool {
+	if right, ok := right.(LogicalProjection); ok {
+		return equalProjects(left.Exprs, right.Exprs)
+	}
+	return false
+}
+func equalProjects(left, right []Project) bool {
+	for i := range left {
+		if !left[i].Equal(right[i]) {
+			return false
+		}
+	}
+	return true
+}
+func (left Project) Equal(right Project) bool {
+	return *left.Column.ColumnId == *right.Column.ColumnId && left.Expr.Equal(right.Expr)
+}
+func (left LogicalInnerJoin) Equal(right Operator) bool {
+	if right, ok := right.(LogicalInnerJoin); ok {
+		return equalJoin(left.abstractJoin, right.abstractJoin)
+	}
+	return false
+}
+func (left LogicalLeftJoin) Equal(right Operator) bool {
+	if right, ok := right.(LogicalLeftJoin); ok {
+		return equalJoin(left.abstractJoin, right.abstractJoin)
+	}
+	return false
+}
+func (left LogicalRightJoin) Equal(right Operator) bool {
+	if right, ok := right.(LogicalRightJoin); ok {
+		return equalJoin(left.abstractJoin, right.abstractJoin)
+	}
+	return false
+}
+func (left LogicalOuterJoin) Equal(right Operator) bool {
+	if right, ok := right.(LogicalOuterJoin); ok {
+		return equalJoin(left.abstractJoin, right.abstractJoin)
+	}
+	return false
+}
+func equalJoin(left, right abstractJoin) bool {
+	for i := range left.Predicates {
+		if !left.Predicates[i].Equal(right.Predicates[i]) {
+			return false
+		}
+	}
+	return true
+}
+func (left LogicalAggregate) Equal(right Operator) bool {
+	if right, ok := right.(LogicalAggregate); ok {
+		return equalProjects(left.GroupBy, right.GroupBy) && equalProjects(left.Aggregate, right.Aggregate)
+	}
+	return false
+}
+func (left LogicalLimit) Equal(right Operator) bool {
+	if right, ok := right.(LogicalLimit); ok {
+		return left.Limit.Equal(right.Limit) && left.Offset.Equal(right.Offset)
+	}
+	return false
+}
+func (left LogicalSort) Equal(right Operator) bool {
+	if right, ok := right.(LogicalSort); ok {
+		for i := range left.Order {
+			if !left.Order[i].Equal(right.Order[i]) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+func (left OrderBy) Equal(right OrderBy) bool {
+	return *left.Column.ColumnId == *right.Column.ColumnId && left.Desc == right.Desc
+}
+
 func (LogicalGet) IsPhysical() bool        { return false }
 func (LogicalFilter) IsPhysical() bool     { return false }
 func (LogicalProjection) IsPhysical() bool { return false }
@@ -161,46 +372,6 @@ func exprsToString(head string, predicates []ScalarExpr) string {
 	return s.String()
 }
 
-/*
-	LogicalGet
-	LogicalQueryDerivedGet
-	LogicalFilter
-	LogicalProjection
-	LogicalDependentJoin
-	LogicalMarkJoin
-	LogicalSingleJoin
-	LogicalInnerJoin
-	LogicalLeftJoin
-	LogicalRightJoin
-	LogicalOuterJoin
-	LogicalSemiJoin
-	LogicalAggregate
-	LogicalInsert
-	LogicalInsertSelect
-	LogicalLimit
-	LogicalDelete
-	LogicalUpdate
-
-	UpdateClause
-	TableFreeScan
-	SeqScan
-	IndexScan
-	QueryDerivedScan
-	OrderBy
-	Limit
-	InnerNLJoin
-	LeftNLJoin
-	RightNLJoin
-	OuterNLJoin
-	InnerHashJoin
-	LeftHashJoin
-	RightHashJoin
-	OuterHashJoin
-	Insert
-	InsertSelect
-	Delete
-	Update
-	HashGroupBy
-	SortGroupBy
-	Aggregate
-*/
+func expr(op Operator, children ...OperatorExpr) OperatorExpr {
+	return OperatorExpr{op, children}
+}

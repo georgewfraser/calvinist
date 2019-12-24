@@ -1,0 +1,71 @@
+package opt
+
+import (
+	"encoding/binary"
+	"hash"
+)
+
+// M_EXPR is a compact form of EXPR which utilizes sharing.  Inputs are
+// GROUPs instead of EXPRs, so the M_EXPR embodies several EXPRs.
+// All searching is done with M_EXPRs, so each contains lots of state.
+type multiExpr struct {
+	op      Operator
+	inputs  []groupID
+	groupID groupID
+}
+
+func (m *multiExpr) hash(h hash.Hash32) {
+	m.op.Hash(h)
+	for _, i := range m.inputs {
+		binary.Write(h, binary.LittleEndian, int(i))
+	}
+}
+
+func (m *multiExpr) equal(n *multiExpr) bool {
+	if !m.op.Equal(n.op) {
+		return false
+	}
+	if len(m.inputs) != len(n.inputs) {
+		return false
+	}
+	for i := range m.inputs {
+		if m.inputs[i] != n.inputs[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// The main problem, and its subproblems, consist of
+// a search to find the cheapest MultiExpression in a GROUP,
+// satisfying some context.
+//
+// A GROUP includes a collection of logically equivalent M_EXPR's.
+// The GROUP also contains logical properties shared by all M_EXPR's
+// in the group.
+//
+// A GROUP also contains a winner's circle consisting of winners from
+// previous searches of the GROUP.  Note that each search may of the
+// GROUP may have different contexts and thus different winners.
+//
+// A GROUP can also be thought of as a temporary collection, or
+// subquery, in a computation of the main query.
+//
+// We assume the following three conditions are equivalent:
+// (1) There is a winner (maybe with null *plan) for some property, with done==true
+// (2) The group contains all possible logical and physical expressions except for
+// 	enforcers
+// (3) The bit "optimized" is turned on.
+//
+// And any of these imply:
+// (4) For any property P, the cheapest plan for property P is either in G or
+//     is an enforcer for P
+//
+// The truth of the above assumptions depend on whether we fire all
+// applicable rules when the property is ANY.
+type group struct {
+	groupID           groupID
+	logical, physical []multiExpr
+}
+
+type groupID int
