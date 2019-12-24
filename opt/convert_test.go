@@ -89,6 +89,30 @@ var convertTests = []struct{ query, expect string }{
 		query:  `select distinct store_id from customer`,
 		expect: `(LogicalAggregate customer.store_id:$distinct.store_id (LogicalGet customer))`,
 	},
+	{
+		query:  `select first_name from person where person_id in (select person_id from customer)`,
+		expect: `(LogicalProjection person.first_name (LogicalFilter (In person.person_id [] (LogicalProjection customer.person_id (LogicalGet customer))) (LogicalGet person)))`,
+	},
+	{
+		query:  `select first_name from person where person_id not in (select person_id from customer)`,
+		expect: `(LogicalProjection person.first_name (LogicalFilter (ZetaSQL:$not (In person.person_id [] (LogicalProjection customer.person_id (LogicalGet customer)))) (LogicalGet person)))`,
+	},
+	{
+		query:  `select first_name from person where exists (select person_id from customer where customer.person_id = person.person_id)`,
+		expect: `(LogicalProjection person.first_name (LogicalFilter (Exists [person.person_id] (LogicalProjection customer.person_id (LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id) (LogicalGet customer)))) (LogicalGet person)))`,
+	},
+	{
+		query:  `select first_name from person where not exists (select person_id from customer where customer.person_id = person.person_id)`,
+		expect: `(LogicalProjection person.first_name (LogicalFilter (ZetaSQL:$not (Exists [person.person_id] (LogicalProjection customer.person_id (LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id) (LogicalGet customer))))) (LogicalGet person)))`,
+	},
+	{
+		query:  `select array(select person_id from person) as ids`,
+		expect: `(LogicalProjection (Array [] (LogicalProjection person.person_id (LogicalGet person))):$query.ids (LogicalGet))`,
+	},
+	{
+		query:  `select array(select person_id from customer where customer.store_id = store.store_id) as ids from store`,
+		expect: `(LogicalProjection (Array [store.store_id] (LogicalProjection customer.person_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalGet customer)))):$query.ids (LogicalGet store))`,
+	},
 }
 
 func TestConvert(t *testing.T) {

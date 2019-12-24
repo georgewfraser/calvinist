@@ -69,11 +69,33 @@ type OperatorExpr struct {
 	Inputs []OperatorExpr
 }
 
-func (t OperatorExpr) String() string {
+func (op OperatorExpr) Hash(h hash.Hash32) {
+	op.Op.Hash(h)
+	for _, in := range op.Inputs {
+		in.Hash(h)
+	}
+}
+
+func (left OperatorExpr) Equal(right OperatorExpr) bool {
+	if !left.Op.Equal(right.Op) {
+		return false
+	}
+	if len(left.Inputs) != len(right.Inputs) {
+		return false
+	}
+	for i := range left.Inputs {
+		if !left.Inputs[i].Equal(right.Inputs[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func (op OperatorExpr) String() string {
 	var s strings.Builder
 	s.WriteRune('(')
-	s.WriteString(t.Op.String())
-	for _, c := range t.Inputs {
+	s.WriteString(op.Op.String())
+	for _, c := range op.Inputs {
 		s.WriteRune(' ')
 		s.WriteString(c.String())
 	}
@@ -227,7 +249,7 @@ func (left LogicalGet) Equal(right Operator) bool {
 }
 func equalTable(left, right *zetasql.TableRefProto) bool {
 	if left == nil || right == nil {
-		return (left == nil) == (right == nil)
+		return (left == nil) && (right == nil)
 	}
 	return *left.SerializationId == *right.SerializationId
 }
@@ -244,6 +266,9 @@ func (left LogicalProjection) Equal(right Operator) bool {
 	return false
 }
 func equalProjects(left, right []Project) bool {
+	if len(left) != len(right) {
+		return false
+	}
 	for i := range left {
 		if !left[i].Equal(right[i]) {
 			return false
@@ -279,6 +304,9 @@ func (left LogicalOuterJoin) Equal(right Operator) bool {
 	return false
 }
 func equalJoin(left, right abstractJoin) bool {
+	if len(left.Predicates) != len(right.Predicates) {
+		return false
+	}
 	for i := range left.Predicates {
 		if !left.Predicates[i].Equal(right.Predicates[i]) {
 			return false
@@ -300,6 +328,9 @@ func (left LogicalLimit) Equal(right Operator) bool {
 }
 func (left LogicalSort) Equal(right Operator) bool {
 	if right, ok := right.(LogicalSort); ok {
+		if len(left.Order) != len(right.Order) {
+			return false
+		}
 		for i := range left.Order {
 			if !left.Order[i].Equal(right.Order[i]) {
 				return false

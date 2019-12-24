@@ -232,6 +232,7 @@ func (conv *Converter) convertExpr(e *zetasql.AnyResolvedExprProto) ScalarExpr {
 	case *zetasql.AnyResolvedExprProto_ResolvedGetStructFieldNode:
 	case *zetasql.AnyResolvedExprProto_ResolvedGetProtoFieldNode:
 	case *zetasql.AnyResolvedExprProto_ResolvedSubqueryExprNode:
+		return conv.convertSubqueryExpr(node.ResolvedSubqueryExprNode)
 	case *zetasql.AnyResolvedExprProto_ResolvedDmldefaultNode:
 	case *zetasql.AnyResolvedExprProto_ResolvedArgumentRefNode:
 	case *zetasql.AnyResolvedExprProto_ResolvedConstantNode:
@@ -301,6 +302,27 @@ func (conv *Converter) convertNonScalarFunctionCall(e *zetasql.AnyResolvedNonSca
 func (conv *Converter) convertAggregateFunctionCall(e *zetasql.ResolvedAggregateFunctionCallProto) ScalarExpr {
 	// TODO distinct, having {max/min}, order by, limit
 	return CallAggregateFn{e.Parent.Parent.Function, conv.convertExprList(e.Parent.Parent.ArgumentList)}
+}
+
+func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto) ScalarExpr {
+	ty := subqueryType(e.SubqueryType)
+	input := conv.convertAnyResolvedScan(e.Subquery)
+	return Subquery{ty, conv.convertExpr(e.InExpr), e.ParameterList, input}
+}
+
+func subqueryType(t *zetasql.ResolvedSubqueryExprEnums_SubqueryType) SubqueryType {
+	switch *t {
+	case zetasql.ResolvedSubqueryExprEnums_SCALAR:
+		return SubqueryScalar
+	case zetasql.ResolvedSubqueryExprEnums_ARRAY:
+		return SubqueryArray
+	case zetasql.ResolvedSubqueryExprEnums_EXISTS:
+		return SubqueryExists
+	case zetasql.ResolvedSubqueryExprEnums_IN:
+		return SubqueryIn
+	default:
+		panic(*t)
+	}
 }
 
 func (conv *Converter) convertType(t *zetasql.TypeProto) reflect.Type {
