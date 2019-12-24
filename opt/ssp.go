@@ -24,35 +24,61 @@ import (
 // Space is represented compactly, by what we call a Multi-expression
 // (class M_EXPR).  A solution in the search space can also be represented in
 // more detail by an expression (class EXPR).
-type SSP struct {
-	known [knownTableSize]*multiExpr
-	count groupID
+type sspace struct {
+	logicalExprs [knownTableSize]*multiExpr
+	groups       []*group
 }
 
 const knownTableSize = 1 << 15
 
-func (s *SSP) copyIn(expr OperatorExpr) *multiExpr {
+func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
+	mexpr := ss.makeMultiExpr(expr)
+	dup := ss.internLogicalExpr(mexpr)
+	if dup != nil {
+		return dup
+	}
+	// If expr is a physical expr, or this is the first time we have encountered expr, create a new group
+	var g group
+	g.id = groupID(len(ss.groups))
+	g.add(mexpr)
+	ss.groups = append(ss.groups, &g)
+	return mexpr
+}
+
+func (ss *sspace) addToGroup(expr OperatorExpr, parent groupID) *multiExpr {
+	mexpr := ss.makeMultiExpr(expr)
+	dup := ss.internLogicalExpr(mexpr)
+	if dup != nil {
+		return dup
+	}
+	// If expr is a physical expr, or this is the first time we have encountered expr, add it to existing group
+	ss.groups[parent].add(mexpr)
+	return mexpr
+}
+
+func (ss *sspace) makeMultiExpr(expr OperatorExpr) *multiExpr {
 	var mexpr multiExpr
 	mexpr.op = expr.Op
 	mexpr.inputs = make([]groupID, len(expr.Inputs))
 	for i, child := range expr.Inputs {
-		mexpr.inputs[i] = s.copyIn(child).groupID
+		mexpr.inputs[i] = ss.newGroup(child).parent
 	}
-	return s.putIfAbsent(&mexpr)
+	return &mexpr
 }
 
-func (s *SSP) putIfAbsent(mexpr *multiExpr) *multiExpr {
+func (ss *sspace) internLogicalExpr(mexpr *multiExpr) *multiExpr {
+	if mexpr.op.IsPhysical() {
+		return mexpr
+	}
 	h := fnv.New32()
 	mexpr.hash(h)
 	i := h.Sum32() % knownTableSize
-	for s.known[i] != nil {
-		if s.known[i].equal(mexpr) {
-			return s.known[i]
+	for ss.logicalExprs[i] != nil {
+		if ss.logicalExprs[i].equal(mexpr) {
+			return ss.logicalExprs[i]
 		}
 		i = (i + 1) % knownTableSize
 	}
-	mexpr.groupID = s.count
-	s.count++
-	s.known[i] = mexpr
-	return mexpr
+	ss.logicalExprs[i] = mexpr
+	return nil
 }

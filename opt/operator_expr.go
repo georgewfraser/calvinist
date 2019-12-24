@@ -12,7 +12,9 @@ import (
 type OperatorType int
 
 const (
-	LogicalGetType OperatorType = iota
+	LeafType OperatorType = iota
+
+	LogicalGetType
 	LogicalQueryDerivedGetType
 	LogicalFilterType
 	LogicalProjectionType
@@ -58,6 +60,7 @@ const (
 
 type Operator interface {
 	operatorNode()
+	Type() OperatorType
 	Hash(hash.Hash32)
 	Equal(Operator) bool
 	IsPhysical() bool
@@ -101,6 +104,10 @@ func (op OperatorExpr) String() string {
 	}
 	s.WriteRune(')')
 	return s.String()
+}
+
+type Leaf struct {
+	gid groupID
 }
 
 type LogicalGet struct {
@@ -163,6 +170,7 @@ type OrderBy struct {
 	Desc   bool
 }
 
+func (Leaf) operatorNode()              {}
 func (LogicalGet) operatorNode()        {}
 func (LogicalFilter) operatorNode()     {}
 func (LogicalProjection) operatorNode() {}
@@ -171,8 +179,21 @@ func (LogicalAggregate) operatorNode()  {}
 func (LogicalLimit) operatorNode()      {}
 func (LogicalSort) operatorNode()       {}
 
-// TODO hashes don't reflect identity of operators
+func (Leaf) Type() OperatorType              { return LeafType }
+func (LogicalGet) Type() OperatorType        { return LogicalGetType }
+func (LogicalFilter) Type() OperatorType     { return LogicalFilterType }
+func (LogicalProjection) Type() OperatorType { return LogicalProjectionType }
+func (LogicalInnerJoin) Type() OperatorType  { return LogicalInnerJoinType }
+func (LogicalLeftJoin) Type() OperatorType   { return LogicalLeftJoinType }
+func (LogicalRightJoin) Type() OperatorType  { return LogicalRightJoinType }
+func (LogicalOuterJoin) Type() OperatorType  { return LogicalOuterJoinType }
+func (LogicalAggregate) Type() OperatorType  { return LogicalAggregateType }
+func (LogicalLimit) Type() OperatorType      { return LogicalLimitType }
+func (LogicalSort) Type() OperatorType       { return LogicalSortType }
 
+func (op Leaf) Hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, LeafType)
+}
 func (op LogicalGet) Hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, LogicalGetType)
 	if op.Table != nil {
@@ -241,6 +262,10 @@ func (o OrderBy) Hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, o.Desc)
 }
 
+func (left Leaf) Equal(right Operator) bool {
+	_, ok := right.(Leaf)
+	return ok
+}
 func (left LogicalGet) Equal(right Operator) bool {
 	if right, ok := right.(LogicalGet); ok {
 		return equalTable(left.Table, right.Table)
@@ -344,6 +369,7 @@ func (left OrderBy) Equal(right OrderBy) bool {
 	return *left.Column.ColumnId == *right.Column.ColumnId && left.Desc == right.Desc
 }
 
+func (Leaf) IsPhysical() bool              { return false }
 func (LogicalGet) IsPhysical() bool        { return false }
 func (LogicalFilter) IsPhysical() bool     { return false }
 func (LogicalProjection) IsPhysical() bool { return false }
@@ -352,6 +378,9 @@ func (LogicalAggregate) IsPhysical() bool  { return false }
 func (LogicalLimit) IsPhysical() bool      { return false }
 func (LogicalSort) IsPhysical() bool       { return false }
 
+func (op Leaf) String() string {
+	return "(Leaf)"
+}
 func (op LogicalGet) String() string {
 	if op.Table == nil {
 		return "LogicalGet"
@@ -403,6 +432,6 @@ func exprsToString(head string, predicates []ScalarExpr) string {
 	return s.String()
 }
 
-func expr(op Operator, children ...OperatorExpr) OperatorExpr {
+func makeExpr(op Operator, children ...OperatorExpr) OperatorExpr {
 	return OperatorExpr{op, children}
 }

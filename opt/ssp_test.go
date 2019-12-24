@@ -7,53 +7,53 @@ import (
 )
 
 func TestCopyInSame(t *testing.T) {
-	var ssp SSP
+	var ssp sspace
 	// (LogicalGet)
-	a := ssp.copyIn(expr(LogicalGet{}))
-	b := ssp.copyIn(expr(LogicalGet{}))
-	if a.groupID != b.groupID {
-		t.Error(a.groupID, b.groupID)
+	a := ssp.newGroup(makeExpr(LogicalGet{}))
+	b := ssp.newGroup(makeExpr(LogicalGet{}))
+	if a.parent != b.parent {
+		t.Error(a.parent, b.parent)
 	}
-	if ssp.count != 1 {
-		t.Error(ssp.count)
+	if len(ssp.groups) != 1 {
+		t.Error(len(ssp.groups))
 	}
 	// (LogicalGet 1)
 	var t1, t2 zetasql.TableRefProto
 	var p1, p2 int64 = 1, 1
 	t1.SerializationId = &p1
 	t2.SerializationId = &p2
-	a = ssp.copyIn(expr(LogicalGet{&t1}))
-	b = ssp.copyIn(expr(LogicalGet{&t2}))
-	if a.groupID != b.groupID {
-		t.Error(a.groupID, b.groupID)
+	a = ssp.newGroup(makeExpr(LogicalGet{&t1}))
+	b = ssp.newGroup(makeExpr(LogicalGet{&t2}))
+	if a.parent != b.parent {
+		t.Error(a.parent, b.parent)
 	}
-	if ssp.count != 2 {
-		t.Error(ssp.count)
+	if len(ssp.groups) != 2 {
+		t.Error(len(ssp.groups))
 	}
 	// (LogicalProjection (LogicalGet 1))
-	a = ssp.copyIn(expr(LogicalProjection{}, expr(LogicalGet{&t1})))
-	b = ssp.copyIn(expr(LogicalProjection{}, expr(LogicalGet{&t2})))
-	if a.groupID != b.groupID {
-		t.Error(a.groupID, b.groupID)
+	a = ssp.newGroup(makeExpr(LogicalProjection{}, makeExpr(LogicalGet{&t1})))
+	b = ssp.newGroup(makeExpr(LogicalProjection{}, makeExpr(LogicalGet{&t2})))
+	if a.parent != b.parent {
+		t.Error(a.parent, b.parent)
 	}
-	if ssp.count != 3 {
-		t.Error(ssp.count)
+	if len(ssp.groups) != 3 {
+		t.Error(len(ssp.groups))
 	}
 }
 
 func TestCopyInDifferent(t *testing.T) {
-	var ssp SSP
+	var ssp sspace
 	// (LogicalProjection (LogicalGet 1)) <> (LogicalProjection (LogicalGet 2))
 	var t1, t2 zetasql.TableRefProto
 	var p1, p2 int64 = 1, 2
 	t1.SerializationId = &p1
 	t2.SerializationId = &p2
-	a := ssp.copyIn(expr(LogicalGet{&t1}))
-	b := ssp.copyIn(expr(LogicalGet{&t2}))
-	if a.groupID == b.groupID {
-		t.Error(a.groupID, b.groupID)
+	a := ssp.newGroup(makeExpr(LogicalGet{&t1}))
+	b := ssp.newGroup(makeExpr(LogicalGet{&t2}))
+	if a.parent == b.parent {
+		t.Error(a.parent, b.parent)
 	}
-	if ssp.count != 2 {
-		t.Error(ssp.count)
+	if len(ssp.groups) != 2 {
+		t.Error(len(ssp.groups))
 	}
 }

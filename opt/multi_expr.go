@@ -9,15 +9,15 @@ import (
 // GROUPs instead of EXPRs, so the M_EXPR embodies several EXPRs.
 // All searching is done with M_EXPRs, so each contains lots of state.
 type multiExpr struct {
-	op      Operator
-	inputs  []groupID
-	groupID groupID
+	op     Operator
+	inputs []groupID
+	parent groupID
 }
 
 func (m *multiExpr) hash(h hash.Hash32) {
 	m.op.Hash(h)
-	for _, i := range m.inputs {
-		binary.Write(h, binary.LittleEndian, int(i))
+	for _, gid := range m.inputs {
+		binary.Write(h, binary.LittleEndian, gid)
 	}
 }
 
@@ -64,8 +64,17 @@ func (m *multiExpr) equal(n *multiExpr) bool {
 // The truth of the above assumptions depend on whether we fire all
 // applicable rules when the property is ANY.
 type group struct {
-	groupID           groupID
-	logical, physical []multiExpr
+	id                groupID
+	logical, physical []*multiExpr
 }
 
 type groupID int
+
+func (g *group) add(mexpr *multiExpr) {
+	mexpr.parent = g.id
+	if mexpr.op.IsPhysical() {
+		g.physical = append(g.physical, mexpr)
+	} else {
+		g.logical = append(g.logical, mexpr)
+	}
+}
