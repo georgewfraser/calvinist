@@ -59,6 +59,7 @@ func (s Scheduler) readRemoteBatch(since, until int64, i int) []*txns.Txn {
 func (s Scheduler) Execute() {
 	x := <-s.todo
 	s.locks.Lock(x)
+	// TODO read needs to block until locks for x have been acquired
 	receive := s.requestRemoteReads(x)
 	rows := s.collectRemoteReads(receive, len(x.ReadSet))
 	writes, abort := x.Execute(snapshot(rows))
@@ -90,6 +91,7 @@ func (s Scheduler) collectRemoteReads(receive chan txns.Row, n int) []txns.Row {
 	return rows
 }
 
+// TODO we don't need to buffer reads and writes under pessimistic concurrency control, we can just directly
 func (s Scheduler) flushLocalWrites(writes []txns.Row) {
 	for _, row := range writes {
 		if row.Key.Partition() == s.partition {
