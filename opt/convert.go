@@ -102,18 +102,20 @@ func (conv *Converter) convertJoin(q *zetasql.ResolvedJoinScanProto) OperatorExp
 }
 
 func createCrossJoin(t zetasql.ResolvedJoinScanEnums_JoinType) Operator {
+	var j JoinType
 	switch t {
 	case zetasql.ResolvedJoinScanEnums_INNER:
-		return LogicalInnerJoin{}
+		j = InnerJoinType
 	case zetasql.ResolvedJoinScanEnums_LEFT:
-		return LogicalLeftJoin{}
+		j = LeftJoinType
 	case zetasql.ResolvedJoinScanEnums_RIGHT:
-		return LogicalRightJoin{}
+		j = RightJoinType
 	case zetasql.ResolvedJoinScanEnums_FULL:
-		return LogicalOuterJoin{}
+		j = OuterJoinType
 	default:
 		panic(t)
 	}
+	return LogicalJoin{j, nil}
 }
 
 func (conv *Converter) convertFilter(q *zetasql.ResolvedFilterScanProto) OperatorExpr {

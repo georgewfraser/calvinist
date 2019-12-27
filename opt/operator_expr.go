@@ -19,14 +19,7 @@ const (
 	LogicalGetType
 	LogicalFilterType
 	LogicalProjectType
-	LogicalDependentJoinType
-	LogicalMarkJoinType
-	LogicalSingleJoinType
-	LogicalInnerJoinType
-	LogicalLeftJoinType
-	LogicalRightJoinType
-	LogicalOuterJoinType
-	LogicalSemiJoinType
+	LogicalJoinType
 	LogicalAggregateType
 	LogicalLimitType
 	LogicalSortType
@@ -45,10 +38,7 @@ const (
 func (op OperatorType) IsPhysical() bool {
 	switch op {
 	case LogicalGetType, LogicalFilterType, LogicalProjectType,
-		LogicalDependentJoinType, LogicalMarkJoinType, LogicalSingleJoinType,
-		LogicalInnerJoinType, LogicalLeftJoinType, LogicalRightJoinType,
-		LogicalOuterJoinType, LogicalSemiJoinType, LogicalAggregateType,
-		LogicalLimitType, LogicalSortType:
+		LogicalJoinType, LogicalAggregateType, LogicalLimitType, LogicalSortType:
 		return false
 	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType, NestedLoopType,
 		AggregateType, LimitType, SortType:
@@ -68,22 +58,8 @@ func (op OperatorType) String() string {
 		return "LogicalFilterType"
 	case LogicalProjectType:
 		return "LogicalProjectType"
-	case LogicalDependentJoinType:
-		return "LogicalDependentJoinType"
-	case LogicalMarkJoinType:
-		return "LogicalMarkJoinType"
-	case LogicalSingleJoinType:
-		return "LogicalSingleJoinType"
-	case LogicalInnerJoinType:
-		return "LogicalInnerJoinType"
-	case LogicalLeftJoinType:
-		return "LogicalLeftJoinType"
-	case LogicalRightJoinType:
-		return "LogicalRightJoinType"
-	case LogicalOuterJoinType:
-		return "LogicalOuterJoinType"
-	case LogicalSemiJoinType:
-		return "LogicalSemiJoinType"
+	case LogicalJoinType:
+		return "LogicalJoinType"
 	case LogicalAggregateType:
 		return "LogicalAggregateType"
 	case LogicalLimitType:
@@ -106,6 +82,42 @@ func (op OperatorType) String() string {
 		return "LimitType"
 	case SortType:
 		return "SortType"
+	default:
+		panic(op)
+	}
+}
+
+type JoinType int
+
+const (
+	DependentJoinType JoinType = iota
+	MarkJoinType
+	SingleJoinType
+	InnerJoinType
+	LeftJoinType
+	RightJoinType
+	OuterJoinType
+	SemiJoinType
+)
+
+func (op JoinType) String() string {
+	switch op {
+	case DependentJoinType:
+		return "DependentJoinType"
+	case MarkJoinType:
+		return "MarkJoinType"
+	case SingleJoinType:
+		return "SingleJoinType"
+	case InnerJoinType:
+		return "InnerJoinType"
+	case LeftJoinType:
+		return "LeftJoinType"
+	case RightJoinType:
+		return "RightJoinType"
+	case OuterJoinType:
+		return "OuterJoinType"
+	case SemiJoinType:
+		return "SemiJoinType"
 	default:
 		panic(op)
 	}
@@ -196,21 +208,9 @@ func (op Select) String() string {
 	return fmt.Sprintf("%s:%s.%s", op.Expr, *op.Column.TableName, *op.Column.Name)
 }
 
-type abstractJoin struct {
+type LogicalJoin struct {
+	JoinType   JoinType
 	Predicates []ScalarExpr
-}
-
-type LogicalInnerJoin struct {
-	abstractJoin
-}
-type LogicalLeftJoin struct {
-	abstractJoin
-}
-type LogicalRightJoin struct {
-	abstractJoin
-}
-type LogicalOuterJoin struct {
-	abstractJoin
 }
 
 type LogicalAggregate struct {
@@ -242,8 +242,7 @@ type Project struct {
 	LogicalProject
 }
 type NestedLoop struct {
-	abstractJoin
-	JoinType OperatorType
+	LogicalJoin
 }
 type Aggregate struct {
 	LogicalAggregate
@@ -259,7 +258,7 @@ func (Leaf) operatorNode()             {}
 func (LogicalGet) operatorNode()       {}
 func (LogicalFilter) operatorNode()    {}
 func (LogicalProject) operatorNode()   {}
-func (abstractJoin) operatorNode()     {}
+func (LogicalJoin) operatorNode()      {}
 func (LogicalAggregate) operatorNode() {}
 func (LogicalLimit) operatorNode()     {}
 func (LogicalSort) operatorNode()      {}
@@ -276,10 +275,7 @@ func (Leaf) Type() OperatorType             { return LeafType }
 func (LogicalGet) Type() OperatorType       { return LogicalGetType }
 func (LogicalFilter) Type() OperatorType    { return LogicalFilterType }
 func (LogicalProject) Type() OperatorType   { return LogicalProjectType }
-func (LogicalInnerJoin) Type() OperatorType { return LogicalInnerJoinType }
-func (LogicalLeftJoin) Type() OperatorType  { return LogicalLeftJoinType }
-func (LogicalRightJoin) Type() OperatorType { return LogicalRightJoinType }
-func (LogicalOuterJoin) Type() OperatorType { return LogicalOuterJoinType }
+func (LogicalJoin) Type() OperatorType      { return LogicalJoinType }
 func (LogicalAggregate) Type() OperatorType { return LogicalAggregateType }
 func (LogicalLimit) Type() OperatorType     { return LogicalLimitType }
 func (LogicalSort) Type() OperatorType      { return LogicalSortType }
@@ -309,7 +305,7 @@ func (op LogicalProject) logicalCost(inputs []logicalCost) logicalCost {
 	cost.cardinality = inputs[0].cardinality
 	return cost
 }
-func (op abstractJoin) logicalCost(inputs []logicalCost) logicalCost {
+func (op LogicalJoin) logicalCost(inputs []logicalCost) logicalCost {
 	var cost logicalCost
 	if len(op.Predicates) == 0 {
 		cost.cardinality = inputs[0].cardinality * inputs[1].cardinality
@@ -343,7 +339,7 @@ func (Leaf) physicalCost(output logicalCost, inputs []logicalCost) Cost         
 func (LogicalGet) physicalCost(output logicalCost, inputs []logicalCost) Cost       { panic("logical") }
 func (LogicalFilter) physicalCost(output logicalCost, inputs []logicalCost) Cost    { panic("logical") }
 func (LogicalProject) physicalCost(output logicalCost, inputs []logicalCost) Cost   { panic("logical") }
-func (abstractJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost     { panic("logical") }
+func (LogicalJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost      { panic("logical") }
 func (LogicalAggregate) physicalCost(output logicalCost, inputs []logicalCost) Cost { panic("logical") }
 func (LogicalLimit) physicalCost(output logicalCost, inputs []logicalCost) Cost     { panic("logical") }
 func (LogicalSort) physicalCost(output logicalCost, inputs []logicalCost) Cost      { panic("logical") }
@@ -403,23 +399,8 @@ func (op Select) hash(h hash.Hash32) {
 	}
 	binary.Write(h, binary.LittleEndian, *op.Column.ColumnId)
 }
-func (op LogicalInnerJoin) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, LogicalInnerJoinType)
-	op.abstractJoin.hash(h)
-}
-func (op LogicalLeftJoin) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, LogicalLeftJoinType)
-	op.abstractJoin.hash(h)
-}
-func (op LogicalRightJoin) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, LogicalRightJoinType)
-	op.abstractJoin.hash(h)
-}
-func (op LogicalOuterJoin) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, LogicalOuterJoinType)
-	op.abstractJoin.hash(h)
-}
-func (op abstractJoin) hash(h hash.Hash32) {
+func (op LogicalJoin) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.JoinType)
 	for _, p := range op.Predicates {
 		p.hash(h)
 	}
@@ -465,7 +446,7 @@ func (op Project) hash(h hash.Hash32) {
 }
 func (op NestedLoop) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, NestedLoopType)
-	op.abstractJoin.hash(h)
+	op.LogicalJoin.hash(h)
 }
 func (op Aggregate) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, AggregateType)
@@ -522,40 +503,21 @@ func equalProjects(op, that []Select) bool {
 func (op Select) equal(that Select) bool {
 	return *op.Column.ColumnId == *that.Column.ColumnId && op.Expr.equal(that.Expr)
 }
-func (op LogicalInnerJoin) equal(that Operator) bool {
-	if that, ok := that.(LogicalInnerJoin); ok {
-		return op.abstractJoin.equal(that.abstractJoin)
-	}
-	return false
-}
-func (op LogicalLeftJoin) equal(that Operator) bool {
-	if that, ok := that.(LogicalLeftJoin); ok {
-		return op.abstractJoin.equal(that.abstractJoin)
-	}
-	return false
-}
-func (op LogicalRightJoin) equal(that Operator) bool {
-	if that, ok := that.(LogicalRightJoin); ok {
-		return op.abstractJoin.equal(that.abstractJoin)
-	}
-	return false
-}
-func (op LogicalOuterJoin) equal(that Operator) bool {
-	if that, ok := that.(LogicalOuterJoin); ok {
-		return op.abstractJoin.equal(that.abstractJoin)
-	}
-	return false
-}
-func (op abstractJoin) equal(that abstractJoin) bool {
-	if len(op.Predicates) != len(that.Predicates) {
-		return false
-	}
-	for i := range op.Predicates {
-		if !op.Predicates[i].equal(that.Predicates[i]) {
+func (op LogicalJoin) equal(that Operator) bool {
+	if that, ok := that.(LogicalJoin); ok {
+		if op.JoinType != that.JoinType {
 			return false
 		}
+		if len(op.Predicates) != len(that.Predicates) {
+			return false
+		}
+		for i := range op.Predicates {
+			if !op.Predicates[i].equal(that.Predicates[i]) {
+				return false
+			}
+		}
 	}
-	return true
+	return false
 }
 func (op LogicalAggregate) equal(that Operator) bool {
 	if that, ok := that.(LogicalAggregate); ok {
@@ -610,7 +572,7 @@ func (op Project) equal(that Operator) bool {
 }
 func (op NestedLoop) equal(that Operator) bool {
 	if that, ok := that.(NestedLoop); ok {
-		return op.abstractJoin.equal(that.abstractJoin)
+		return op.LogicalJoin.equal(that.LogicalJoin)
 	}
 	return false
 }
@@ -646,10 +608,17 @@ func (op LogicalFilter) String() string { return fmt.Sprintf("LogicalFilter %s",
 func (op LogicalProject) String() string {
 	return fmt.Sprintf("LogicalProject%s", projectsToString(op.Exprs))
 }
-func (op LogicalInnerJoin) String() string { return exprsToString("LogicalInnerJoin", op.Predicates) }
-func (op LogicalLeftJoin) String() string  { return exprsToString("LogicalLeftJoin", op.Predicates) }
-func (op LogicalRightJoin) String() string { return exprsToString("LogicalRightJoin", op.Predicates) }
-func (op LogicalOuterJoin) String() string { return exprsToString("LogicalOuterJoin", op.Predicates) }
+func (op LogicalJoin) String() string {
+	var s strings.Builder
+	s.WriteString("LogicalJoin")
+	s.WriteRune(' ')
+	s.WriteString(op.JoinType.String())
+	for _, p := range op.Predicates {
+		s.WriteRune(' ')
+		s.WriteString(p.String())
+	}
+	return s.String()
+}
 func (op LogicalAggregate) String() string {
 	return fmt.Sprintf("LogicalAggregate%s%s", projectsToString(op.GroupBy), projectsToString(op.Aggregate))
 }
@@ -700,15 +669,6 @@ func projectsToString(projects []Select) string {
 	for _, e := range projects {
 		s.WriteRune(' ')
 		s.WriteString(e.String())
-	}
-	return s.String()
-}
-func exprsToString(head string, predicates []ScalarExpr) string {
-	var s strings.Builder
-	s.WriteString(head)
-	for _, p := range predicates {
-		s.WriteRune(' ')
-		s.WriteString(p.String())
 	}
 	return s.String()
 }

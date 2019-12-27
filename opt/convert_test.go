@@ -31,23 +31,23 @@ var convertTests = []struct{ query, expect string }{
 	},
 	{
 		query:  `select customer.customer_id, store.store_id from customer, store`,
-		expect: `(LogicalProject customer.customer_id store.store_id (LogicalInnerJoin (LogicalGet customer) (LogicalGet store)))`,
+		expect: `(LogicalProject customer.customer_id store.store_id (LogicalJoin InnerJoinType (LogicalGet customer) (LogicalGet store)))`,
 	},
 	{
 		query:  `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
-		expect: `(LogicalProject customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalInnerJoin (LogicalGet customer) (LogicalGet store))))`,
+		expect: `(LogicalProject customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalJoin InnerJoinType (LogicalGet customer) (LogicalGet store))))`,
 	},
 	{
 		query:  `select customer.customer_id, store.store_id from customer join store on customer.store_id = store.store_id`,
-		expect: `(LogicalProject customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalInnerJoin (LogicalGet customer) (LogicalGet store))))`,
+		expect: `(LogicalProject customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalJoin InnerJoinType (LogicalGet customer) (LogicalGet store))))`,
 	},
 	{
 		query:  `select customer.customer_id, store.store_id from customer left join store on customer.store_id = store.store_id`,
-		expect: `(LogicalProject customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalLeftJoin (LogicalGet customer) (LogicalGet store))))`,
+		expect: `(LogicalProject customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalJoin LeftJoinType (LogicalGet customer) (LogicalGet store))))`,
 	},
 	{
 		query:  `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
-		expect: `(LogicalProject customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalOuterJoin (LogicalGet customer) (LogicalGet store))))`,
+		expect: `(LogicalProject customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalJoin OuterJoinType (LogicalGet customer) (LogicalGet store))))`,
 	},
 	{
 		query:  `select customer_id from customer limit 100 offset 10`,

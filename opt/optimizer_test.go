@@ -23,15 +23,15 @@ var optTests = []struct{ query, expect string }{
 	},
 	{
 		query:  `select customer.customer_id, store.store_id from customer, store`,
-		expect: `(Project customer.customer_id store.store_id (NestedLoop LogicalInnerJoinType (SeqScan customer) (SeqScan customer)))`,
+		expect: `(Project customer.customer_id store.store_id (NestedLoop InnerJoinType (SeqScan customer) (SeqScan customer)))`,
 	},
 	{
 		query:  `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
-		expect: `(Project customer.customer_id store.store_id (Filter (ZetaSQL:$equal customer.store_id store.store_id) (NestedLoop LogicalInnerJoinType (SeqScan customer) (SeqScan customer))))`,
+		expect: `(Project customer.customer_id store.store_id (Filter (ZetaSQL:$equal customer.store_id store.store_id) (NestedLoop InnerJoinType (SeqScan customer) (SeqScan customer))))`,
 	},
 	{
 		query:  `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
-		expect: `(Project customer.customer_id store.store_id (Filter (ZetaSQL:$equal customer.store_id store.store_id) (NestedLoop LogicalOuterJoinType (SeqScan customer) (SeqScan customer))))`,
+		expect: `(Project customer.customer_id store.store_id (Filter (ZetaSQL:$equal customer.store_id store.store_id) (NestedLoop OuterJoinType (SeqScan customer) (SeqScan customer))))`,
 	},
 	{
 		query:  `select customer_id from customer limit 100 offset 10`,
