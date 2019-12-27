@@ -127,7 +127,7 @@ func (conv *Converter) convertOrderBy(q *zetasql.ResolvedOrderByScanProto) Opera
 	input := conv.convertAnyResolvedScan(q.InputScan)
 	sort := makeExpr(LogicalSort{order}, input)
 	outputs := conv.convertColumnList(q.Parent.ColumnList)
-	return makeExpr(LogicalProjection{outputs}, sort)
+	return makeExpr(LogicalProject{outputs}, sort)
 }
 
 func (conv *Converter) convertOrderByList(os []*zetasql.ResolvedOrderByItemProto) []OrderBy {
@@ -142,18 +142,18 @@ func (conv *Converter) convertOrderByList(os []*zetasql.ResolvedOrderByItemProto
 	return es
 }
 
-func (conv *Converter) convertColumnList(cs []*zetasql.ResolvedColumnProto) []Project {
-	outputs := make([]Project, len(cs))
+func (conv *Converter) convertColumnList(cs []*zetasql.ResolvedColumnProto) []Select {
+	outputs := make([]Select, len(cs))
 	for i, c := range cs {
-		outputs[i] = Project{nil, c}
+		outputs[i] = Select{nil, c}
 	}
 	return outputs
 }
 
-func (conv *Converter) convertComputedColumnList(cs []*zetasql.ResolvedComputedColumnProto) []Project {
-	projects := make([]Project, len(cs))
+func (conv *Converter) convertComputedColumnList(cs []*zetasql.ResolvedComputedColumnProto) []Select {
+	projects := make([]Select, len(cs))
 	for i, c := range cs {
-		projects[i] = Project{
+		projects[i] = Select{
 			Expr:   conv.convertExpr(c.Expr),
 			Column: c.Column,
 		}
@@ -176,12 +176,12 @@ func (conv *Converter) convertProject(q *zetasql.ResolvedProjectScanProto) Opera
 	for _, c := range q.ExprList {
 		computed[*c.Column.ColumnId] = conv.convertExpr(c.Expr)
 	}
-	outputs := make([]Project, len(q.Parent.ColumnList))
+	outputs := make([]Select, len(q.Parent.ColumnList))
 	for i, c := range q.Parent.ColumnList {
-		outputs[i] = Project{computed[*c.ColumnId], c}
+		outputs[i] = Select{computed[*c.ColumnId], c}
 	}
 	input := conv.convertAnyResolvedScan(q.InputScan)
-	return makeExpr(LogicalProjection{outputs}, input)
+	return makeExpr(LogicalProject{outputs}, input)
 }
 
 func (conv *Converter) convertWith(q *zetasql.ResolvedWithScanProto) OperatorExpr {

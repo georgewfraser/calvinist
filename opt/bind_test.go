@@ -15,9 +15,9 @@ func TestBindSimple(t *testing.T) {
 
 func TestBindNested(t *testing.T) {
 	var ssp sspace
-	expr := makeExpr(LogicalProjection{}, makeExpr(LogicalGet{}))
+	expr := makeExpr(LogicalProject{}, makeExpr(LogicalGet{}))
 	mexpr := ssp.newGroup(expr)
-	pat := makePattern(LogicalProjectionType, makePattern(LeafType))
+	pat := makePattern(LogicalProjectType, makePattern(LeafType))
 	binds := bind(&ssp, mexpr, pat)
 	if len(binds) != 1 {
 		t.Error(len(binds))

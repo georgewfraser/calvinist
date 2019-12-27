@@ -21,8 +21,8 @@ const (
 
 type ScalarExpr interface {
 	exprNode()
-	Hash(hash.Hash32)
-	Equal(ScalarExpr) bool
+	hash(hash.Hash32)
+	equal(ScalarExpr) bool
 	String() string
 }
 
@@ -67,57 +67,57 @@ func (CallFn) exprNode()          {}
 func (CallAggregateFn) exprNode() {}
 func (Subquery) exprNode()        {}
 
-func (e Literal) Hash(h hash.Hash32) {
+func (e Literal) hash(h hash.Hash32) {
 	h.Write([]byte(fmt.Sprintf("%v", e.Value)))
 }
-func (e Column) Hash(h hash.Hash32) {
+func (e Column) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, *e.Column.ColumnId)
 }
-func (e CallFn) Hash(h hash.Hash32) {
+func (e CallFn) hash(h hash.Hash32) {
 	h.Write([]byte(*e.Fn.Name))
 	for _, a := range e.Args {
-		a.Hash(h)
+		a.hash(h)
 	}
 }
-func (e CallAggregateFn) Hash(h hash.Hash32) {
+func (e CallAggregateFn) hash(h hash.Hash32) {
 	h.Write([]byte(*e.Fn.Name))
 	for _, a := range e.Args {
-		a.Hash(h)
+		a.hash(h)
 	}
 }
-func (e Subquery) Hash(h hash.Hash32) {
+func (e Subquery) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, int(e.Type))
 	if e.In != nil {
-		e.In.Hash(h)
+		e.In.hash(h)
 	}
 	for _, p := range e.Parameters {
 		binary.Write(h, binary.LittleEndian, *p.Column.ColumnId)
 	}
-	e.Query.Hash(h)
+	e.Query.hash(h)
 }
 
-func (left Literal) Equal(right ScalarExpr) bool {
-	if right, ok := right.(Literal); ok {
-		return reflect.DeepEqual(left.Value, right.Value)
+func (e Literal) equal(that ScalarExpr) bool {
+	if that, ok := that.(Literal); ok {
+		return reflect.DeepEqual(e.Value, that.Value)
 	}
 	return false
 }
-func (left Column) Equal(right ScalarExpr) bool {
-	if right, ok := right.(Column); ok {
-		return *left.Column.ColumnId == *right.Column.ColumnId
+func (e Column) equal(that ScalarExpr) bool {
+	if that, ok := that.(Column); ok {
+		return *e.Column.ColumnId == *that.Column.ColumnId
 	}
 	return false
 }
-func (left CallFn) Equal(right ScalarExpr) bool {
-	if right, ok := right.(CallFn); ok {
-		if *left.Fn.Name != *right.Fn.Name {
+func (e CallFn) equal(that ScalarExpr) bool {
+	if that, ok := that.(CallFn); ok {
+		if *e.Fn.Name != *that.Fn.Name {
 			return false
 		}
-		if len(left.Args) != len(right.Args) {
+		if len(e.Args) != len(that.Args) {
 			return false
 		}
-		for i := range left.Args {
-			if !left.Args[i].Equal(right.Args[i]) {
+		for i := range e.Args {
+			if !e.Args[i].equal(that.Args[i]) {
 				return false
 			}
 		}
@@ -125,16 +125,16 @@ func (left CallFn) Equal(right ScalarExpr) bool {
 	}
 	return false
 }
-func (left CallAggregateFn) Equal(right ScalarExpr) bool {
-	if right, ok := right.(CallAggregateFn); ok {
-		if *left.Fn.Name != *right.Fn.Name {
+func (e CallAggregateFn) equal(that ScalarExpr) bool {
+	if that, ok := that.(CallAggregateFn); ok {
+		if *e.Fn.Name != *that.Fn.Name {
 			return false
 		}
-		if len(left.Args) != len(right.Args) {
+		if len(e.Args) != len(that.Args) {
 			return false
 		}
-		for i := range left.Args {
-			if !left.Args[i].Equal(right.Args[i]) {
+		for i := range e.Args {
+			if !e.Args[i].equal(that.Args[i]) {
 				return false
 			}
 		}
@@ -142,34 +142,34 @@ func (left CallAggregateFn) Equal(right ScalarExpr) bool {
 	}
 	return false
 }
-func (left Subquery) Equal(right ScalarExpr) bool {
-	if right, ok := right.(Subquery); ok {
-		if left.Type != right.Type {
+func (e Subquery) equal(that ScalarExpr) bool {
+	if that, ok := that.(Subquery); ok {
+		if e.Type != that.Type {
 			return false
 		}
-		if !equalExpr(left.In, right.In) {
+		if !equalExpr(e.In, that.In) {
 			return false
 		}
-		if len(left.Parameters) != len(right.Parameters) {
+		if len(e.Parameters) != len(that.Parameters) {
 			return false
 		}
-		for i := range left.Parameters {
-			if *left.Parameters[i].Column.ColumnId != *right.Parameters[i].Column.ColumnId {
+		for i := range e.Parameters {
+			if *e.Parameters[i].Column.ColumnId != *that.Parameters[i].Column.ColumnId {
 				return false
 			}
 		}
-		if !left.Query.Equal(right.Query) {
+		if !e.Query.equal(that.Query) {
 			return false
 		}
 		return true
 	}
 	return false
 }
-func equalExpr(left, right ScalarExpr) bool {
-	if left == nil || right == nil {
-		return (left == nil) && (right == nil)
+func equalExpr(e, that ScalarExpr) bool {
+	if e == nil || that == nil {
+		return (e == nil) && (that == nil)
 	}
-	return left.Equal(right)
+	return e.equal(that)
 }
 
 func (e Literal) String() string { return fmt.Sprintf("%#v", e.Value) }

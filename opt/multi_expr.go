@@ -12,17 +12,26 @@ type multiExpr struct {
 	op     Operator
 	inputs []groupID
 	parent groupID
+	fired  ruleMask
+}
+
+func (m *multiExpr) winner(opt *Optimizer) OperatorExpr {
+	inputs := make([]OperatorExpr, len(m.inputs))
+	for i, gid := range m.inputs {
+		inputs[i] = opt.ss.groups[gid].winner.plan.winner(opt)
+	}
+	return OperatorExpr{m.op, inputs}
 }
 
 func (m *multiExpr) hash(h hash.Hash32) {
-	m.op.Hash(h)
+	m.op.hash(h)
 	for _, gid := range m.inputs {
 		binary.Write(h, binary.LittleEndian, gid)
 	}
 }
 
 func (m *multiExpr) equal(n *multiExpr) bool {
-	if !m.op.Equal(n.op) {
+	if !m.op.equal(n.op) {
 		return false
 	}
 	if len(m.inputs) != len(n.inputs) {
@@ -66,13 +75,21 @@ func (m *multiExpr) equal(n *multiExpr) bool {
 type group struct {
 	id                groupID
 	logical, physical []*multiExpr
+	logicalCost       logicalCost
+	winner            *winner
+	explored          bool
 }
 
 type groupID int
 
+type winner struct {
+	plan *multiExpr
+	cost Cost
+}
+
 func (g *group) add(mexpr *multiExpr) {
 	mexpr.parent = g.id
-	if mexpr.op.IsPhysical() {
+	if mexpr.op.Type().IsPhysical() {
 		g.physical = append(g.physical, mexpr)
 	} else {
 		g.logical = append(g.logical, mexpr)

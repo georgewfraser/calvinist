@@ -41,15 +41,24 @@ func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	var g group
 	g.id = groupID(len(ss.groups))
 	g.add(mexpr)
+	g.logicalCost = ss.computeLogicalCost(mexpr)
 	ss.groups = append(ss.groups, &g)
 	return mexpr
+}
+
+func (ss *sspace) computeLogicalCost(mexpr *multiExpr) logicalCost {
+	inputs := make([]logicalCost, len(mexpr.inputs))
+	for i, gid := range mexpr.inputs {
+		inputs[i] = ss.groups[gid].logicalCost
+	}
+	return mexpr.op.logicalCost(inputs)
 }
 
 func (ss *sspace) addToGroup(expr OperatorExpr, parent groupID) *multiExpr {
 	mexpr := ss.makeMultiExpr(expr)
 	dup := ss.internLogicalExpr(mexpr)
 	if dup != nil {
-		return dup
+		return nil
 	}
 	// If expr is a physical expr, or this is the first time we have encountered expr, add it to existing group
 	ss.groups[parent].add(mexpr)
@@ -61,14 +70,18 @@ func (ss *sspace) makeMultiExpr(expr OperatorExpr) *multiExpr {
 	mexpr.op = expr.Op
 	mexpr.inputs = make([]groupID, len(expr.Inputs))
 	for i, child := range expr.Inputs {
+		if child.Op.Type() == LeafType {
+			mexpr.inputs[i] = child.Op.(Leaf).gid
+			continue
+		}
 		mexpr.inputs[i] = ss.newGroup(child).parent
 	}
 	return &mexpr
 }
 
 func (ss *sspace) internLogicalExpr(mexpr *multiExpr) *multiExpr {
-	if mexpr.op.IsPhysical() {
-		return mexpr
+	if mexpr.op.Type().IsPhysical() {
+		return nil
 	}
 	h := fnv.New32()
 	mexpr.hash(h)
