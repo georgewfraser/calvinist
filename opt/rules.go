@@ -13,6 +13,7 @@ const (
 	ruleLogicalFilterToFilter
 	ruleLogicalProjectToProject
 	ruleLogicalJoinToNestedLoop
+	ruleLogicalJoinToHashJoin
 	ruleLogicalAggregateToAggregateType
 	ruleLogicalLimitToLimitType
 	ruleLogicalSortToSortType
@@ -28,6 +29,7 @@ var allRulesList = []rule{
 	rule(ruleLogicalFilterToFilter),
 	rule(ruleLogicalProjectToProject),
 	rule(ruleLogicalJoinToNestedLoop),
+	rule(ruleLogicalJoinToHashJoin),
 	rule(ruleLogicalAggregateToAggregateType),
 	rule(ruleLogicalLimitToLimitType),
 	rule(ruleLogicalSortToSortType),
@@ -42,6 +44,7 @@ var implementationRules = ruleLogicalGetToTableFreeScan |
 	ruleLogicalFilterToFilter |
 	ruleLogicalProjectToProject |
 	ruleLogicalJoinToNestedLoop |
+	ruleLogicalJoinToHashJoin |
 	ruleLogicalAggregateToAggregateType |
 	ruleLogicalLimitToLimitType |
 	ruleLogicalSortToSortType
@@ -67,6 +70,8 @@ func (r rule) pattern() pattern {
 	case ruleLogicalProjectToProject:
 		return makePattern(LogicalProjectType, makePattern(LeafType))
 	case ruleLogicalJoinToNestedLoop:
+		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
+	case ruleLogicalJoinToHashJoin:
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalAggregateToAggregateType:
 		return makePattern(LogicalAggregateType, makePattern(LeafType))
@@ -116,6 +121,8 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	case ruleLogicalJoinToNestedLoop:
 		join := op.Op.(LogicalJoin)
 		return OperatorExpr{NestedLoop{join}, op.Scope, op.Inputs}, true
+	case ruleLogicalJoinToHashJoin:
+		return logicalJoinToHashJoin(op.Op.(LogicalJoin), op.Scope, op.Inputs[0], op.Inputs[1])
 	case ruleLogicalAggregateToAggregateType:
 		return OperatorExpr{Aggregate{op.Op.(LogicalAggregate)}, op.Scope, op.Inputs}, true
 	case ruleLogicalLimitToLimitType:
@@ -131,6 +138,33 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	default:
 		panic(r)
 	}
+}
+
+func logicalJoinToHashJoin(join LogicalJoin, scope Scope, left, right OperatorExpr) (OperatorExpr, bool) {
+	var equi, other []ScalarExpr
+	for _, p := range join.Predicates {
+		if isEquiPredicate(p, left.Scope, right.Scope) {
+			equi = append(equi, p)
+		} else {
+			other = append(other, p)
+		}
+	}
+	newJoin := makeExpr(HashJoin{join.JoinType, equi, other}, scope, left, right)
+	isHashable := len(equi) > 0
+	return newJoin, isHashable
+}
+
+func isEquiPredicate(p ScalarExpr, leftTable, rightTable Scope) bool {
+	call, isCall := p.(CallFn)
+	if !isCall {
+		return false
+	}
+	if *call.Fn.Name != "ZetaSQL:$equal" {
+		return false
+	}
+	leftColumn, rightColumn := call.Args[0].scope(), call.Args[1].scope()
+	return leftTable.ContainsAll(leftColumn) && rightTable.ContainsAll(rightColumn) ||
+		leftTable.ContainsAll(rightColumn) && rightTable.ContainsAll(leftColumn)
 }
 
 func pushExplicitFilterThroughJoin(filter LogicalFilter, join LogicalJoin, scope Scope, inputs []OperatorExpr) OperatorExpr {
@@ -182,6 +216,8 @@ func (r rule) String() string {
 		return "LogicalProjectToProject"
 	case ruleLogicalJoinToNestedLoop:
 		return "LogicalJoinToNestedLoop"
+	case ruleLogicalJoinToHashJoin:
+		return "LogicalJoinToHashJoin"
 	case ruleLogicalAggregateToAggregateType:
 		return "LogicalAggregateToAggregateType"
 	case ruleLogicalLimitToLimitType:

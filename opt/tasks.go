@@ -182,8 +182,12 @@ func (t *optimizeInputs) perform(opt *Optimizer) {
 		t.inputNumber++
 	}
 	g := opt.ss.groups[t.mexpr.parent]
-	if g.winner == nil || t.costSoFar() < g.winner.cost {
-		g.winner = &winner{t.mexpr, t.costSoFar()}
+	costSoFar := t.costSoFar()
+	if g.winner == nil || costSoFar < g.winner.cost {
+		if opt.trace {
+			println(fmt.Sprintf("winner group:%d %s cost:%f", g.id, t.mexpr.op.String(), costSoFar))
+		}
+		g.winner = &winner{t.mexpr, costSoFar}
 	}
 }
 
@@ -207,5 +211,5 @@ func (t *optimizeInputs) costSoFar() Cost {
 }
 
 func (t *optimizeInputs) String() string {
-	return fmt.Sprintf("optimizeInputs group:%d %d", t.mexpr.parent, t.inputNumber)
+	return fmt.Sprintf("optimizeInputs group:%d %s %d", t.mexpr.parent, t.mexpr.op, t.inputNumber)
 }

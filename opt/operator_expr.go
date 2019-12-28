@@ -29,6 +29,7 @@ const (
 	FilterType
 	ProjectType
 	NestedLoopType
+	HashJoinType
 	AggregateType
 	LimitType
 	SortType
@@ -40,7 +41,8 @@ func (op OperatorType) IsPhysical() bool {
 	case LogicalGetType, LogicalFilterType, LogicalProjectType,
 		LogicalJoinType, LogicalAggregateType, LogicalLimitType, LogicalSortType:
 		return false
-	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType, NestedLoopType,
+	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType,
+		NestedLoopType, HashJoinType,
 		AggregateType, LimitType, SortType:
 		return true
 	default:
@@ -247,6 +249,10 @@ type Project struct {
 type NestedLoop struct {
 	LogicalJoin
 }
+type HashJoin struct {
+	JoinType                        JoinType
+	EquiPredicates, OtherPredicates []ScalarExpr
+}
 type Aggregate struct {
 	LogicalAggregate
 }
@@ -270,6 +276,7 @@ func (SeqScan) operatorNode()          {}
 func (Filter) operatorNode()           {}
 func (Project) operatorNode()          {}
 func (NestedLoop) operatorNode()       {}
+func (HashJoin) operatorNode()         {}
 func (Aggregate) operatorNode()        {}
 func (Limit) operatorNode()            {}
 func (Sort) operatorNode()             {}
@@ -287,6 +294,7 @@ func (SeqScan) Type() OperatorType          { return SeqScanType }
 func (Filter) Type() OperatorType           { return FilterType }
 func (Project) Type() OperatorType          { return ProjectType }
 func (NestedLoop) Type() OperatorType       { return NestedLoopType }
+func (HashJoin) Type() OperatorType         { return HashJoinType }
 func (Aggregate) Type() OperatorType        { return AggregateType }
 func (Limit) Type() OperatorType            { return LimitType }
 func (Sort) Type() OperatorType             { return SortType }
@@ -314,9 +322,9 @@ func (op LogicalProject) logicalCost(inputs []logicalCost) logicalCost {
 func (op LogicalJoin) logicalCost(inputs []logicalCost) logicalCost {
 	var cost logicalCost
 	if len(op.Predicates) == 0 {
-		cost.cardinality = inputs[0].cardinality * inputs[1].cardinality
+		cost.cardinality = inputs[0].cardinality * inputs[1].cardinality // TODO
 	} else {
-		cost.cardinality = inputs[0].cardinality + inputs[1].cardinality
+		cost.cardinality = inputs[0].cardinality + inputs[1].cardinality // TODO
 	}
 	return cost
 }
@@ -337,6 +345,7 @@ func (op SeqScan) logicalCost(inputs []logicalCost) logicalCost       { panic("p
 func (op Filter) logicalCost(inputs []logicalCost) logicalCost        { panic("physical") }
 func (op Project) logicalCost(inputs []logicalCost) logicalCost       { panic("physical") }
 func (op NestedLoop) logicalCost(inputs []logicalCost) logicalCost    { panic("physical") }
+func (op HashJoin) logicalCost(inputs []logicalCost) logicalCost      { panic("physical") }
 func (op Aggregate) logicalCost(inputs []logicalCost) logicalCost     { panic("physical") }
 func (op Limit) logicalCost(inputs []logicalCost) logicalCost         { panic("physical") }
 func (op Sort) logicalCost(inputs []logicalCost) logicalCost          { panic("physical") }
@@ -364,7 +373,12 @@ func (op Project) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	return Cost(inputs[0].cardinality) * costTouchCopy
 }
 func (op NestedLoop) physicalCost(output logicalCost, inputs []logicalCost) Cost {
-	return Cost(inputs[0].cardinality*inputs[1].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy
+	left, right := inputs[0].cardinality, inputs[1].cardinality
+	return Cost(left*right)*costCPUPred + Cost(output.cardinality)*costTouchCopy
+}
+func (op HashJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+	left, right := inputs[0].cardinality, inputs[1].cardinality
+	return Cost(right)*costHash + Cost(left)*costHashProbe + Cost(output.cardinality)*costTouchCopy
 }
 func (op Aggregate) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	costPerRow := costHash + Cost(len(op.Aggregate))*costCPUApply + Cost(output.cardinality)*costTouchCopy
@@ -417,15 +431,16 @@ func (op SeqScan) computeScope(inputs []Scope) Scope       { panic("physical") }
 func (op Filter) computeScope(inputs []Scope) Scope        { panic("physical") }
 func (op Project) computeScope(inputs []Scope) Scope       { panic("physical") }
 func (op NestedLoop) computeScope(inputs []Scope) Scope    { panic("physical") }
+func (op HashJoin) computeScope(inputs []Scope) Scope      { panic("physical") }
 func (op Aggregate) computeScope(inputs []Scope) Scope     { panic("physical") }
 func (op Limit) computeScope(inputs []Scope) Scope         { panic("physical") }
 func (op Sort) computeScope(inputs []Scope) Scope          { panic("physical") }
 
 func (op Leaf) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, LeafType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 }
 func (op LogicalGet) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, LogicalGetType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	if op.Table != nil {
 		binary.Write(h, binary.LittleEndian, *op.Table.Table.SerializationId)
 	}
@@ -434,13 +449,13 @@ func (op LogicalGet) hash(h hash.Hash32) {
 	}
 }
 func (op LogicalFilter) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, LogicalFilterType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	for _, p := range op.Predicates {
 		p.hash(h)
 	}
 }
 func (op LogicalProject) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, LogicalProjectType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	for _, e := range op.Exprs {
 		e.hash(h)
 	}
@@ -458,7 +473,7 @@ func (op LogicalJoin) hash(h hash.Hash32) {
 	}
 }
 func (op LogicalAggregate) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, LogicalAggregateType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	for _, p := range op.GroupBy {
 		p.hash(h)
 	}
@@ -467,12 +482,12 @@ func (op LogicalAggregate) hash(h hash.Hash32) {
 	}
 }
 func (op LogicalLimit) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, LogicalLimitType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	op.Limit.hash(h)
 	op.Offset.hash(h)
 }
 func (op LogicalSort) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, LogicalSortType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	for _, o := range op.Order {
 		o.hash(h)
 	}
@@ -482,34 +497,44 @@ func (op OrderBy) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Desc)
 }
 func (op TableFreeScan) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, TableFreeScanType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 }
 func (op SeqScan) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, SeqScanType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	op.LogicalGet.hash(h)
 }
 func (op Filter) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, FilterType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	op.LogicalFilter.hash(h)
 }
 func (op Project) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, ProjectType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	op.LogicalProject.hash(h)
 }
 func (op NestedLoop) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, NestedLoopType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	op.LogicalJoin.hash(h)
 }
+func (op HashJoin) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+	binary.Write(h, binary.LittleEndian, op.JoinType)
+	for _, p := range op.EquiPredicates {
+		p.hash(h)
+	}
+	for _, p := range op.OtherPredicates {
+		p.hash(h)
+	}
+}
 func (op Aggregate) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, AggregateType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	op.LogicalAggregate.hash(h)
 }
 func (op Limit) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, LimitType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	op.LogicalLimit.hash(h)
 }
 func (op Sort) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, SortType)
+	binary.Write(h, binary.LittleEndian, op.Type())
 	op.LogicalSort.hash(h)
 }
 
@@ -577,14 +602,10 @@ func (op LogicalJoin) equal(that Operator) bool {
 		if op.JoinType != that.JoinType {
 			return false
 		}
-		if len(op.Predicates) != len(that.Predicates) {
+		if !equalExprs(op.Predicates, that.Predicates) {
 			return false
 		}
-		for i := range op.Predicates {
-			if !op.Predicates[i].equal(that.Predicates[i]) {
-				return false
-			}
-		}
+		return true
 	}
 	return false
 }
@@ -642,6 +663,21 @@ func (op Project) equal(that Operator) bool {
 func (op NestedLoop) equal(that Operator) bool {
 	if that, ok := that.(NestedLoop); ok {
 		return op.LogicalJoin.equal(that.LogicalJoin)
+	}
+	return false
+}
+func (op HashJoin) equal(that Operator) bool {
+	if that, ok := that.(HashJoin); ok {
+		if op.JoinType != that.JoinType {
+			return false
+		}
+		if !equalExprs(op.EquiPredicates, that.EquiPredicates) {
+			return false
+		}
+		if !equalExprs(op.OtherPredicates, that.OtherPredicates) {
+			return false
+		}
+		return true
 	}
 	return false
 }
@@ -732,11 +768,18 @@ func (op Project) String() string {
 	return fmt.Sprintf("Project %s", argsOnly(op.LogicalProject.String()))
 }
 func (op NestedLoop) String() string {
+	return fmt.Sprintf("NestedLoop %s", argsOnly(op.LogicalJoin.String()))
+}
+func (op HashJoin) String() string {
 	var s strings.Builder
-	s.WriteString("NestedLoop")
+	s.WriteString("HashJoin")
 	s.WriteRune(' ')
 	s.WriteString(op.JoinType.String())
-	for _, p := range op.Predicates {
+	for _, p := range op.EquiPredicates {
+		s.WriteRune(' ')
+		s.WriteString(p.String())
+	}
+	for _, p := range op.OtherPredicates {
 		s.WriteRune(' ')
 		s.WriteString(p.String())
 	}

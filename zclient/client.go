@@ -62,10 +62,15 @@ func allFns() []zetasql.FunctionSignatureId {
 	return fns
 }
 
+var tableCount int64 = 0
+
 func table(name string, columns ...*zetasql.SimpleColumnProto) *zetasql.SimpleTableProto {
+	id := tableCount
+	tableCount++
 	return &zetasql.SimpleTableProto{
-		Name:   &name,
-		Column: columns,
+		Name:            &name,
+		Column:          columns,
+		SerializationId: &id,
 	}
 }
 
