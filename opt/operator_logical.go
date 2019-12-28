@@ -1,0 +1,373 @@
+package opt
+
+import (
+	"encoding/binary"
+	"fmt"
+	"hash"
+	"strings"
+
+	"github.com/georgewfraser/calvinist/zetasql"
+)
+
+type LogicalGet struct {
+	// nil indicates no FROM clause
+	Table      *zetasql.ResolvedTableScanProto
+	Predicates []ScalarExpr
+}
+
+type LogicalFilter struct {
+	Predicates []ScalarExpr
+}
+
+type LogicalProject struct {
+	Exprs []Select
+}
+
+type Select struct {
+	Expr   ScalarExpr
+	Column *zetasql.ResolvedColumnProto
+}
+
+func (op Select) String() string {
+	if op.Expr == nil {
+		return fmt.Sprintf("%s.%s", *op.Column.TableName, *op.Column.Name)
+	}
+	return fmt.Sprintf("%s:%s.%s", op.Expr, *op.Column.TableName, *op.Column.Name)
+}
+
+type LogicalJoin struct {
+	JoinType   JoinType
+	Predicates []ScalarExpr
+}
+
+type LogicalAggregate struct {
+	GroupBy, Aggregate []Select
+}
+
+type LogicalLimit struct {
+	// Limit and Offset must by non-negative integers or query parameters
+	Limit, Offset ScalarExpr
+}
+
+type LogicalSort struct {
+	Order []OrderBy
+}
+
+type OrderBy struct {
+	Column *zetasql.ResolvedColumnProto
+	Desc   bool
+}
+
+func (LogicalGet) operatorNode()       {}
+func (LogicalFilter) operatorNode()    {}
+func (LogicalProject) operatorNode()   {}
+func (LogicalJoin) operatorNode()      {}
+func (LogicalAggregate) operatorNode() {}
+func (LogicalLimit) operatorNode()     {}
+func (LogicalSort) operatorNode()      {}
+
+func (LogicalGet) Type() OperatorType       { return LogicalGetType }
+func (LogicalFilter) Type() OperatorType    { return LogicalFilterType }
+func (LogicalProject) Type() OperatorType   { return LogicalProjectType }
+func (LogicalJoin) Type() OperatorType      { return LogicalJoinType }
+func (LogicalAggregate) Type() OperatorType { return LogicalAggregateType }
+func (LogicalLimit) Type() OperatorType     { return LogicalLimitType }
+func (LogicalSort) Type() OperatorType      { return LogicalSortType }
+
+func (op LogicalGet) logicalCost(inputs []logicalCost) logicalCost {
+	var cost logicalCost
+	if op.Table != nil {
+		cost.cardinality = cardinality(op.Table.Table)
+	}
+	if len(op.Predicates) != 0 {
+		cost.cardinality = cost.cardinality / 2 // TODO
+	}
+	return cost
+}
+func (op LogicalFilter) logicalCost(inputs []logicalCost) logicalCost {
+	cardinality := inputs[0].cardinality / 2 // TODO
+	return logicalCost{cardinality}
+}
+func (op LogicalProject) logicalCost(inputs []logicalCost) logicalCost {
+	var cost logicalCost
+	cost.cardinality = inputs[0].cardinality
+	return cost
+}
+func (op LogicalJoin) logicalCost(inputs []logicalCost) logicalCost {
+	var cost logicalCost
+	if len(op.Predicates) == 0 {
+		cost.cardinality = inputs[0].cardinality * inputs[1].cardinality // TODO
+	} else {
+		cost.cardinality = inputs[0].cardinality + inputs[1].cardinality // TODO
+	}
+	return cost
+}
+func (op LogicalAggregate) logicalCost(inputs []logicalCost) logicalCost {
+	cardinality := inputs[0].cardinality / 2 // TODO
+	return logicalCost{cardinality}
+}
+func (op LogicalLimit) logicalCost(inputs []logicalCost) logicalCost {
+	cardinality := inputs[0].cardinality / 2 // TODO
+	return logicalCost{cardinality}
+}
+func (op LogicalSort) logicalCost(inputs []logicalCost) logicalCost {
+	cardinality := inputs[0].cardinality
+	return logicalCost{cardinality}
+}
+
+func (LogicalGet) physicalCost(output logicalCost, inputs []logicalCost) Cost       { panic("logical") }
+func (LogicalFilter) physicalCost(output logicalCost, inputs []logicalCost) Cost    { panic("logical") }
+func (LogicalProject) physicalCost(output logicalCost, inputs []logicalCost) Cost   { panic("logical") }
+func (LogicalJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost      { panic("logical") }
+func (LogicalAggregate) physicalCost(output logicalCost, inputs []logicalCost) Cost { panic("logical") }
+func (LogicalLimit) physicalCost(output logicalCost, inputs []logicalCost) Cost     { panic("logical") }
+func (LogicalSort) physicalCost(output logicalCost, inputs []logicalCost) Cost      { panic("logical") }
+
+func (op LogicalGet) computeScope(inputs []Scope) Scope {
+	if op.Table == nil {
+		return emptyScope
+	}
+	return makeScope(op.Table.Parent.ColumnList...)
+}
+func (op LogicalFilter) computeScope(inputs []Scope) Scope { return inputs[0] }
+func (op LogicalProject) computeScope(inputs []Scope) Scope {
+	columns := make([]*zetasql.ResolvedColumnProto, len(op.Exprs))
+	for i, sel := range op.Exprs {
+		columns[i] = sel.Column
+	}
+	return makeScope(columns...)
+}
+func (op LogicalJoin) computeScope(inputs []Scope) Scope {
+	return inputs[0].Union(inputs[1])
+}
+func (op LogicalAggregate) computeScope(inputs []Scope) Scope {
+	var columns []*zetasql.ResolvedColumnProto
+	for _, sel := range op.GroupBy {
+		columns = append(columns, sel.Column)
+	}
+	for _, sel := range op.Aggregate {
+		columns = append(columns, sel.Column)
+	}
+	return makeScope(columns...)
+}
+func (op LogicalLimit) computeScope(inputs []Scope) Scope { return inputs[0] }
+func (op LogicalSort) computeScope(inputs []Scope) Scope  { return inputs[0] }
+
+func (op LogicalGet) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+	if op.Table != nil {
+		binary.Write(h, binary.LittleEndian, *op.Table.Table.SerializationId)
+	}
+	for _, p := range op.Predicates {
+		p.hash(h)
+	}
+}
+func (op LogicalFilter) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+	for _, p := range op.Predicates {
+		p.hash(h)
+	}
+}
+func (op LogicalProject) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+	for _, e := range op.Exprs {
+		e.hash(h)
+	}
+}
+func (op Select) hash(h hash.Hash32) {
+	if op.Expr != nil {
+		op.Expr.hash(h)
+	}
+	binary.Write(h, binary.LittleEndian, *op.Column.ColumnId)
+}
+func (op LogicalJoin) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.JoinType)
+	for _, p := range op.Predicates {
+		p.hash(h)
+	}
+}
+func (op LogicalAggregate) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+	for _, p := range op.GroupBy {
+		p.hash(h)
+	}
+	for _, p := range op.Aggregate {
+		p.hash(h)
+	}
+}
+func (op LogicalLimit) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+	op.Limit.hash(h)
+	op.Offset.hash(h)
+}
+func (op LogicalSort) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+	for _, o := range op.Order {
+		o.hash(h)
+	}
+}
+func (op OrderBy) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, *op.Column.ColumnId)
+	binary.Write(h, binary.LittleEndian, op.Desc)
+}
+
+func (op LogicalGet) equal(that Operator) bool {
+	if that, ok := that.(LogicalGet); ok {
+		if !equalTable(op.Table, that.Table) {
+			return false
+		}
+		if !equalExprs(op.Predicates, that.Predicates) {
+			return false
+		}
+		return true
+	}
+	return false
+}
+func (op LogicalFilter) equal(that Operator) bool {
+	if that, ok := that.(LogicalFilter); ok {
+		return equalExprs(op.Predicates, that.Predicates)
+	}
+	return false
+}
+func (op LogicalProject) equal(that Operator) bool {
+	if that, ok := that.(LogicalProject); ok {
+		return equalProjects(op.Exprs, that.Exprs)
+	}
+	return false
+}
+func equalTable(op, that *zetasql.ResolvedTableScanProto) bool {
+	if op == nil || that == nil {
+		return (op == nil) && (that == nil)
+	}
+	return *op.Table.SerializationId == *that.Table.SerializationId
+}
+func equalExprs(left, right []ScalarExpr) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if !left[i].equal(right[i]) {
+			return false
+		}
+	}
+	return true
+}
+func equalProjects(op, that []Select) bool {
+	if len(op) != len(that) {
+		return false
+	}
+	for i := range op {
+		if !op[i].equal(that[i]) {
+			return false
+		}
+	}
+	return true
+}
+func (op Select) equal(that Select) bool {
+	return *op.Column.ColumnId == *that.Column.ColumnId && op.Expr.equal(that.Expr)
+}
+func (op LogicalJoin) equal(that Operator) bool {
+	if that, ok := that.(LogicalJoin); ok {
+		if op.JoinType != that.JoinType {
+			return false
+		}
+		if !equalExprs(op.Predicates, that.Predicates) {
+			return false
+		}
+		return true
+	}
+	return false
+}
+func (op LogicalAggregate) equal(that Operator) bool {
+	if that, ok := that.(LogicalAggregate); ok {
+		return equalProjects(op.GroupBy, that.GroupBy) && equalProjects(op.Aggregate, that.Aggregate)
+	}
+	return false
+}
+func (op LogicalLimit) equal(that Operator) bool {
+	if that, ok := that.(LogicalLimit); ok {
+		return op.Limit.equal(that.Limit) && op.Offset.equal(that.Offset)
+	}
+	return false
+}
+func (op LogicalSort) equal(that Operator) bool {
+	if that, ok := that.(LogicalSort); ok {
+		if len(op.Order) != len(that.Order) {
+			return false
+		}
+		for i := range op.Order {
+			if !op.Order[i].equal(that.Order[i]) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+func (op OrderBy) equal(that OrderBy) bool {
+	return *op.Column.ColumnId == *that.Column.ColumnId && op.Desc == that.Desc
+}
+
+func (op LogicalGet) String() string {
+	var s strings.Builder
+	s.WriteString("LogicalGet")
+	for _, p := range op.Predicates {
+		s.WriteRune(' ')
+		s.WriteString(p.String())
+	}
+	if op.Table != nil {
+		s.WriteRune(' ')
+		s.WriteString(*op.Table.Table.FullName)
+	}
+	return s.String()
+}
+func (op LogicalFilter) String() string {
+	var s strings.Builder
+	s.WriteString("LogicalFilter")
+	for _, p := range op.Predicates {
+		s.WriteRune(' ')
+		s.WriteString(p.String())
+	}
+	return s.String()
+}
+func (op LogicalProject) String() string {
+	return fmt.Sprintf("LogicalProject%s", projectsToString(op.Exprs))
+}
+func (op LogicalJoin) String() string {
+	var s strings.Builder
+	s.WriteString("LogicalJoin")
+	s.WriteRune(' ')
+	s.WriteString(op.JoinType.String())
+	for _, p := range op.Predicates {
+		s.WriteRune(' ')
+		s.WriteString(p.String())
+	}
+	return s.String()
+}
+func (op LogicalAggregate) String() string {
+	return fmt.Sprintf("LogicalAggregate%s%s", projectsToString(op.GroupBy), projectsToString(op.Aggregate))
+}
+func (op LogicalLimit) String() string { return fmt.Sprintf("LogicalLimit %s %s", op.Limit, op.Offset) }
+func (op LogicalSort) String() string {
+	var s strings.Builder
+	s.WriteString("LogicalSort")
+	for _, o := range op.Order {
+		s.WriteRune(' ')
+		if o.Desc {
+			s.WriteRune('-')
+		}
+		s.WriteString(*o.Column.TableName)
+		s.WriteRune('.')
+		s.WriteString(*o.Column.Name)
+	}
+	return s.String()
+}
+
+func projectsToString(projects []Select) string {
+	var s strings.Builder
+	for _, e := range projects {
+		s.WriteRune(' ')
+		s.WriteString(e.String())
+	}
+	return s.String()
+}
