@@ -23,7 +23,7 @@ func TestClient(t *testing.T) {
 
 func testFormatSqlRequest(t *testing.T) {
 	var req zetasql.FormatSqlRequest
-	query := "with x as (select 1 as y) select * from x"
+	query := "select * from customer, store where customer.customer_id = 1 and store.store_id = 1"
 	req.Sql = &query
 	resp, err := sql.FormatSql(context.Background(), &req)
 	if err != nil {
@@ -34,7 +34,7 @@ func testFormatSqlRequest(t *testing.T) {
 
 func testAnalyze(t *testing.T) {
 	var req zetasql.AnalyzeRequest
-	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: `select 1`}
+	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: `select 1 from customer, store where customer.customer_id = 1 and store.store_id = 1 and customer.store_id = 1`}
 	req.SimpleCatalog = zclient.AdventureWorks()
 	resp, err := sql.Analyze(context.Background(), &req)
 	if err != nil {

@@ -20,7 +20,8 @@ func (m *multiExpr) winner(opt *Optimizer) OperatorExpr {
 	for i, gid := range m.inputs {
 		inputs[i] = opt.ss.groups[gid].winner.plan.winner(opt)
 	}
-	return OperatorExpr{m.op, inputs}
+	scope := opt.ss.groups[m.parent].scope
+	return OperatorExpr{m.op, scope, inputs}
 }
 
 func (m *multiExpr) hash(h hash.Hash32) {
@@ -76,6 +77,7 @@ type group struct {
 	id                groupID
 	logical, physical []*multiExpr
 	logicalCost       logicalCost
+	scope             Scope
 	winner            *winner
 	explored          bool
 }

@@ -21,6 +21,7 @@ const (
 
 type ScalarExpr interface {
 	exprNode()
+	scope() Scope
 	hash(hash.Hash32)
 	equal(ScalarExpr) bool
 	String() string
@@ -48,7 +49,7 @@ type CallAggregateFn struct {
 type Subquery struct {
 	Type       SubqueryType
 	In         ScalarExpr
-	Parameters []*zetasql.ResolvedColumnRefProto
+	Parameters []*zetasql.ResolvedColumnProto
 	Query      OperatorExpr
 }
 
@@ -66,6 +67,29 @@ func (Column) exprNode()          {}
 func (CallFn) exprNode()          {}
 func (CallAggregateFn) exprNode() {}
 func (Subquery) exprNode()        {}
+
+func (e Literal) scope() Scope {
+	return emptyScope
+}
+func (e Column) scope() Scope {
+	return makeScope(e.Column)
+}
+func (e CallFn) scope() Scope {
+	return unionScope(e.Args)
+}
+func (e CallAggregateFn) scope() Scope {
+	return unionScope(e.Args)
+}
+func (e Subquery) scope() Scope {
+	return e.Query.Scope
+}
+func unionScope(exprs []ScalarExpr) Scope {
+	var union []*zetasql.ResolvedColumnProto
+	for _, e := range exprs {
+		union = append(union, e.scope().columns...)
+	}
+	return makeScope(union...)
+}
 
 func (e Literal) hash(h hash.Hash32) {
 	h.Write([]byte(fmt.Sprintf("%v", e.Value)))
@@ -91,7 +115,7 @@ func (e Subquery) hash(h hash.Hash32) {
 		e.In.hash(h)
 	}
 	for _, p := range e.Parameters {
-		binary.Write(h, binary.LittleEndian, *p.Column.ColumnId)
+		binary.Write(h, binary.LittleEndian, *p.ColumnId)
 	}
 	e.Query.hash(h)
 }
@@ -154,7 +178,7 @@ func (e Subquery) equal(that ScalarExpr) bool {
 			return false
 		}
 		for i := range e.Parameters {
-			if *e.Parameters[i].Column.ColumnId != *that.Parameters[i].Column.ColumnId {
+			if *e.Parameters[i].ColumnId != *that.Parameters[i].ColumnId {
 				return false
 			}
 		}
@@ -199,7 +223,7 @@ func (e CallAggregateFn) String() string {
 func (e Subquery) String() string {
 	var ps []string
 	for _, p := range e.Parameters {
-		ps = append(ps, *p.Column.TableName+"."+*p.Column.Name)
+		ps = append(ps, *p.TableName+"."+*p.Name)
 	}
 	switch e.Type {
 	case SubqueryScalar:

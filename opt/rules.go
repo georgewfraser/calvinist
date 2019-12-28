@@ -3,8 +3,12 @@ package opt
 type ruleMask uint16
 
 const (
+	// Rewrite rules
+	rulePushExplicitFilterThroughJoin ruleMask = 1 << iota
+	rulePushImplicitFilterThroughJoin
+	ruleEmbedFilterIntoGet
 	// Implementation rules
-	ruleLogicalGetToTableFreeScan ruleMask = 1 << iota
+	ruleLogicalGetToTableFreeScan
 	ruleLogicalGetToSeqScan
 	ruleLogicalFilterToFilter
 	ruleLogicalProjectToProject
@@ -15,6 +19,10 @@ const (
 )
 
 var allRulesList = []rule{
+	rule(rulePushExplicitFilterThroughJoin),
+	rule(rulePushImplicitFilterThroughJoin),
+	rule(ruleEmbedFilterIntoGet),
+
 	rule(ruleLogicalGetToTableFreeScan),
 	rule(ruleLogicalGetToSeqScan),
 	rule(ruleLogicalFilterToFilter),
@@ -25,9 +33,11 @@ var allRulesList = []rule{
 	rule(ruleLogicalSortToSortType),
 }
 
-var logicalRules = ruleMask(0)
+var rewriteRules = rulePushExplicitFilterThroughJoin |
+	rulePushImplicitFilterThroughJoin |
+	ruleEmbedFilterIntoGet
 
-var physicalRules = ruleLogicalGetToTableFreeScan |
+var implementationRules = ruleLogicalGetToTableFreeScan |
 	ruleLogicalGetToSeqScan |
 	ruleLogicalFilterToFilter |
 	ruleLogicalProjectToProject |
@@ -36,7 +46,7 @@ var physicalRules = ruleLogicalGetToTableFreeScan |
 	ruleLogicalLimitToLimitType |
 	ruleLogicalSortToSortType
 
-var allRules = logicalRules | physicalRules
+var allRules = rewriteRules | implementationRules
 
 func (b *ruleMask) set(flag ruleMask)      { *b = *b | flag }
 func (b *ruleMask) clear(flag ruleMask)    { *b = *b &^ flag }
@@ -64,12 +74,18 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalLimitType, makePattern(LeafType))
 	case ruleLogicalSortToSortType:
 		return makePattern(LogicalSortType, makePattern(LeafType))
+	case rulePushExplicitFilterThroughJoin:
+		return makePattern(LogicalFilterType, makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType)))
+	case rulePushImplicitFilterThroughJoin:
+		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
+	case ruleEmbedFilterIntoGet:
+		return makePattern(LogicalFilterType, makePattern(LogicalGetType))
 	default:
 		panic(r)
 	}
 }
 func (r rule) outputIsPhysical() bool {
-	return physicalRules.has(ruleMask(r))
+	return implementationRules.has(ruleMask(r))
 }
 func (r rule) promise(opt *Optimizer) int {
 	if r.outputIsPhysical() {
@@ -87,29 +103,73 @@ func (r rule) condition(op OperatorExpr) bool {
 		return true
 	}
 }
-func (r rule) substitute(op OperatorExpr) OperatorExpr {
+func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	switch ruleMask(r) {
 	case ruleLogicalGetToTableFreeScan:
-		return OperatorExpr{TableFreeScan{}, op.Inputs}
+		return OperatorExpr{TableFreeScan{}, op.Scope, op.Inputs}, true
 	case ruleLogicalGetToSeqScan:
-		return OperatorExpr{SeqScan{op.Op.(LogicalGet)}, op.Inputs}
+		return OperatorExpr{SeqScan{op.Op.(LogicalGet)}, op.Scope, op.Inputs}, true
 	case ruleLogicalFilterToFilter:
-		return OperatorExpr{Filter{op.Op.(LogicalFilter)}, op.Inputs}
+		return OperatorExpr{Filter{op.Op.(LogicalFilter)}, op.Scope, op.Inputs}, true
 	case ruleLogicalProjectToProject:
-		return OperatorExpr{Project{op.Op.(LogicalProject)}, op.Inputs}
+		return OperatorExpr{Project{op.Op.(LogicalProject)}, op.Scope, op.Inputs}, true
 	case ruleLogicalJoinToNestedLoop:
 		join := op.Op.(LogicalJoin)
-		return OperatorExpr{NestedLoop{join}, op.Inputs}
+		return OperatorExpr{NestedLoop{join}, op.Scope, op.Inputs}, true
 	case ruleLogicalAggregateToAggregateType:
-		return OperatorExpr{Aggregate{op.Op.(LogicalAggregate)}, op.Inputs}
+		return OperatorExpr{Aggregate{op.Op.(LogicalAggregate)}, op.Scope, op.Inputs}, true
 	case ruleLogicalLimitToLimitType:
-		return OperatorExpr{Limit{op.Op.(LogicalLimit)}, op.Inputs}
+		return OperatorExpr{Limit{op.Op.(LogicalLimit)}, op.Scope, op.Inputs}, true
 	case ruleLogicalSortToSortType:
-		return OperatorExpr{Sort{op.Op.(LogicalSort)}, op.Inputs}
+		return OperatorExpr{Sort{op.Op.(LogicalSort)}, op.Scope, op.Inputs}, true
+	case rulePushExplicitFilterThroughJoin:
+		return pushExplicitFilterThroughJoin(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalJoin), op.Scope, op.Inputs[0].Inputs), true
+	case rulePushImplicitFilterThroughJoin:
+		return pushImplicitFilterThroughJoin(op.Op.(LogicalJoin), op.Scope, op.Inputs)
+	case ruleEmbedFilterIntoGet:
+		return embedFilterIntoGet(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalGet), op.Scope), true
 	default:
 		panic(r)
 	}
 }
+
+func pushExplicitFilterThroughJoin(filter LogicalFilter, join LogicalJoin, scope Scope, inputs []OperatorExpr) OperatorExpr {
+	var predicates []ScalarExpr
+	predicates = append(predicates, join.Predicates...)
+	predicates = append(predicates, filter.Predicates...)
+	return OperatorExpr{LogicalJoin{join.JoinType, predicates}, scope, inputs}
+}
+
+func pushImplicitFilterThroughJoin(join LogicalJoin, scope Scope, inputs []OperatorExpr) (OperatorExpr, bool) {
+	remaining, left := usePredicatesInFilter(join.Predicates, inputs[0])
+	remaining, right := usePredicatesInFilter(remaining, inputs[1])
+	newJoin := makeExpr(LogicalJoin{join.JoinType, remaining}, scope, left, right)
+	pushedDown := len(remaining) < len(join.Predicates)
+	return newJoin, pushedDown
+}
+
+func usePredicatesInFilter(predicates []ScalarExpr, expr OperatorExpr) (remaining []ScalarExpr, filter OperatorExpr) {
+	var used []ScalarExpr
+	for _, p := range predicates {
+		if expr.Scope.ContainsAll(p.scope()) {
+			used = append(used, p)
+		} else {
+			remaining = append(remaining, p)
+		}
+	}
+	if len(used) == 0 {
+		return predicates, expr
+	}
+	return remaining, makeExpr(LogicalFilter{used}, expr.Scope, expr)
+}
+
+func embedFilterIntoGet(filter LogicalFilter, get LogicalGet, scope Scope) OperatorExpr {
+	var predicates []ScalarExpr
+	predicates = append(predicates, get.Predicates...)
+	predicates = append(predicates, filter.Predicates...)
+	return makeExpr(LogicalGet{Table: get.Table, Predicates: predicates}, scope)
+}
+
 func (r rule) String() string {
 	switch ruleMask(r) {
 	case ruleLogicalGetToTableFreeScan:
@@ -128,6 +188,12 @@ func (r rule) String() string {
 		return "LogicalLimitToLimitType"
 	case ruleLogicalSortToSortType:
 		return "LogicalSortToSortType"
+	case rulePushExplicitFilterThroughJoin:
+		return "PushExplicitFilterThroughJoin"
+	case rulePushImplicitFilterThroughJoin:
+		return "PushImplicitFilterThroughJoin"
+	case ruleEmbedFilterIntoGet:
+		return "EmbedFilterIntoGet"
 	default:
 		panic(r)
 	}

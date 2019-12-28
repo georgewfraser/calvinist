@@ -8,7 +8,10 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-var optTests = []struct{ query, expect string }{
+var optTests = []struct {
+	query, expect string
+	rules         ruleMask
+}{
 	{
 		query:  `select "foo" as a`,
 		expect: `(Project "foo":$query.a (TableFreeScan))`,
@@ -20,6 +23,11 @@ var optTests = []struct{ query, expect string }{
 	{
 		query:  `select customer_id from customer where store_id = 1`,
 		expect: `(Project customer.customer_id (Filter (ZetaSQL:$equal customer.store_id 1) (SeqScan customer)))`,
+		rules:  implementationRules,
+	},
+	{
+		query:  `select customer_id from customer where store_id = 1`,
+		expect: `(Project customer.customer_id (SeqScan (ZetaSQL:$equal customer.store_id 1) customer))`,
 	},
 	{
 		query:  `select customer.customer_id, store.store_id from customer, store`,
@@ -28,10 +36,20 @@ var optTests = []struct{ query, expect string }{
 	{
 		query:  `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
 		expect: `(Project customer.customer_id store.store_id (Filter (ZetaSQL:$equal customer.store_id store.store_id) (NestedLoop InnerJoinType (SeqScan customer) (SeqScan customer))))`,
+		rules:  implementationRules,
+	},
+	{
+		query:  `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
+		expect: `(Project customer.customer_id store.store_id (NestedLoop InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id) (SeqScan customer) (SeqScan customer)))`,
 	},
 	{
 		query:  `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
 		expect: `(Project customer.customer_id store.store_id (Filter (ZetaSQL:$equal customer.store_id store.store_id) (NestedLoop OuterJoinType (SeqScan customer) (SeqScan customer))))`,
+		rules:  implementationRules,
+	},
+	{
+		query:  `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
+		expect: `(Project customer.customer_id store.store_id (NestedLoop OuterJoinType (ZetaSQL:$equal customer.store_id store.store_id) (SeqScan customer) (SeqScan customer)))`,
 	},
 	{
 		query:  `select customer_id from customer limit 100 offset 10`,
@@ -48,10 +66,15 @@ var optTests = []struct{ query, expect string }{
 	{
 		query:  `select first_name from person where person_id in (select person_id from customer)`,
 		expect: `(Project person.first_name (Filter (In person.person_id [] (LogicalProject customer.person_id (LogicalGet customer))) (SeqScan person)))`,
+		rules:  implementationRules,
+	},
+	{
+		query:  `select first_name from person where person_id in (select person_id from customer)`,
+		expect: `(Project person.first_name (SeqScan (In person.person_id [] (LogicalProject customer.person_id (LogicalGet customer))) person))`,
 	},
 }
 
-func TestImplementationRules(t *testing.T) {
+func TestOptimizer(t *testing.T) {
 	sql, cleanup := zclient.MockZetaSql()
 	defer cleanup()
 	for _, tt := range optTests {
@@ -65,7 +88,11 @@ func TestImplementationRules(t *testing.T) {
 		var conv Converter
 		expr := conv.convertAnyStmt(resp.GetResolvedStatement())
 		var opt Optimizer
-		opt.rules = physicalRules
+		if tt.rules != 0 {
+			opt.rules = tt.rules
+		} else {
+			opt.rules = allRules
+		}
 		optimized, _ := opt.optimize(expr)
 		actual := optimized.String()
 		if actual != tt.expect {

@@ -42,6 +42,7 @@ func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	g.id = groupID(len(ss.groups))
 	g.add(mexpr)
 	g.logicalCost = ss.computeLogicalCost(mexpr)
+	g.scope = ss.computeScope(mexpr)
 	ss.groups = append(ss.groups, &g)
 	return mexpr
 }
@@ -52,6 +53,14 @@ func (ss *sspace) computeLogicalCost(mexpr *multiExpr) logicalCost {
 		inputs[i] = ss.groups[gid].logicalCost
 	}
 	return mexpr.op.logicalCost(inputs)
+}
+
+func (ss *sspace) computeScope(mexpr *multiExpr) Scope {
+	inputs := make([]Scope, len(mexpr.inputs))
+	for i, gid := range mexpr.inputs {
+		inputs[i] = ss.groups[gid].scope
+	}
+	return mexpr.op.computeScope(inputs)
 }
 
 func (ss *sspace) addToGroup(expr OperatorExpr, parent groupID) *multiExpr {

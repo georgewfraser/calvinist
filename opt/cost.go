@@ -22,11 +22,6 @@ func cardinality(table *zetasql.TableRefProto) int {
 	return 1000000
 }
 
-func width(table *zetasql.TableRefProto) int {
-	// TODO
-	return 10
-}
-
 type logicalCost struct {
 	cardinality int
 }

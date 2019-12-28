@@ -1,9 +1,13 @@
 package opt
 
-import "sort"
+import (
+	"fmt"
+	"sort"
+)
 
 type task interface {
 	perform(*Optimizer)
+	String() string
 }
 
 type optimizeGroup struct {
@@ -21,6 +25,10 @@ func (t *optimizeGroup) perform(opt *Optimizer) {
 	for _, mexpr := range g.physical {
 		opt.pushTask(&optimizeInputs{mexpr: mexpr})
 	}
+}
+
+func (t *optimizeGroup) String() string {
+	return fmt.Sprintf("optimizeGroup group:%d", t.gid)
 }
 
 type optimizeExpr struct {
@@ -71,6 +79,13 @@ func (t *optimizeExpr) perform(opt *Optimizer) {
 	}
 }
 
+func (t *optimizeExpr) String() string {
+	if t.explore {
+		return fmt.Sprintf("optimizeExpr (explore) group:%d", t.mexpr.parent)
+	}
+	return fmt.Sprintf("optimizeExpr group:%d", t.mexpr.parent)
+}
+
 type todo struct {
 	promise int
 	rule    rule
@@ -97,7 +112,10 @@ func (t *applyRule) perform(opt *Optimizer) {
 			continue
 		}
 		// Apply the rule:
-		after := t.rule.substitute(before)
+		after, ok := t.rule.substitute(before)
+		if !ok {
+			continue
+		}
 		newMexpr := opt.ss.addToGroup(after, t.mexpr.parent)
 		// Do we already know about this substitution?
 		if newMexpr == nil {
@@ -114,6 +132,13 @@ func (t *applyRule) perform(opt *Optimizer) {
 	t.mexpr.fired.set(t.rule.id())
 }
 
+func (t *applyRule) String() string {
+	if t.explore {
+		return fmt.Sprintf("applyRule (explore) %s group:%d", t.rule.String(), t.mexpr.parent)
+	}
+	return fmt.Sprintf("applyRule %s group:%d", t.rule.String(), t.mexpr.parent)
+}
+
 type exploreGroup struct {
 	gid groupID
 }
@@ -127,6 +152,10 @@ func (t *exploreGroup) perform(opt *Optimizer) {
 		opt.pushTask(&optimizeExpr{mexpr, true})
 	}
 	group.explored = true
+}
+
+func (t *exploreGroup) String() string {
+	return fmt.Sprintf("exploreGroup group:%d", t.gid)
 }
 
 type optimizeInputs struct {
@@ -175,4 +204,8 @@ func (t *optimizeInputs) costSoFar() Cost {
 		cost += inputCost
 	}
 	return cost
+}
+
+func (t *optimizeInputs) String() string {
+	return fmt.Sprintf("optimizeInputs group:%d %d", t.mexpr.parent, t.inputNumber)
 }

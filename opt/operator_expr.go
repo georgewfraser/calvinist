@@ -129,6 +129,7 @@ type Operator interface {
 	Type() OperatorType
 	logicalCost(inputs []logicalCost) logicalCost
 	physicalCost(output logicalCost, inputs []logicalCost) Cost
+	computeScope(inputs []Scope) Scope
 	hash(hash.Hash32)
 	equal(Operator) bool
 	String() string
@@ -141,6 +142,7 @@ type Cost float64
 // with an Operator at the top of the tree and 0 or more inputs to that operator.
 type OperatorExpr struct {
 	Op     Operator
+	Scope  Scope
 	Inputs []OperatorExpr
 }
 
@@ -185,11 +187,12 @@ type Leaf struct {
 
 type LogicalGet struct {
 	// nil indicates no FROM clause
-	Table *zetasql.TableRefProto
+	Table      *zetasql.ResolvedTableScanProto
+	Predicates []ScalarExpr
 }
 
 type LogicalFilter struct {
-	Predicate ScalarExpr
+	Predicates []ScalarExpr
 }
 
 type LogicalProject struct {
@@ -292,7 +295,10 @@ func (op Leaf) logicalCost(inputs []logicalCost) logicalCost { panic("leaf") }
 func (op LogicalGet) logicalCost(inputs []logicalCost) logicalCost {
 	var cost logicalCost
 	if op.Table != nil {
-		cost.cardinality = cardinality(op.Table)
+		cost.cardinality = cardinality(op.Table.Table)
+	}
+	if len(op.Predicates) != 0 {
+		cost.cardinality = cost.cardinality / 2 // TODO
 	}
 	return cost
 }
@@ -347,7 +353,9 @@ func (op TableFreeScan) physicalCost(output logicalCost, inputs []logicalCost) C
 	return Cost(0)
 }
 func (op SeqScan) physicalCost(output logicalCost, inputs []logicalCost) Cost {
-	return Cost(cardinality(op.Table)*width(op.Table)) * (costCPURead + costIO)
+	height := cardinality(op.Table.Table)
+	width := len(op.Table.Parent.ColumnList)
+	return Cost(height*width) * (costCPURead + costIO)
 }
 func (op Filter) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	return Cost(inputs[0].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy
@@ -374,18 +382,62 @@ func (op Sort) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	return Cost(log) * costCPUCompMove
 }
 
+func (op Leaf) computeScope(inputs []Scope) Scope { panic("leaf") }
+func (op LogicalGet) computeScope(inputs []Scope) Scope {
+	if op.Table == nil {
+		return emptyScope
+	}
+	return makeScope(op.Table.Parent.ColumnList...)
+}
+func (op LogicalFilter) computeScope(inputs []Scope) Scope { return inputs[0] }
+func (op LogicalProject) computeScope(inputs []Scope) Scope {
+	columns := make([]*zetasql.ResolvedColumnProto, len(op.Exprs))
+	for i, sel := range op.Exprs {
+		columns[i] = sel.Column
+	}
+	return makeScope(columns...)
+}
+func (op LogicalJoin) computeScope(inputs []Scope) Scope {
+	return inputs[0].Union(inputs[1])
+}
+func (op LogicalAggregate) computeScope(inputs []Scope) Scope {
+	var columns []*zetasql.ResolvedColumnProto
+	for _, sel := range op.GroupBy {
+		columns = append(columns, sel.Column)
+	}
+	for _, sel := range op.Aggregate {
+		columns = append(columns, sel.Column)
+	}
+	return makeScope(columns...)
+}
+func (op LogicalLimit) computeScope(inputs []Scope) Scope  { return inputs[0] }
+func (op LogicalSort) computeScope(inputs []Scope) Scope   { return inputs[0] }
+func (op TableFreeScan) computeScope(inputs []Scope) Scope { return emptyScope }
+func (op SeqScan) computeScope(inputs []Scope) Scope       { panic("physical") }
+func (op Filter) computeScope(inputs []Scope) Scope        { panic("physical") }
+func (op Project) computeScope(inputs []Scope) Scope       { panic("physical") }
+func (op NestedLoop) computeScope(inputs []Scope) Scope    { panic("physical") }
+func (op Aggregate) computeScope(inputs []Scope) Scope     { panic("physical") }
+func (op Limit) computeScope(inputs []Scope) Scope         { panic("physical") }
+func (op Sort) computeScope(inputs []Scope) Scope          { panic("physical") }
+
 func (op Leaf) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, LeafType)
 }
 func (op LogicalGet) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, LogicalGetType)
 	if op.Table != nil {
-		binary.Write(h, binary.LittleEndian, *op.Table.SerializationId)
+		binary.Write(h, binary.LittleEndian, *op.Table.Table.SerializationId)
+	}
+	for _, p := range op.Predicates {
+		p.hash(h)
 	}
 }
 func (op LogicalFilter) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, LogicalFilterType)
-	op.Predicate.hash(h)
+	for _, p := range op.Predicates {
+		p.hash(h)
+	}
 }
 func (op LogicalProject) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, LogicalProjectType)
@@ -467,19 +519,19 @@ func (op Leaf) equal(that Operator) bool {
 }
 func (op LogicalGet) equal(that Operator) bool {
 	if that, ok := that.(LogicalGet); ok {
-		return equalTable(op.Table, that.Table)
+		if !equalTable(op.Table, that.Table) {
+			return false
+		}
+		if !equalExprs(op.Predicates, that.Predicates) {
+			return false
+		}
+		return true
 	}
 	return false
 }
-func equalTable(op, that *zetasql.TableRefProto) bool {
-	if op == nil || that == nil {
-		return (op == nil) && (that == nil)
-	}
-	return *op.SerializationId == *that.SerializationId
-}
 func (op LogicalFilter) equal(that Operator) bool {
 	if that, ok := that.(LogicalFilter); ok {
-		return op.Predicate.equal(that.Predicate)
+		return equalExprs(op.Predicates, that.Predicates)
 	}
 	return false
 }
@@ -488,6 +540,23 @@ func (op LogicalProject) equal(that Operator) bool {
 		return equalProjects(op.Exprs, that.Exprs)
 	}
 	return false
+}
+func equalTable(op, that *zetasql.ResolvedTableScanProto) bool {
+	if op == nil || that == nil {
+		return (op == nil) && (that == nil)
+	}
+	return *op.Table.SerializationId == *that.Table.SerializationId
+}
+func equalExprs(left, right []ScalarExpr) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if !left[i].equal(right[i]) {
+			return false
+		}
+	}
+	return true
 }
 func equalProjects(op, that []Select) bool {
 	if len(op) != len(that) {
@@ -599,12 +668,27 @@ func (op Leaf) String() string {
 	return "(Leaf)"
 }
 func (op LogicalGet) String() string {
-	if op.Table == nil {
-		return "LogicalGet"
+	var s strings.Builder
+	s.WriteString("LogicalGet")
+	for _, p := range op.Predicates {
+		s.WriteRune(' ')
+		s.WriteString(p.String())
 	}
-	return fmt.Sprintf("LogicalGet %s", *op.Table.FullName)
+	if op.Table != nil {
+		s.WriteRune(' ')
+		s.WriteString(*op.Table.Table.FullName)
+	}
+	return s.String()
 }
-func (op LogicalFilter) String() string { return fmt.Sprintf("LogicalFilter %s", op.Predicate) }
+func (op LogicalFilter) String() string {
+	var s strings.Builder
+	s.WriteString("LogicalFilter")
+	for _, p := range op.Predicates {
+		s.WriteRune(' ')
+		s.WriteString(p.String())
+	}
+	return s.String()
+}
 func (op LogicalProject) String() string {
 	return fmt.Sprintf("LogicalProject%s", projectsToString(op.Exprs))
 }
@@ -680,6 +764,6 @@ func argsOnly(s string) string {
 	return s[i+1:]
 }
 
-func makeExpr(op Operator, children ...OperatorExpr) OperatorExpr {
-	return OperatorExpr{op, children}
+func makeExpr(op Operator, scope Scope, children ...OperatorExpr) OperatorExpr {
+	return OperatorExpr{op, scope, children}
 }

@@ -11,7 +11,7 @@ func makePattern(op OperatorType, inputs ...pattern) pattern {
 
 func bind(ss *sspace, mexpr *multiExpr, pat pattern) []OperatorExpr {
 	if pat.op == LeafType {
-		return []OperatorExpr{makeExpr(Leaf{mexpr.parent})}
+		return []OperatorExpr{makeExpr(Leaf{mexpr.parent}, emptyScope)}
 	}
 	if mexpr.op.Type() != pat.op {
 		return nil
@@ -22,8 +22,9 @@ func bind(ss *sspace, mexpr *multiExpr, pat pattern) []OperatorExpr {
 	inputs := bindChildren(ss, mexpr, pat)
 	combos := combinations(inputs)
 	result := make([]OperatorExpr, len(combos))
+	scope := ss.groups[mexpr.parent].scope
 	for i, inputs := range combos {
-		result[i] = OperatorExpr{mexpr.op, inputs}
+		result[i] = OperatorExpr{mexpr.op, scope, inputs}
 	}
 	return result
 }
