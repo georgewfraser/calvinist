@@ -489,7 +489,6 @@ func writeParameters(scope Scope, s *strings.Builder) {
 	if len(scope) == 0 {
 		return
 	}
-
 	s.WriteRune(' ')
 	s.WriteString(scope.String())
 }

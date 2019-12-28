@@ -29,6 +29,7 @@ const (
 	HashJoinType
 	RecursiveSingleJoinType
 	RecursiveMarkJoinType
+	MarkJoinType
 	AggregateType
 	LimitType
 	SortType
@@ -42,7 +43,7 @@ func (op OperatorType) IsPhysical() bool {
 		LogicalAggregateType, LogicalLimitType, LogicalSortType:
 		return false
 	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType,
-		NestedLoopType, HashJoinType, RecursiveSingleJoinType, RecursiveMarkJoinType,
+		NestedLoopType, HashJoinType, RecursiveSingleJoinType, RecursiveMarkJoinType, MarkJoinType,
 		AggregateType, LimitType, SortType:
 		return true
 	default:
@@ -82,6 +83,14 @@ func (op OperatorType) String() string {
 		return "ProjectType"
 	case NestedLoopType:
 		return "NestedLoopType"
+	case HashJoinType:
+		return "HashJoinType"
+	case RecursiveSingleJoinType:
+		return "RecursiveSingleJoinType"
+	case RecursiveMarkJoinType:
+		return "RecursiveMarkJoinType"
+	case MarkJoinType:
+		return "MarkJoinType"
 	case AggregateType:
 		return "AggregateType"
 	case LimitType:

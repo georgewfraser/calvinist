@@ -32,7 +32,12 @@ type HashJoin struct {
 }
 type RecursiveSingleJoin struct{}
 type RecursiveMarkJoin struct {
-	Mark *zetasql.ResolvedColumnProto
+	Parameters Scope
+	Mark       *zetasql.ResolvedColumnProto
+}
+type MarkJoin struct {
+	Mark       *zetasql.ResolvedColumnProto
+	Predicates []ScalarExpr
 }
 type Aggregate struct {
 	LogicalAggregate
@@ -53,6 +58,7 @@ func (NestedLoop) operatorNode()          {}
 func (HashJoin) operatorNode()            {}
 func (RecursiveSingleJoin) operatorNode() {}
 func (RecursiveMarkJoin) operatorNode()   {}
+func (MarkJoin) operatorNode()            {}
 func (Aggregate) operatorNode()           {}
 func (Limit) operatorNode()               {}
 func (Sort) operatorNode()                {}
@@ -66,6 +72,7 @@ func (NestedLoop) Type() OperatorType          { return NestedLoopType }
 func (HashJoin) Type() OperatorType            { return HashJoinType }
 func (RecursiveSingleJoin) Type() OperatorType { return RecursiveSingleJoinType }
 func (RecursiveMarkJoin) Type() OperatorType   { return RecursiveMarkJoinType }
+func (MarkJoin) Type() OperatorType            { return MarkJoinType }
 func (Aggregate) Type() OperatorType           { return AggregateType }
 func (Limit) Type() OperatorType               { return LimitType }
 func (Sort) Type() OperatorType                { return SortType }
@@ -79,6 +86,7 @@ func (op NestedLoop) logicalCost(inputs []logicalCost) logicalCost          { pa
 func (op HashJoin) logicalCost(inputs []logicalCost) logicalCost            { panic("physical") }
 func (op RecursiveSingleJoin) logicalCost(inputs []logicalCost) logicalCost { panic("physical") }
 func (op RecursiveMarkJoin) logicalCost(inputs []logicalCost) logicalCost   { panic("physical") }
+func (op MarkJoin) logicalCost(inputs []logicalCost) logicalCost            { panic("physical") }
 func (op Aggregate) logicalCost(inputs []logicalCost) logicalCost           { panic("physical") }
 func (op Limit) logicalCost(inputs []logicalCost) logicalCost               { panic("physical") }
 func (op Sort) logicalCost(inputs []logicalCost) logicalCost                { panic("physical") }
@@ -116,6 +124,11 @@ func (op RecursiveMarkJoin) physicalCost(output logicalCost, inputs []logicalCos
 	left, right := inputs[0].cardinality, inputs[1].cardinality
 	return Cost(left*right)*costCPUPred + Cost(output.cardinality)*costTouchCopy
 }
+func (op MarkJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+	// TODO this is not quite the same as a hash join
+	left, right := inputs[0].cardinality, inputs[1].cardinality
+	return Cost(right)*costHash + Cost(left)*costHashProbe + Cost(output.cardinality)*costTouchCopy
+}
 func (op Aggregate) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	costPerRow := costHash + Cost(len(op.Aggregate))*costCPUApply + Cost(output.cardinality)*costTouchCopy
 	return Cost(inputs[0].cardinality) * costPerRow
@@ -141,6 +154,7 @@ func (op NestedLoop) computeScope(inputs []Scope) Scope          { panic("physic
 func (op HashJoin) computeScope(inputs []Scope) Scope            { panic("physical") }
 func (op RecursiveSingleJoin) computeScope(inputs []Scope) Scope { panic("physical") }
 func (op RecursiveMarkJoin) computeScope(inputs []Scope) Scope   { panic("physical") }
+func (op MarkJoin) computeScope(inputs []Scope) Scope            { panic("physical") }
 func (op Aggregate) computeScope(inputs []Scope) Scope           { panic("physical") }
 func (op Limit) computeScope(inputs []Scope) Scope               { panic("physical") }
 func (op Sort) computeScope(inputs []Scope) Scope                { panic("physical") }
@@ -170,12 +184,8 @@ func (op NestedLoop) hash(h hash.Hash32) {
 func (op HashJoin) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
 	binary.Write(h, binary.LittleEndian, op.JoinType)
-	for _, p := range op.EquiPredicates {
-		p.hash(h)
-	}
-	for _, p := range op.OtherPredicates {
-		p.hash(h)
-	}
+	hashPredicates(op.EquiPredicates, h)
+	hashPredicates(op.OtherPredicates, h)
 }
 func (op RecursiveSingleJoin) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
@@ -183,6 +193,11 @@ func (op RecursiveSingleJoin) hash(h hash.Hash32) {
 func (op RecursiveMarkJoin) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
 	binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
+}
+func (op MarkJoin) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+	binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
+	hashPredicates(op.Predicates, h)
 }
 func (op Aggregate) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
@@ -254,6 +269,18 @@ func (op RecursiveMarkJoin) equal(that Operator) bool {
 	}
 	return false
 }
+func (op MarkJoin) equal(that Operator) bool {
+	if that, ok := that.(MarkJoin); ok {
+		if *op.Mark.ColumnId != *that.Mark.ColumnId {
+			return false
+		}
+		if !equalExprs(op.Predicates, that.Predicates) {
+			return false
+		}
+		return true
+	}
+	return false
+}
 func (op Aggregate) equal(that Operator) bool {
 	if that, ok := that.(Aggregate); ok {
 		return op.LogicalAggregate.equal(that.LogicalAggregate)
@@ -314,6 +341,17 @@ func (op RecursiveMarkJoin) String() string {
 	s.WriteString(*op.Mark.TableName)
 	s.WriteRune('.')
 	s.WriteString(*op.Mark.Name)
+	writeParameters(op.Parameters, &s)
+	return s.String()
+}
+func (op MarkJoin) String() string {
+	var s strings.Builder
+	s.WriteString("MarkJoin")
+	s.WriteRune(' ')
+	s.WriteString(*op.Mark.TableName)
+	s.WriteRune('.')
+	s.WriteString(*op.Mark.Name)
+	writePredicates(op.Predicates, &s)
 	return s.String()
 }
 func (op Aggregate) String() string {
@@ -327,4 +365,10 @@ func argsOnly(s string) string {
 		return ""
 	}
 	return s[i+1:]
+}
+
+func hashPredicates(ps []ScalarExpr, h hash.Hash32) {
+	for _, p := range ps {
+		p.hash(h)
+	}
 }

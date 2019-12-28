@@ -9,9 +9,18 @@ import (
 
 type Scope map[int64]*zetasql.ResolvedColumnProto
 
+func (s Scope) Size() int {
+	return len(s)
+}
+
+func (s Scope) Contains(c *zetasql.ResolvedColumnProto) bool {
+	_, has := s[*c.ColumnId]
+	return has
+}
+
 func (s Scope) ContainsAll(that Scope) bool {
-	for c := range that {
-		if _, has := s[c]; !has {
+	for _, c := range that {
+		if s.Contains(c) {
 			return false
 		}
 	}
@@ -19,12 +28,22 @@ func (s Scope) ContainsAll(that Scope) bool {
 }
 
 func (s Scope) Union(that Scope) Scope {
-	both := make(Scope, len(s)+len(that))
+	either := make(Scope, len(s)+len(that))
 	for _, c := range s {
-		both[*c.ColumnId] = c
+		either[*c.ColumnId] = c
 	}
 	for _, c := range that {
-		both[*c.ColumnId] = c
+		either[*c.ColumnId] = c
+	}
+	return either
+}
+
+func (s Scope) Intersection(that Scope) Scope {
+	both := make(Scope)
+	for _, c := range s {
+		if that.Contains(c) {
+			both[*c.ColumnId] = c
+		}
 	}
 	return both
 }

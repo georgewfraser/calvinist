@@ -65,12 +65,12 @@ var optTests = []struct {
 	},
 	{
 		query:  `select first_name from person where person_id in (select person_id from customer)`,
-		expect: `(Project person.first_name (Filter $mark.$exists (RecursiveMarkJoin $mark.$exists (SeqScan person) (Filter (ZetaSQL:$equals person.person_id customer.person_id) (Project customer.person_id (SeqScan customer))))))`,
+		expect: `(Project person.first_name (Filter $mark.$exists (RecursiveMarkJoin $mark.$exists [person.person_id] (SeqScan person) (Filter (ZetaSQL:$equals person.person_id customer.person_id) (Project customer.person_id (SeqScan customer))))))`,
 		rules:  implementationRules,
 	},
 	{
 		query:  `select first_name from person where person_id in (select person_id from customer)`,
-		expect: `(Project person.first_name (Filter $mark.$exists (RecursiveMarkJoin $mark.$exists (SeqScan person) (Filter (ZetaSQL:$equals person.person_id customer.person_id) (Project customer.person_id (SeqScan customer))))))`,
+		expect: `(Project person.first_name (Filter $mark.$exists (MarkJoin $mark.$exists (ZetaSQL:$equals person.person_id customer.person_id) (SeqScan person) (Project customer.person_id (SeqScan customer)))))`,
 	},
 }
 
