@@ -90,28 +90,32 @@ var convertTests = []struct{ query, expect string }{
 		expect: `(LogicalAggregate customer.store_id:$distinct.store_id (LogicalGet customer))`,
 	},
 	{
-		query:  `select first_name from person where person_id in (select person_id from customer)`,
-		expect: `(LogicalProject person.first_name (LogicalFilter (In person.person_id [] (LogicalProject customer.person_id (LogicalGet customer))) (LogicalGet person)))`,
+		query:  `select (select name from store where store.store_id = customer.store_id) from customer`,
+		expect: `(LogicalProject store.name:$query.$col1 (LogicalSingleJoin [customer.store_id] (LogicalGet customer) (LogicalProject store.name (LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id) (LogicalGet store)))))`,
 	},
 	{
-		query:  `select first_name from person where person_id not in (select person_id from customer)`,
-		expect: `(LogicalProject person.first_name (LogicalFilter (ZetaSQL:$not (In person.person_id [] (LogicalProject customer.person_id (LogicalGet customer)))) (LogicalGet person)))`,
+		query:  `select exists (select store_id from store where store.store_id = customer.store_id) as ok from customer`,
+		expect: `(LogicalProject $mark.$exists:$query.ok (LogicalMarkJoin [customer.store_id] (LogicalGet customer) (LogicalProject store.store_id (LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id) (LogicalGet store)))))`,
 	},
 	{
-		query:  `select first_name from person where exists (select person_id from customer where customer.person_id = person.person_id)`,
-		expect: `(LogicalProject person.first_name (LogicalFilter (Exists [person.person_id] (LogicalProject customer.person_id (LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id) (LogicalGet customer)))) (LogicalGet person)))`,
+		query:  `select 1 in (select store_id from store where store.store_id = customer.store_id) as ok from customer`,
+		expect: `(LogicalProject $mark.$exists:$query.ok (LogicalMarkJoin [customer.store_id] (LogicalGet customer) (LogicalFilter (ZetaSQL:$equals 0x1 store.store_id) (LogicalProject store.store_id (LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id) (LogicalGet store))))))`,
 	},
 	{
-		query:  `select first_name from person where not exists (select person_id from customer where customer.person_id = person.person_id)`,
-		expect: `(LogicalProject person.first_name (LogicalFilter (ZetaSQL:$not (Exists [person.person_id] (LogicalProject customer.person_id (LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id) (LogicalGet customer))))) (LogicalGet person)))`,
+		query:  `select 1 from person where exists (select person_id from customer where customer.person_id = person.person_id)`,
+		expect: `(LogicalProject 1:$query.$col1 (LogicalFilter $mark.$exists (LogicalMarkJoin [person.person_id] (LogicalGet person) (LogicalProject customer.person_id (LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id) (LogicalGet customer))))))`,
 	},
 	{
-		query:  `select array(select person_id from person) as ids`,
-		expect: `(LogicalProject (Array [] (LogicalProject person.person_id (LogicalGet person))):$query.ids (LogicalGet))`,
+		query:  `select 1 from person where not exists (select person_id from customer where customer.person_id = person.person_id)`,
+		expect: `(LogicalProject 1:$query.$col1 (LogicalFilter (ZetaSQL:$not $mark.$exists) (LogicalMarkJoin [person.person_id] (LogicalGet person) (LogicalProject customer.person_id (LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id) (LogicalGet customer))))))`,
 	},
 	{
-		query:  `select array(select person_id from customer where customer.store_id = store.store_id) as ids from store`,
-		expect: `(LogicalProject (Array [store.store_id] (LogicalProject customer.person_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalGet customer)))):$query.ids (LogicalGet store))`,
+		query:  `select 1 from person where person_id in (select person_id from customer)`,
+		expect: `(LogicalProject 1:$query.$col1 (LogicalFilter $mark.$exists (LogicalMarkJoin [person.person_id] (LogicalGet person) (LogicalFilter (ZetaSQL:$equals person.person_id customer.person_id) (LogicalProject customer.person_id (LogicalGet customer))))))`,
+	},
+	{
+		query:  `select 1 from person where person_id not in (select person_id from customer)`,
+		expect: `(LogicalProject 1:$query.$col1 (LogicalFilter (ZetaSQL:$not $mark.$exists) (LogicalMarkJoin [person.person_id] (LogicalGet person) (LogicalFilter (ZetaSQL:$equals person.person_id customer.person_id) (LogicalProject customer.person_id (LogicalGet customer))))))`,
 	},
 }
 

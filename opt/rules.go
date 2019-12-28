@@ -14,6 +14,8 @@ const (
 	ruleLogicalProjectToProject
 	ruleLogicalJoinToNestedLoop
 	ruleLogicalJoinToHashJoin
+	ruleSingleJoinToRecursive
+	ruleMarkJoinToRecursive
 	ruleLogicalAggregateToAggregateType
 	ruleLogicalLimitToLimitType
 	ruleLogicalSortToSortType
@@ -30,6 +32,8 @@ var allRulesList = []rule{
 	rule(ruleLogicalProjectToProject),
 	rule(ruleLogicalJoinToNestedLoop),
 	rule(ruleLogicalJoinToHashJoin),
+	rule(ruleSingleJoinToRecursive),
+	rule(ruleMarkJoinToRecursive),
 	rule(ruleLogicalAggregateToAggregateType),
 	rule(ruleLogicalLimitToLimitType),
 	rule(ruleLogicalSortToSortType),
@@ -45,6 +49,8 @@ var implementationRules = ruleLogicalGetToTableFreeScan |
 	ruleLogicalProjectToProject |
 	ruleLogicalJoinToNestedLoop |
 	ruleLogicalJoinToHashJoin |
+	ruleSingleJoinToRecursive |
+	ruleMarkJoinToRecursive |
 	ruleLogicalAggregateToAggregateType |
 	ruleLogicalLimitToLimitType |
 	ruleLogicalSortToSortType
@@ -73,6 +79,10 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalJoinToHashJoin:
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
+	case ruleSingleJoinToRecursive:
+		return makePattern(LogicalSingleJoinType, makePattern(LeafType), makePattern(LeafType))
+	case ruleMarkJoinToRecursive:
+		return makePattern(LogicalMarkJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalAggregateToAggregateType:
 		return makePattern(LogicalAggregateType, makePattern(LeafType))
 	case ruleLogicalLimitToLimitType:
@@ -123,6 +133,10 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return OperatorExpr{NestedLoop{join}, op.Scope, op.Inputs}, true
 	case ruleLogicalJoinToHashJoin:
 		return logicalJoinToHashJoin(op.Op.(LogicalJoin), op.Scope, op.Inputs[0], op.Inputs[1])
+	case ruleSingleJoinToRecursive:
+		return singleJoinToRecursive(op.Op.(LogicalSingleJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
+	case ruleMarkJoinToRecursive:
+		return markJoinToRecursive(op.Op.(LogicalMarkJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalAggregateToAggregateType:
 		return OperatorExpr{Aggregate{op.Op.(LogicalAggregate)}, op.Scope, op.Inputs}, true
 	case ruleLogicalLimitToLimitType:
@@ -154,12 +168,20 @@ func logicalJoinToHashJoin(join LogicalJoin, scope Scope, left, right OperatorEx
 	return newJoin, isHashable
 }
 
+func singleJoinToRecursive(join LogicalSingleJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
+	return makeExpr(RecursiveSingleJoin{}, scope, left, right)
+}
+
+func markJoinToRecursive(join LogicalMarkJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
+	return makeExpr(RecursiveMarkJoin{join.Mark}, scope, left, right)
+}
+
 func isEquiPredicate(p ScalarExpr, leftTable, rightTable Scope) bool {
 	call, isCall := p.(CallFn)
 	if !isCall {
 		return false
 	}
-	if *call.Fn.Name != "ZetaSQL:$equal" {
+	if call.Fn != "ZetaSQL:$equal" {
 		return false
 	}
 	leftColumn, rightColumn := call.Args[0].scope(), call.Args[1].scope()
@@ -218,6 +240,10 @@ func (r rule) String() string {
 		return "LogicalJoinToNestedLoop"
 	case ruleLogicalJoinToHashJoin:
 		return "LogicalJoinToHashJoin"
+	case ruleSingleJoinToRecursive:
+		return "SingleJoinToRecursive"
+	case ruleMarkJoinToRecursive:
+		return "MarkJoinToRecursive"
 	case ruleLogicalAggregateToAggregateType:
 		return "LogicalAggregateToAggregateType"
 	case ruleLogicalLimitToLimitType:

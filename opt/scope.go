@@ -1,15 +1,17 @@
 package opt
 
-import "github.com/georgewfraser/calvinist/zetasql"
+import (
+	"sort"
+	"strings"
 
-type Scope struct {
-	columns []*zetasql.ResolvedColumnProto
-	set     map[int64]bool
-}
+	"github.com/georgewfraser/calvinist/zetasql"
+)
+
+type Scope map[int64]*zetasql.ResolvedColumnProto
 
 func (s Scope) ContainsAll(that Scope) bool {
-	for c := range that.set {
-		if _, has := s.set[c]; !has {
+	for c := range that {
+		if _, has := s[c]; !has {
 			return false
 		}
 	}
@@ -17,18 +19,46 @@ func (s Scope) ContainsAll(that Scope) bool {
 }
 
 func (s Scope) Union(that Scope) Scope {
-	var columns []*zetasql.ResolvedColumnProto
-	columns = append(columns, s.columns...)
-	columns = append(columns, that.columns...)
-	return makeScope(columns...)
+	both := make(Scope, len(s)+len(that))
+	for _, c := range s {
+		both[*c.ColumnId] = c
+	}
+	for _, c := range that {
+		both[*c.ColumnId] = c
+	}
+	return both
+}
+
+type columnSorter []*zetasql.ResolvedColumnProto
+
+func (cs columnSorter) Len() int           { return len(cs) }
+func (cs columnSorter) Less(i, j int) bool { return *cs[i].ColumnId < *cs[j].ColumnId }
+func (cs columnSorter) Swap(i, j int)      { cs[i], cs[j] = cs[j], cs[i] }
+
+func (s Scope) String() string {
+	var cs columnSorter
+	for _, c := range s {
+		cs = append(cs, c)
+	}
+	sort.Sort(cs)
+	var str strings.Builder
+	str.WriteRune('[')
+	for i, c := range cs {
+		str.WriteString(*c.TableName)
+		str.WriteRune('.')
+		str.WriteString(*c.Name)
+		if i < len(cs)-1 {
+			str.WriteRune(' ')
+		}
+	}
+	str.WriteRune(']')
+	return str.String()
 }
 
 func makeScope(columns ...*zetasql.ResolvedColumnProto) Scope {
-	var s Scope
-	s.columns = columns
-	s.set = make(map[int64]bool, len(columns))
+	s := make(Scope, len(columns))
 	for _, c := range columns {
-		s.set[*c.ColumnId] = true
+		s[*c.ColumnId] = c
 	}
 	return s
 }

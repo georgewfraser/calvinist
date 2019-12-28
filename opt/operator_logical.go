@@ -40,6 +40,44 @@ type LogicalJoin struct {
 	Predicates []ScalarExpr
 }
 
+type JoinType int
+
+const (
+	InnerJoinType JoinType = iota
+	LeftJoinType
+	RightJoinType
+	OuterJoinType
+	SemiJoinType
+)
+
+func (op JoinType) String() string {
+	switch op {
+	case InnerJoinType:
+		return "InnerJoinType"
+	case LeftJoinType:
+		return "LeftJoinType"
+	case RightJoinType:
+		return "RightJoinType"
+	case OuterJoinType:
+		return "OuterJoinType"
+	case SemiJoinType:
+		return "SemiJoinType"
+	default:
+		panic(op)
+	}
+}
+
+type LogicalSingleJoin struct {
+	Parameters Scope
+	Predicates []ScalarExpr
+}
+
+type LogicalMarkJoin struct {
+	Parameters Scope
+	Mark       *zetasql.ResolvedColumnProto
+	Predicates []ScalarExpr
+}
+
 type LogicalAggregate struct {
 	GroupBy, Aggregate []Select
 }
@@ -58,21 +96,25 @@ type OrderBy struct {
 	Desc   bool
 }
 
-func (LogicalGet) operatorNode()       {}
-func (LogicalFilter) operatorNode()    {}
-func (LogicalProject) operatorNode()   {}
-func (LogicalJoin) operatorNode()      {}
-func (LogicalAggregate) operatorNode() {}
-func (LogicalLimit) operatorNode()     {}
-func (LogicalSort) operatorNode()      {}
+func (LogicalGet) operatorNode()        {}
+func (LogicalFilter) operatorNode()     {}
+func (LogicalProject) operatorNode()    {}
+func (LogicalJoin) operatorNode()       {}
+func (LogicalSingleJoin) operatorNode() {}
+func (LogicalMarkJoin) operatorNode()   {}
+func (LogicalAggregate) operatorNode()  {}
+func (LogicalLimit) operatorNode()      {}
+func (LogicalSort) operatorNode()       {}
 
-func (LogicalGet) Type() OperatorType       { return LogicalGetType }
-func (LogicalFilter) Type() OperatorType    { return LogicalFilterType }
-func (LogicalProject) Type() OperatorType   { return LogicalProjectType }
-func (LogicalJoin) Type() OperatorType      { return LogicalJoinType }
-func (LogicalAggregate) Type() OperatorType { return LogicalAggregateType }
-func (LogicalLimit) Type() OperatorType     { return LogicalLimitType }
-func (LogicalSort) Type() OperatorType      { return LogicalSortType }
+func (LogicalGet) Type() OperatorType        { return LogicalGetType }
+func (LogicalFilter) Type() OperatorType     { return LogicalFilterType }
+func (LogicalProject) Type() OperatorType    { return LogicalProjectType }
+func (LogicalJoin) Type() OperatorType       { return LogicalJoinType }
+func (LogicalSingleJoin) Type() OperatorType { return LogicalSingleJoinType }
+func (LogicalMarkJoin) Type() OperatorType   { return LogicalMarkJoinType }
+func (LogicalAggregate) Type() OperatorType  { return LogicalAggregateType }
+func (LogicalLimit) Type() OperatorType      { return LogicalLimitType }
+func (LogicalSort) Type() OperatorType       { return LogicalSortType }
 
 func (op LogicalGet) logicalCost(inputs []logicalCost) logicalCost {
 	var cost logicalCost
@@ -102,6 +144,16 @@ func (op LogicalJoin) logicalCost(inputs []logicalCost) logicalCost {
 	}
 	return cost
 }
+func (op LogicalSingleJoin) logicalCost(inputs []logicalCost) logicalCost {
+	var cost logicalCost
+	cost.cardinality = inputs[0].cardinality + inputs[1].cardinality // TODO
+	return cost
+}
+func (op LogicalMarkJoin) logicalCost(inputs []logicalCost) logicalCost {
+	var cost logicalCost
+	cost.cardinality = inputs[0].cardinality + inputs[1].cardinality // TODO
+	return cost
+}
 func (op LogicalAggregate) logicalCost(inputs []logicalCost) logicalCost {
 	cardinality := inputs[0].cardinality / 2 // TODO
 	return logicalCost{cardinality}
@@ -115,10 +167,16 @@ func (op LogicalSort) logicalCost(inputs []logicalCost) logicalCost {
 	return logicalCost{cardinality}
 }
 
-func (LogicalGet) physicalCost(output logicalCost, inputs []logicalCost) Cost       { panic("logical") }
-func (LogicalFilter) physicalCost(output logicalCost, inputs []logicalCost) Cost    { panic("logical") }
-func (LogicalProject) physicalCost(output logicalCost, inputs []logicalCost) Cost   { panic("logical") }
-func (LogicalJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost      { panic("logical") }
+func (LogicalGet) physicalCost(output logicalCost, inputs []logicalCost) Cost     { panic("logical") }
+func (LogicalFilter) physicalCost(output logicalCost, inputs []logicalCost) Cost  { panic("logical") }
+func (LogicalProject) physicalCost(output logicalCost, inputs []logicalCost) Cost { panic("logical") }
+func (LogicalJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost    { panic("logical") }
+func (LogicalSingleJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+	panic("logical")
+}
+func (LogicalMarkJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+	panic("logical")
+}
 func (LogicalAggregate) physicalCost(output logicalCost, inputs []logicalCost) Cost { panic("logical") }
 func (LogicalLimit) physicalCost(output logicalCost, inputs []logicalCost) Cost     { panic("logical") }
 func (LogicalSort) physicalCost(output logicalCost, inputs []logicalCost) Cost      { panic("logical") }
@@ -139,6 +197,13 @@ func (op LogicalProject) computeScope(inputs []Scope) Scope {
 }
 func (op LogicalJoin) computeScope(inputs []Scope) Scope {
 	return inputs[0].Union(inputs[1])
+}
+func (op LogicalSingleJoin) computeScope(inputs []Scope) Scope {
+	return inputs[0].Union(inputs[1])
+}
+func (op LogicalMarkJoin) computeScope(inputs []Scope) Scope {
+	// inputs[1] produces only op.Mark
+	return inputs[0].Union(makeScope(op.Mark))
 }
 func (op LogicalAggregate) computeScope(inputs []Scope) Scope {
 	var columns []*zetasql.ResolvedColumnProto
@@ -182,6 +247,19 @@ func (op Select) hash(h hash.Hash32) {
 }
 func (op LogicalJoin) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.JoinType)
+	for _, p := range op.Predicates {
+		p.hash(h)
+	}
+}
+func (op LogicalSingleJoin) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+	for _, p := range op.Predicates {
+		p.hash(h)
+	}
+}
+func (op LogicalMarkJoin) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+	binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
 	for _, p := range op.Predicates {
 		p.hash(h)
 	}
@@ -241,6 +319,17 @@ func equalTable(op, that *zetasql.ResolvedTableScanProto) bool {
 	}
 	return *op.Table.SerializationId == *that.Table.SerializationId
 }
+func equalColumns(left, right []*zetasql.ResolvedColumnProto) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if *left[i].ColumnId != *right[i].ColumnId {
+			return false
+		}
+	}
+	return true
+}
 func equalExprs(left, right []ScalarExpr) bool {
 	if len(left) != len(right) {
 		return false
@@ -269,6 +358,27 @@ func (op Select) equal(that Select) bool {
 func (op LogicalJoin) equal(that Operator) bool {
 	if that, ok := that.(LogicalJoin); ok {
 		if op.JoinType != that.JoinType {
+			return false
+		}
+		if !equalExprs(op.Predicates, that.Predicates) {
+			return false
+		}
+		return true
+	}
+	return false
+}
+func (op LogicalSingleJoin) equal(that Operator) bool {
+	if that, ok := that.(LogicalSingleJoin); ok {
+		if !equalExprs(op.Predicates, that.Predicates) {
+			return false
+		}
+		return true
+	}
+	return false
+}
+func (op LogicalMarkJoin) equal(that Operator) bool {
+	if that, ok := that.(LogicalMarkJoin); ok {
+		if *op.Mark.ColumnId != *that.Mark.ColumnId {
 			return false
 		}
 		if !equalExprs(op.Predicates, that.Predicates) {
@@ -311,10 +421,7 @@ func (op OrderBy) equal(that OrderBy) bool {
 func (op LogicalGet) String() string {
 	var s strings.Builder
 	s.WriteString("LogicalGet")
-	for _, p := range op.Predicates {
-		s.WriteRune(' ')
-		s.WriteString(p.String())
-	}
+	writePredicates(op.Predicates, &s)
 	if op.Table != nil {
 		s.WriteRune(' ')
 		s.WriteString(*op.Table.Table.FullName)
@@ -324,28 +431,43 @@ func (op LogicalGet) String() string {
 func (op LogicalFilter) String() string {
 	var s strings.Builder
 	s.WriteString("LogicalFilter")
-	for _, p := range op.Predicates {
-		s.WriteRune(' ')
-		s.WriteString(p.String())
-	}
+	writePredicates(op.Predicates, &s)
 	return s.String()
 }
 func (op LogicalProject) String() string {
-	return fmt.Sprintf("LogicalProject%s", projectsToString(op.Exprs))
+	var s strings.Builder
+	s.WriteString("LogicalProject")
+	writeProjects(op.Exprs, &s)
+	return s.String()
 }
 func (op LogicalJoin) String() string {
 	var s strings.Builder
 	s.WriteString("LogicalJoin")
 	s.WriteRune(' ')
 	s.WriteString(op.JoinType.String())
-	for _, p := range op.Predicates {
-		s.WriteRune(' ')
-		s.WriteString(p.String())
-	}
+	writePredicates(op.Predicates, &s)
+	return s.String()
+}
+func (op LogicalSingleJoin) String() string {
+	var s strings.Builder
+	s.WriteString("LogicalSingleJoin")
+	writeParameters(op.Parameters, &s)
+	writePredicates(op.Predicates, &s)
+	return s.String()
+}
+func (op LogicalMarkJoin) String() string {
+	var s strings.Builder
+	s.WriteString("LogicalMarkJoin")
+	writeParameters(op.Parameters, &s)
+	writePredicates(op.Predicates, &s)
 	return s.String()
 }
 func (op LogicalAggregate) String() string {
-	return fmt.Sprintf("LogicalAggregate%s%s", projectsToString(op.GroupBy), projectsToString(op.Aggregate))
+	var s strings.Builder
+	s.WriteString("LogicalAggregate")
+	writeProjects(op.GroupBy, &s)
+	writeProjects(op.Aggregate, &s)
+	return s.String()
 }
 func (op LogicalLimit) String() string { return fmt.Sprintf("LogicalLimit %s %s", op.Limit, op.Offset) }
 func (op LogicalSort) String() string {
@@ -363,11 +485,25 @@ func (op LogicalSort) String() string {
 	return s.String()
 }
 
-func projectsToString(projects []Select) string {
-	var s strings.Builder
+func writeParameters(scope Scope, s *strings.Builder) {
+	if len(scope) == 0 {
+		return
+	}
+
+	s.WriteRune(' ')
+	s.WriteString(scope.String())
+}
+
+func writePredicates(ps []ScalarExpr, s *strings.Builder) {
+	for _, p := range ps {
+		s.WriteRune(' ')
+		s.WriteString(p.String())
+	}
+}
+
+func writeProjects(projects []Select, s *strings.Builder) {
 	for _, e := range projects {
 		s.WriteRune(' ')
 		s.WriteString(e.String())
 	}
-	return s.String()
 }

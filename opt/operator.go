@@ -15,6 +15,8 @@ const (
 	LogicalFilterType
 	LogicalProjectType
 	LogicalJoinType
+	LogicalSingleJoinType
+	LogicalMarkJoinType
 	LogicalAggregateType
 	LogicalLimitType
 	LogicalSortType
@@ -25,6 +27,8 @@ const (
 	ProjectType
 	NestedLoopType
 	HashJoinType
+	RecursiveSingleJoinType
+	RecursiveMarkJoinType
 	AggregateType
 	LimitType
 	SortType
@@ -34,10 +38,11 @@ const (
 func (op OperatorType) IsPhysical() bool {
 	switch op {
 	case LogicalGetType, LogicalFilterType, LogicalProjectType,
-		LogicalJoinType, LogicalAggregateType, LogicalLimitType, LogicalSortType:
+		LogicalJoinType, LogicalSingleJoinType, LogicalMarkJoinType,
+		LogicalAggregateType, LogicalLimitType, LogicalSortType:
 		return false
 	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType,
-		NestedLoopType, HashJoinType,
+		NestedLoopType, HashJoinType, RecursiveSingleJoinType, RecursiveMarkJoinType,
 		AggregateType, LimitType, SortType:
 		return true
 	default:
@@ -57,6 +62,10 @@ func (op OperatorType) String() string {
 		return "LogicalProjectType"
 	case LogicalJoinType:
 		return "LogicalJoinType"
+	case LogicalSingleJoinType:
+		return "LogicalSingleJoinType"
+	case LogicalMarkJoinType:
+		return "LogicalMarkJoinType"
 	case LogicalAggregateType:
 		return "LogicalAggregateType"
 	case LogicalLimitType:
@@ -79,42 +88,6 @@ func (op OperatorType) String() string {
 		return "LimitType"
 	case SortType:
 		return "SortType"
-	default:
-		panic(op)
-	}
-}
-
-type JoinType int
-
-const (
-	DependentJoinType JoinType = iota
-	MarkJoinType
-	SingleJoinType
-	InnerJoinType
-	LeftJoinType
-	RightJoinType
-	OuterJoinType
-	SemiJoinType
-)
-
-func (op JoinType) String() string {
-	switch op {
-	case DependentJoinType:
-		return "DependentJoinType"
-	case MarkJoinType:
-		return "MarkJoinType"
-	case SingleJoinType:
-		return "SingleJoinType"
-	case InnerJoinType:
-		return "InnerJoinType"
-	case LeftJoinType:
-		return "LeftJoinType"
-	case RightJoinType:
-		return "RightJoinType"
-	case OuterJoinType:
-		return "OuterJoinType"
-	case SemiJoinType:
-		return "SemiJoinType"
 	default:
 		panic(op)
 	}

@@ -36,37 +36,20 @@ type Column struct {
 }
 
 type CallFn struct {
-	Fn   *zetasql.FunctionRefProto
+	Fn   string
 	Args []ScalarExpr
 }
 
 type CallAggregateFn struct {
-	Fn   *zetasql.FunctionRefProto
+	Fn   string
 	Args []ScalarExpr
 	// TODO distinct, having {max/min}, order by, limit
 }
-
-type Subquery struct {
-	Type       SubqueryType
-	In         ScalarExpr
-	Parameters []*zetasql.ResolvedColumnProto
-	Query      OperatorExpr
-}
-
-type SubqueryType int
-
-const (
-	SubqueryScalar SubqueryType = iota
-	SubqueryExists
-	SubqueryIn
-	SubqueryArray
-)
 
 func (Literal) exprNode()         {}
 func (Column) exprNode()          {}
 func (CallFn) exprNode()          {}
 func (CallAggregateFn) exprNode() {}
-func (Subquery) exprNode()        {}
 
 func (e Literal) scope() Scope {
 	return emptyScope
@@ -80,15 +63,12 @@ func (e CallFn) scope() Scope {
 func (e CallAggregateFn) scope() Scope {
 	return unionScope(e.Args)
 }
-func (e Subquery) scope() Scope {
-	return e.Query.Scope
-}
 func unionScope(exprs []ScalarExpr) Scope {
-	var union []*zetasql.ResolvedColumnProto
+	union := makeScope()
 	for _, e := range exprs {
-		union = append(union, e.scope().columns...)
+		union = union.Union(e.scope())
 	}
-	return makeScope(union...)
+	return union
 }
 
 func (e Literal) hash(h hash.Hash32) {
@@ -98,26 +78,16 @@ func (e Column) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, *e.Column.ColumnId)
 }
 func (e CallFn) hash(h hash.Hash32) {
-	h.Write([]byte(*e.Fn.Name))
+	h.Write([]byte(e.Fn))
 	for _, a := range e.Args {
 		a.hash(h)
 	}
 }
 func (e CallAggregateFn) hash(h hash.Hash32) {
-	h.Write([]byte(*e.Fn.Name))
+	h.Write([]byte(e.Fn))
 	for _, a := range e.Args {
 		a.hash(h)
 	}
-}
-func (e Subquery) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, int(e.Type))
-	if e.In != nil {
-		e.In.hash(h)
-	}
-	for _, p := range e.Parameters {
-		binary.Write(h, binary.LittleEndian, *p.ColumnId)
-	}
-	e.Query.hash(h)
 }
 
 func (e Literal) equal(that ScalarExpr) bool {
@@ -134,7 +104,7 @@ func (e Column) equal(that ScalarExpr) bool {
 }
 func (e CallFn) equal(that ScalarExpr) bool {
 	if that, ok := that.(CallFn); ok {
-		if *e.Fn.Name != *that.Fn.Name {
+		if e.Fn != that.Fn {
 			return false
 		}
 		if len(e.Args) != len(that.Args) {
@@ -151,7 +121,7 @@ func (e CallFn) equal(that ScalarExpr) bool {
 }
 func (e CallAggregateFn) equal(that ScalarExpr) bool {
 	if that, ok := that.(CallAggregateFn); ok {
-		if *e.Fn.Name != *that.Fn.Name {
+		if e.Fn != that.Fn {
 			return false
 		}
 		if len(e.Args) != len(that.Args) {
@@ -161,29 +131,6 @@ func (e CallAggregateFn) equal(that ScalarExpr) bool {
 			if !e.Args[i].equal(that.Args[i]) {
 				return false
 			}
-		}
-		return true
-	}
-	return false
-}
-func (e Subquery) equal(that ScalarExpr) bool {
-	if that, ok := that.(Subquery); ok {
-		if e.Type != that.Type {
-			return false
-		}
-		if !equalExpr(e.In, that.In) {
-			return false
-		}
-		if len(e.Parameters) != len(that.Parameters) {
-			return false
-		}
-		for i := range e.Parameters {
-			if *e.Parameters[i].ColumnId != *that.Parameters[i].ColumnId {
-				return false
-			}
-		}
-		if !e.Query.equal(that.Query) {
-			return false
 		}
 		return true
 	}
@@ -201,7 +148,7 @@ func (e Column) String() string  { return fmt.Sprintf("%s.%s", *e.Column.TableNa
 func (e CallFn) String() string {
 	var s strings.Builder
 	s.WriteRune('(')
-	s.WriteString(*e.Fn.Name)
+	s.WriteString(e.Fn)
 	for _, a := range e.Args {
 		s.WriteRune(' ')
 		s.WriteString(a.String())
@@ -212,29 +159,11 @@ func (e CallFn) String() string {
 func (e CallAggregateFn) String() string {
 	var s strings.Builder
 	s.WriteRune('(')
-	s.WriteString(*e.Fn.Name)
+	s.WriteString(e.Fn)
 	for _, a := range e.Args {
 		s.WriteRune(' ')
 		s.WriteString(a.String())
 	}
 	s.WriteRune(')')
 	return s.String()
-}
-func (e Subquery) String() string {
-	var ps []string
-	for _, p := range e.Parameters {
-		ps = append(ps, *p.TableName+"."+*p.Name)
-	}
-	switch e.Type {
-	case SubqueryScalar:
-		return fmt.Sprintf("(Single %s %s)", ps, e.Query)
-	case SubqueryExists:
-		return fmt.Sprintf("(Exists %s %s)", ps, e.Query)
-	case SubqueryIn:
-		return fmt.Sprintf("(In %s %s %s)", e.In, ps, e.Query)
-	case SubqueryArray:
-		return fmt.Sprintf("(Array %s %s)", ps, e.Query)
-	default:
-		panic(e.Type)
-	}
 }
