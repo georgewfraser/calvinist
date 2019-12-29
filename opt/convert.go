@@ -346,7 +346,7 @@ func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 		*outer = makeExpr(LogicalSingleJoin{nil, parameters}, scope, *outer, corr)
 		return Column{singleColumn(e.Subquery)}
 	case zetasql.ResolvedSubqueryExprEnums_ARRAY:
-		return Literal{"TODO"}
+		panic("TODO")
 	case zetasql.ResolvedSubqueryExprEnums_EXISTS:
 		mark := conv.createColumn("$mark", "$exists")
 		corr := conv.convertAnyResolvedScan(e.Subquery)

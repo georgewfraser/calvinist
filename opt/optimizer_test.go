@@ -95,6 +95,10 @@ var optTests = []struct {
 		expect: `(Project store.store_id $aggregate.$agg1:$query.customers (SingleJoin (ZetaSQL:$equal customer.store_id store.store_id) (SeqScan store) (Project $aggregate.$agg1 customer.store_id (Aggregate customer.store_id (ZetaSQL:count 1):$aggregate.$agg1 (SeqScan customer)))))`,
 	},
 	{
+		query:  `select customer.customer_id, store.store_id from customer, store where customer.customer_id = 1`,
+		expect: `(Project customer.customer_id store.store_id (NestedLoop InnerJoinType (SeqScan store) (SeqScan (ZetaSQL:$equal customer.customer_id 1) customer)))`,
+	},
+	{
 		query:  `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and customer.customer_id = 1`,
 		expect: `(Project customer.customer_id store.store_id (HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id) (SeqScan store) (SeqScan (ZetaSQL:$equal customer.customer_id 1) customer)))`,
 	},

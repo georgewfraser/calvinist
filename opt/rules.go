@@ -254,6 +254,9 @@ func isEquiPredicate(p ScalarExpr, leftTable, rightTable Scope) bool {
 		return false
 	}
 	leftColumn, rightColumn := call.Args[0].scope(), call.Args[1].scope()
+	if leftColumn.Size() == 0 || rightColumn.Size() == 0 {
+		return false
+	}
 	return leftTable.ContainsAll(leftColumn) && rightTable.ContainsAll(rightColumn) ||
 		leftTable.ContainsAll(rightColumn) && rightTable.ContainsAll(leftColumn)
 }

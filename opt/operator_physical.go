@@ -116,7 +116,10 @@ func (op Project) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 }
 func (op NestedLoop) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	left, right := inputs[0].cardinality, inputs[1].cardinality
-	return Cost(left*right)*costCPUPred + Cost(output.cardinality)*costTouchCopy
+	storeRightSide := Cost(right) * costTouchCopy
+	insideOfLoop := Cost(left*right) * costCPUPred
+	copyToNextOperator := Cost(output.cardinality) * costTouchCopy
+	return storeRightSide + insideOfLoop + copyToNextOperator
 }
 func (op HashJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	left, right := inputs[0].cardinality, inputs[1].cardinality

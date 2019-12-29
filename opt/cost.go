@@ -4,7 +4,7 @@ import "github.com/georgewfraser/calvinist/zetasql"
 
 const (
 	costCPURead     Cost = 0.00003 // cpu cost of reading one block from the disk
-	costTouchCopy        = 0.00001 //cpu cost of copying one tuple to the next operator
+	costTouchCopy        = 0.00001 // cpu cost of copying one tuple to the next operator
 	costCPUPred          = 0.00001 // cpu cost of evaluating one predicate
 	costCPUApply         = 0.00002 // cpu cost of applying function on one attribute
 	costCPUCompMove      = 0.00003 // cpu cost of comparing and moving tuples
