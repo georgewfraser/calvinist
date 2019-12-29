@@ -162,6 +162,21 @@ func (op OperatorExpr) String() string {
 	return s.String()
 }
 
+func (op OperatorExpr) explain(ss *sspace, indent int, s *strings.Builder) {
+	for i := 0; i < indent; i++ {
+		s.WriteRune('\t')
+	}
+	head := op.Op.String()
+	s.WriteString(head)
+	s.WriteRune('\n')
+	// for _, input := range op.Inputs {
+	// 	input.explain(ss, indent+1, s)
+	// }
+	for i := len(op.Inputs) - 1; i >= 0; i-- {
+		op.Inputs[i].explain(ss, indent+1, s)
+	}
+}
+
 func makeExpr(op Operator, scope Scope, children ...OperatorExpr) OperatorExpr {
 	return OperatorExpr{op, scope, children}
 }

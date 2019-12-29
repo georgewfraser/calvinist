@@ -2,6 +2,7 @@ package opt
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/georgewfraser/calvinist/zclient"
@@ -13,94 +14,163 @@ var optTests = []struct {
 	rules         ruleMask
 }{
 	{
-		query:  `select "foo" as a`,
-		expect: `(Project "foo":$query.a (TableFreeScan))`,
+		query: `select "foo" as a`,
+		expect: `Project "foo":$query.a
+					TableFreeScan`,
 	},
 	{
-		query:  `select customer_id from customer`,
-		expect: `(Project customer.customer_id (SeqScan customer))`,
+		query: `select customer_id from customer`,
+		expect: `Project customer.customer_id
+					SeqScan customer`,
 	},
 	{
-		query:  `select customer_id from customer where store_id = 1`,
-		expect: `(Project customer.customer_id (Filter (ZetaSQL:$equal customer.store_id 1) (SeqScan customer)))`,
-		rules:  implementationRules,
+		query: `select customer_id from customer where store_id = 1`,
+		expect: `Project customer.customer_id
+					Filter (ZetaSQL:$equal customer.store_id 1)
+						SeqScan customer`,
+		rules: implementationRules,
 	},
 	{
-		query:  `select customer_id from customer where store_id = 1`,
-		expect: `(Project customer.customer_id (SeqScan (ZetaSQL:$equal customer.store_id 1) customer))`,
+		query: `select customer_id from customer where store_id = 1`,
+		expect: `Project customer.customer_id
+					SeqScan (ZetaSQL:$equal customer.store_id 1) customer`,
 	},
 	{
-		query:  `select customer.customer_id, store.store_id from customer, store`,
-		expect: `(Project customer.customer_id store.store_id (NestedLoop InnerJoinType (SeqScan customer) (SeqScan store)))`,
+		query: `select customer.customer_id, store.store_id from customer, store`,
+		expect: `Project customer.customer_id store.store_id
+					NestedLoop InnerJoinType
+						SeqScan store
+						SeqScan customer`,
 	},
 	{
-		query:  `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
-		expect: `(Project customer.customer_id store.store_id (Filter (ZetaSQL:$equal customer.store_id store.store_id) (NestedLoop InnerJoinType (SeqScan customer) (SeqScan store))))`,
-		rules:  implementationRules,
+		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
+		expect: `Project customer.customer_id store.store_id
+					Filter (ZetaSQL:$equal customer.store_id store.store_id)
+						NestedLoop InnerJoinType
+							SeqScan store
+							SeqScan customer`,
+		rules: implementationRules,
 	},
 	{
-		query:  `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
-		expect: `(Project customer.customer_id store.store_id (HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id) (SeqScan customer) (SeqScan store)))`,
+		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
+		expect: `Project customer.customer_id store.store_id
+					HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+						SeqScan store
+						SeqScan customer`,
 	},
 	{
-		query:  `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
-		expect: `(Project customer.customer_id store.store_id (Filter (ZetaSQL:$equal customer.store_id store.store_id) (NestedLoop OuterJoinType (SeqScan customer) (SeqScan store))))`,
-		rules:  implementationRules,
+		query: `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
+		expect: `Project customer.customer_id store.store_id
+					Filter (ZetaSQL:$equal customer.store_id store.store_id)
+						NestedLoop OuterJoinType
+							SeqScan store
+							SeqScan customer`,
+		rules: implementationRules,
 	},
 	{
-		query:  `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
-		expect: `(Project customer.customer_id store.store_id (HashJoin OuterJoinType (ZetaSQL:$equal customer.store_id store.store_id) (SeqScan customer) (SeqScan store)))`,
+		query: `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
+		expect: `Project customer.customer_id store.store_id
+					HashJoin OuterJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+						SeqScan store
+						SeqScan customer`,
 	},
 	{
-		query:  `select customer_id from customer limit 100 offset 10`,
-		expect: `(Limit 100 10 (Project customer.customer_id (SeqScan customer)))`,
+		query: `select customer_id from customer limit 100 offset 10`,
+		expect: `Limit 100 10
+					Project customer.customer_id
+						SeqScan customer`,
 	},
 	{
-		query:  `select customer_id from customer order by modified_date`,
-		expect: `(Project customer.customer_id (Sort customer.modified_date (SeqScan customer)))`,
+		query: `select customer_id from customer order by modified_date`,
+		expect: `Project customer.customer_id
+					Sort customer.modified_date
+						SeqScan customer`,
 	},
 	{
-		query:  `select store_id from customer group by 1`,
-		expect: `(Project $groupby.store_id (Aggregate customer.store_id:$groupby.store_id (SeqScan customer)))`,
+		query: `select store_id from customer group by 1`,
+		expect: `Project $groupby.store_id
+					Aggregate customer.store_id:$groupby.store_id
+						SeqScan customer`,
 	},
 	{
-		query:  `select (select name from store where store.store_id = customer.store_id) from customer`,
-		expect: `(Project store.name:$query.$col1 (RecursiveSingleJoin [customer.store_id] (SeqScan customer) (Project store.name (Filter (ZetaSQL:$equal store.store_id customer.store_id) (SeqScan store)))))`,
-		rules:  implementationRules,
+		query: `select (select name from store where store.store_id = customer.store_id) from customer`,
+		expect: `Project store.name:$query.$col1
+					RecursiveSingleJoin [customer.store_id]
+						Project store.name
+							Filter (ZetaSQL:$equal store.store_id customer.store_id)
+								SeqScan store
+						SeqScan customer`,
+		rules: implementationRules,
 	},
 	{
-		query:  `select (select name from store where store.store_id = customer.store_id) from customer`,
-		expect: `(Project store.name:$query.$col1 (SingleJoin (ZetaSQL:$equal store.store_id customer.store_id) (SeqScan customer) (Project store.name store.store_id (SeqScan store))))`,
+		query: `select (select name from store where store.store_id = customer.store_id) from customer`,
+		expect: `Project store.name:$query.$col1
+					SingleJoin (ZetaSQL:$equal store.store_id customer.store_id)
+						Project store.name store.store_id
+							SeqScan store
+						SeqScan customer`,
 	},
 	{
-		query:  `select (select 1)`,
-		expect: `(Project $expr_subquery.$col1:$query.$col1 (SingleJoin (TableFreeScan) (Project 1:$expr_subquery.$col1 (TableFreeScan))))`,
+		query: `select (select 1)`,
+		expect: `Project $expr_subquery.$col1:$query.$col1
+					SingleJoin
+						Project 1:$expr_subquery.$col1
+							TableFreeScan
+						TableFreeScan`,
 	},
 	{
-		query:  `select first_name from person where person_id in (select person_id from customer)`,
-		expect: `(Project person.first_name (Filter $mark.$in (RecursiveMarkJoin $mark.$in [person.person_id] (SeqScan person) (Filter (ZetaSQL:$equals person.person_id customer.person_id) (Project customer.person_id (SeqScan customer))))))`,
-		rules:  implementationRules,
+		query: `select first_name from person where person_id in (select person_id from customer)`,
+		expect: `Project person.first_name
+					Filter $mark.$in
+						RecursiveMarkJoin $mark.$in [person.person_id]
+							Filter (ZetaSQL:$equals person.person_id customer.person_id)
+								Project customer.person_id
+									SeqScan customer
+							SeqScan person`,
+		rules: implementationRules,
 	},
 	{
-		query:  `select first_name from person where person_id in (select person_id from customer)`,
-		expect: `(Project person.first_name (Filter $mark.$in (MarkJoin $mark.$in (ZetaSQL:$equals person.person_id customer.person_id) (SeqScan person) (Project customer.person_id (SeqScan customer)))))`,
+		query: `select first_name from person where person_id in (select person_id from customer)`,
+		expect: `Project person.first_name
+					Filter $mark.$in
+						MarkJoin $mark.$in (ZetaSQL:$equals person.person_id customer.person_id)
+							Project customer.person_id
+								SeqScan customer
+							SeqScan person`,
 	},
 	{
-		query:  `select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store`,
-		expect: `(Project store.store_id $aggregate.$agg1:$query.customers (RecursiveSingleJoin [store.store_id] (SeqScan store) (Project $aggregate.$agg1 (Aggregate (ZetaSQL:count 1):$aggregate.$agg1 (Filter (ZetaSQL:$equal customer.store_id store.store_id) (SeqScan customer))))))`,
-		rules:  implementationRules,
+		query: `select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store`,
+		expect: `Project store.store_id $aggregate.$agg1:$query.customers
+					RecursiveSingleJoin [store.store_id]
+						Project $aggregate.$agg1
+							Aggregate (ZetaSQL:count 1):$aggregate.$agg1
+								Filter (ZetaSQL:$equal customer.store_id store.store_id)
+									SeqScan customer
+						SeqScan store`,
+		rules: implementationRules,
 	},
 	{
-		query:  `select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store`,
-		expect: `(Project store.store_id $aggregate.$agg1:$query.customers (SingleJoin (ZetaSQL:$equal customer.store_id store.store_id) (SeqScan store) (Project $aggregate.$agg1 customer.store_id (Aggregate customer.store_id (ZetaSQL:count 1):$aggregate.$agg1 (SeqScan customer)))))`,
+		query: `select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store`,
+		expect: `Project store.store_id $aggregate.$agg1:$query.customers
+					SingleJoin (ZetaSQL:$equal customer.store_id store.store_id)
+						Project $aggregate.$agg1 customer.store_id
+							Aggregate customer.store_id (ZetaSQL:count 1):$aggregate.$agg1
+								SeqScan customer
+						SeqScan store`,
 	},
 	{
-		query:  `select customer.customer_id, store.store_id from customer, store where customer.customer_id = 1`,
-		expect: `(Project customer.customer_id store.store_id (NestedLoop InnerJoinType (SeqScan store) (SeqScan (ZetaSQL:$equal customer.customer_id 1) customer)))`,
+		query: `select customer.customer_id, store.store_id from customer, store where customer.customer_id = 1`,
+		expect: `Project customer.customer_id store.store_id
+					NestedLoop InnerJoinType
+						SeqScan (ZetaSQL:$equal customer.customer_id 1) customer
+						SeqScan store`,
 	},
 	{
-		query:  `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and customer.customer_id = 1`,
-		expect: `(Project customer.customer_id store.store_id (HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id) (SeqScan store) (SeqScan (ZetaSQL:$equal customer.customer_id 1) customer)))`,
+		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and customer.customer_id = 1`,
+		expect: `Project customer.customer_id store.store_id
+					HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+						SeqScan (ZetaSQL:$equal customer.customer_id 1) customer
+						SeqScan store`,
 	},
 }
 
@@ -125,9 +195,17 @@ func TestOptimizer(t *testing.T) {
 			opt.rules = allRules
 		}
 		optimized, _ := opt.optimize(expr)
-		actual := optimized.String()
-		if actual != tt.expect {
-			t.Errorf("optimize:\n\tinput\t\t%s\n\texpected\t%s\n\tactual\t\t%s", tt.query, tt.expect, actual)
+		var s strings.Builder
+		optimized.explain(&opt.ss, 2, &s)
+		actual := s.String()
+		tt.expect = strings.ReplaceAll(tt.expect, "\n", "\n")
+		actual = strings.ReplaceAll(actual, "\n", "\n\t\t")
+		tt.expect = strings.ReplaceAll(tt.expect, "\r", "")
+		actual = strings.ReplaceAll(actual, "\r", "")
+		tt.expect = strings.TrimSpace(tt.expect)
+		actual = strings.TrimSpace(actual)
+		if tt.expect != actual {
+			t.Errorf("optimize:\n\tinput:\t\t%s\n\texpected:\t%s\n\tactual:\t\t%s", tt.query, tt.expect, actual)
 		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"hash"
+	"reflect"
 	"strings"
 
 	"github.com/georgewfraser/calvinist/zetasql"
@@ -29,10 +30,15 @@ type Select struct {
 }
 
 func (op Select) String() string {
-	if op.Expr == nil {
-		return fmt.Sprintf("%s.%s", *op.Column.TableName, *op.Column.Name)
+	var s strings.Builder
+	if op.Expr != nil {
+		s.WriteString(op.Expr.String())
+		s.WriteRune(':')
 	}
-	return fmt.Sprintf("%s:%s.%s", op.Expr, *op.Column.TableName, *op.Column.Name)
+	s.WriteString(*op.Column.TableName)
+	s.WriteRune('.')
+	s.WriteString(*op.Column.Name)
+	return s.String()
 }
 
 type LogicalJoin struct {
@@ -381,7 +387,7 @@ func (op OrderBy) equal(that OrderBy) bool {
 
 func (op LogicalGet) String() string {
 	var s strings.Builder
-	s.WriteString("LogicalGet")
+	s.WriteString(reflect.TypeOf(op).Name())
 	writePredicates(op.Predicates, &s)
 	if op.Table != nil {
 		s.WriteRune(' ')
@@ -391,19 +397,19 @@ func (op LogicalGet) String() string {
 }
 func (op LogicalFilter) String() string {
 	var s strings.Builder
-	s.WriteString("LogicalFilter")
+	s.WriteString(reflect.TypeOf(op).Name())
 	writePredicates(op.Predicates, &s)
 	return s.String()
 }
 func (op LogicalProject) String() string {
 	var s strings.Builder
-	s.WriteString("LogicalProject")
+	s.WriteString(reflect.TypeOf(op).Name())
 	writeProjects(op.Exprs, &s)
 	return s.String()
 }
 func (op LogicalJoin) String() string {
 	var s strings.Builder
-	s.WriteString("LogicalJoin")
+	s.WriteString(reflect.TypeOf(op).Name())
 	s.WriteRune(' ')
 	s.WriteString(op.JoinType.String())
 	writePredicates(op.Predicates, &s)
@@ -411,21 +417,21 @@ func (op LogicalJoin) String() string {
 }
 func (op LogicalSingleJoin) String() string {
 	var s strings.Builder
-	s.WriteString("LogicalSingleJoin")
+	s.WriteString(reflect.TypeOf(op).Name())
 	writePredicates(op.Predicates, &s)
 	writeParameters(op.Parameters, &s)
 	return s.String()
 }
 func (op LogicalMarkJoin) String() string {
 	var s strings.Builder
-	s.WriteString("LogicalMarkJoin")
+	s.WriteString(reflect.TypeOf(op).Name())
 	writePredicates(op.Predicates, &s)
 	writeParameters(op.Parameters, &s)
 	return s.String()
 }
 func (op LogicalAggregate) String() string {
 	var s strings.Builder
-	s.WriteString("LogicalAggregate")
+	s.WriteString(reflect.TypeOf(op).Name())
 	writeProjects(op.GroupBy, &s)
 	writeProjects(op.Aggregate, &s)
 	return s.String()
@@ -433,7 +439,7 @@ func (op LogicalAggregate) String() string {
 func (op LogicalLimit) String() string { return fmt.Sprintf("LogicalLimit %s %s", op.Limit, op.Offset) }
 func (op LogicalSort) String() string {
 	var s strings.Builder
-	s.WriteString("LogicalSort")
+	s.WriteString(reflect.TypeOf(op).Name())
 	for _, o := range op.Order {
 		s.WriteRune(' ')
 		if o.Desc {

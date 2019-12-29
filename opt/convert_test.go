@@ -2,120 +2,203 @@ package opt
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-type convertTest struct {
-	query, expect string
-}
-
 var convertTests = []struct{ query, expect string }{
 	{
-		query:  `select "foo" as a`,
-		expect: `(LogicalProject "foo":$query.a (LogicalGet))`,
+		query: `select "foo" as a`,
+		expect: `LogicalProject "foo":$query.a
+					LogicalGet`,
 	},
 	{
-		query:  `select customer_id as a from customer`,
-		expect: `(LogicalProject customer.customer_id (LogicalGet customer))`,
+		query: `select customer_id as a from customer`,
+		expect: `LogicalProject customer.customer_id
+					LogicalGet customer`,
 	},
 	{
-		query:  `select customer_id as a, "foo" as b from customer`,
-		expect: `(LogicalProject customer.customer_id "foo":$query.b (LogicalGet customer))`,
+		query: `select customer_id as a, "foo" as b from customer`,
+		expect: `LogicalProject customer.customer_id "foo":$query.b
+					LogicalGet customer`,
 	},
 	{
-		query:  `select customer_id from customer where store_id = 1`,
-		expect: `(LogicalProject customer.customer_id (LogicalFilter (ZetaSQL:$equal customer.store_id 1) (LogicalGet customer)))`,
+		query: `select customer_id from customer where store_id = 1`,
+		expect: `LogicalProject customer.customer_id
+					LogicalFilter (ZetaSQL:$equal customer.store_id 1)
+						LogicalGet customer`,
 	},
 	{
-		query:  `select customer.customer_id, store.store_id from customer, store`,
-		expect: `(LogicalProject customer.customer_id store.store_id (LogicalJoin InnerJoinType (LogicalGet customer) (LogicalGet store)))`,
+		query: `select customer.customer_id, store.store_id from customer, store`,
+		expect: `LogicalProject customer.customer_id store.store_id
+					LogicalJoin InnerJoinType
+						LogicalGet store
+						LogicalGet customer`,
 	},
 	{
-		query:  `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
-		expect: `(LogicalProject customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalJoin InnerJoinType (LogicalGet customer) (LogicalGet store))))`,
+		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
+		expect: `LogicalProject customer.customer_id store.store_id
+					LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id)
+						LogicalJoin InnerJoinType
+							LogicalGet store
+							LogicalGet customer`,
 	},
 	{
-		query:  `select customer.customer_id, store.store_id from customer join store on customer.store_id = store.store_id`,
-		expect: `(LogicalProject customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalJoin InnerJoinType (LogicalGet customer) (LogicalGet store))))`,
+		query: `select customer.customer_id, store.store_id from customer join store on customer.store_id = store.store_id`,
+		expect: `LogicalProject customer.customer_id store.store_id
+					LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id)
+						LogicalJoin InnerJoinType
+							LogicalGet store
+							LogicalGet customer`,
 	},
 	{
-		query:  `select customer.customer_id, store.store_id from customer left join store on customer.store_id = store.store_id`,
-		expect: `(LogicalProject customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalJoin LeftJoinType (LogicalGet customer) (LogicalGet store))))`,
+		query: `select customer.customer_id, store.store_id from customer left join store on customer.store_id = store.store_id`,
+		expect: `LogicalProject customer.customer_id store.store_id
+					LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id)
+						LogicalJoin LeftJoinType
+							LogicalGet store
+							LogicalGet customer`,
 	},
 	{
-		query:  `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
-		expect: `(LogicalProject customer.customer_id store.store_id (LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id) (LogicalJoin OuterJoinType (LogicalGet customer) (LogicalGet store))))`,
+		query: `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
+		expect: `LogicalProject customer.customer_id store.store_id
+					LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id)
+						LogicalJoin OuterJoinType
+							LogicalGet store
+							LogicalGet customer`,
 	},
 	{
-		query:  `select customer_id from customer limit 100 offset 10`,
-		expect: `(LogicalLimit 100 10 (LogicalProject customer.customer_id (LogicalGet customer)))`,
+		query: `select customer_id from customer limit 100 offset 10`,
+		expect: `LogicalLimit 100 10
+					LogicalProject customer.customer_id
+						LogicalGet customer`,
 	},
 	{
-		query:  `select customer_id from customer order by customer_id`,
-		expect: `(LogicalProject customer.customer_id (LogicalSort customer.customer_id (LogicalGet customer)))`,
+		query: `select customer_id from customer order by customer_id`,
+		expect: `LogicalProject customer.customer_id
+					LogicalSort customer.customer_id
+						LogicalGet customer`,
 	},
 	{
-		query:  `select customer_id from customer order by modified_date`,
-		expect: `(LogicalProject customer.customer_id (LogicalSort customer.modified_date (LogicalGet customer)))`,
+		query: `select customer_id from customer order by modified_date`,
+		expect: `LogicalProject customer.customer_id
+					LogicalSort customer.modified_date
+						LogicalGet customer`,
 	},
 	{
-		query:  `select customer_id from customer order by modified_date limit 100 offset 10`,
-		expect: `(LogicalLimit 100 10 (LogicalProject customer.customer_id (LogicalSort customer.modified_date (LogicalGet customer))))`,
+		query: `select customer_id from customer order by modified_date limit 100 offset 10`,
+		expect: `LogicalLimit 100 10
+					LogicalProject customer.customer_id
+						LogicalSort customer.modified_date
+							LogicalGet customer`,
 	},
 	{
-		query:  `select customer_id from customer order by customer_id + 1`,
-		expect: `(LogicalProject customer.customer_id (LogicalSort $orderby.$orderbycol1 (LogicalProject customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date (ZetaSQL:$add customer.customer_id 0x1):$orderby.$orderbycol1 (LogicalGet customer))))`,
+		query: `select customer_id from customer order by customer_id + 1`,
+		expect: `LogicalProject customer.customer_id
+					LogicalSort $orderby.$orderbycol1
+						LogicalProject customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date (ZetaSQL:$add customer.customer_id 0x1):$orderby.$orderbycol1
+							LogicalGet customer`,
 	},
 	{
-		query:  `select customer_id from (select customer_id from customer) as foo`,
-		expect: `(LogicalProject customer.customer_id (LogicalProject customer.customer_id (LogicalGet customer)))`,
+		query: `select customer_id from (select customer_id from customer) as foo`,
+		expect: `LogicalProject customer.customer_id
+					LogicalProject customer.customer_id
+						LogicalGet customer`,
 	},
 	{
-		query:  `with foo as (select customer_id from customer) select customer_id from foo`,
-		expect: `(LogicalProject foo.customer_id (LogicalProject customer.customer_id (LogicalGet customer)))`,
+		query: `with foo as (select customer_id from customer) select customer_id from foo`,
+		expect: `LogicalProject foo.customer_id
+					LogicalProject customer.customer_id
+						LogicalGet customer`,
 	},
 	{
-		query:  `select store_id from customer group by 1`,
-		expect: `(LogicalProject $groupby.store_id (LogicalAggregate customer.store_id:$groupby.store_id (LogicalGet customer)))`,
+		query: `select store_id from customer group by 1`,
+		expect: `LogicalProject $groupby.store_id
+					LogicalAggregate customer.store_id:$groupby.store_id
+						LogicalGet customer`,
 	},
 	{
-		query:  `select store_id from customer group by 1 having count(*) > 1`,
-		expect: `(LogicalProject $groupby.store_id (LogicalFilter (ZetaSQL:$greater $aggregate.$agg1 1) (LogicalAggregate customer.store_id:$groupby.store_id (ZetaSQL:$count_star):$aggregate.$agg1 (LogicalGet customer))))`,
+		query: `select store_id from customer group by 1 having count(*) > 1`,
+		expect: `LogicalProject $groupby.store_id
+					LogicalFilter (ZetaSQL:$greater $aggregate.$agg1 1)
+						LogicalAggregate customer.store_id:$groupby.store_id (ZetaSQL:$count_star):$aggregate.$agg1
+							LogicalGet customer`,
 	},
 	{
-		query:  `select distinct store_id from customer`,
-		expect: `(LogicalAggregate customer.store_id:$distinct.store_id (LogicalGet customer))`,
+		query: `select distinct store_id from customer`,
+		expect: `LogicalAggregate customer.store_id:$distinct.store_id
+					LogicalGet customer`,
 	},
 	{
-		query:  `select (select name from store where store.store_id = customer.store_id) from customer`,
-		expect: `(LogicalProject store.name:$query.$col1 (LogicalSingleJoin [customer.store_id] (LogicalGet customer) (LogicalProject store.name (LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id) (LogicalGet store)))))`,
+		query: `select (select name from store where store.store_id = customer.store_id) from customer`,
+		expect: `LogicalProject store.name:$query.$col1
+					LogicalSingleJoin [customer.store_id]
+						LogicalProject store.name
+							LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id)
+								LogicalGet store
+						LogicalGet customer`,
 	},
 	{
-		query:  `select exists (select store_id from store where store.store_id = customer.store_id) as ok from customer`,
-		expect: `(LogicalProject $mark.$exists:$query.ok (LogicalMarkJoin [customer.store_id] (LogicalGet customer) (LogicalProject store.store_id (LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id) (LogicalGet store)))))`,
+		query: `select exists (select store_id from store where store.store_id = customer.store_id) as ok from customer`,
+		expect: `LogicalProject $mark.$exists:$query.ok
+					LogicalMarkJoin [customer.store_id]
+						LogicalProject store.store_id
+							LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id)
+								LogicalGet store
+						LogicalGet customer`,
 	},
 	{
-		query:  `select 1 in (select store_id from store where store.store_id = customer.store_id) as ok from customer`,
-		expect: `(LogicalProject $mark.$in:$query.ok (LogicalMarkJoin [customer.store_id] (LogicalGet customer) (LogicalFilter (ZetaSQL:$equals 0x1 store.store_id) (LogicalProject store.store_id (LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id) (LogicalGet store))))))`,
+		query: `select 1 in (select store_id from store where store.store_id = customer.store_id) as ok from customer`,
+		expect: `LogicalProject $mark.$in:$query.ok
+					LogicalMarkJoin [customer.store_id]
+						LogicalFilter (ZetaSQL:$equals 0x1 store.store_id)
+							LogicalProject store.store_id
+								LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id)
+									LogicalGet store
+						LogicalGet customer`,
 	},
 	{
-		query:  `select 1 from person where exists (select person_id from customer where customer.person_id = person.person_id)`,
-		expect: `(LogicalProject 1:$query.$col1 (LogicalFilter $mark.$exists (LogicalMarkJoin [person.person_id] (LogicalGet person) (LogicalProject customer.person_id (LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id) (LogicalGet customer))))))`,
+		query: `select 1 from person where exists (select person_id from customer where customer.person_id = person.person_id)`,
+		expect: `LogicalProject 1:$query.$col1
+					LogicalFilter $mark.$exists
+						LogicalMarkJoin [person.person_id]
+							LogicalProject customer.person_id
+								LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id)
+									LogicalGet customer
+							LogicalGet person`,
 	},
 	{
-		query:  `select 1 from person where not exists (select person_id from customer where customer.person_id = person.person_id)`,
-		expect: `(LogicalProject 1:$query.$col1 (LogicalFilter (ZetaSQL:$not $mark.$exists) (LogicalMarkJoin [person.person_id] (LogicalGet person) (LogicalProject customer.person_id (LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id) (LogicalGet customer))))))`,
+		query: `select 1 from person where not exists (select person_id from customer where customer.person_id = person.person_id)`,
+		expect: `LogicalProject 1:$query.$col1
+					LogicalFilter (ZetaSQL:$not $mark.$exists)
+						LogicalMarkJoin [person.person_id]
+							LogicalProject customer.person_id
+								LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id)
+									LogicalGet customer
+							LogicalGet person`,
 	},
 	{
-		query:  `select 1 from person where person_id in (select person_id from customer)`,
-		expect: `(LogicalProject 1:$query.$col1 (LogicalFilter $mark.$in (LogicalMarkJoin [person.person_id] (LogicalGet person) (LogicalFilter (ZetaSQL:$equals person.person_id customer.person_id) (LogicalProject customer.person_id (LogicalGet customer))))))`,
+		query: `select 1 from person where person_id in (select person_id from customer)`,
+		expect: `LogicalProject 1:$query.$col1
+					LogicalFilter $mark.$in
+						LogicalMarkJoin [person.person_id]
+							LogicalFilter (ZetaSQL:$equals person.person_id customer.person_id)
+								LogicalProject customer.person_id
+									LogicalGet customer
+							LogicalGet person`,
 	},
 	{
-		query:  `select 1 from person where person_id not in (select person_id from customer)`,
-		expect: `(LogicalProject 1:$query.$col1 (LogicalFilter (ZetaSQL:$not $mark.$in) (LogicalMarkJoin [person.person_id] (LogicalGet person) (LogicalFilter (ZetaSQL:$equals person.person_id customer.person_id) (LogicalProject customer.person_id (LogicalGet customer))))))`,
+		query: `select 1 from person where person_id not in (select person_id from customer)`,
+		expect: `LogicalProject 1:$query.$col1
+					LogicalFilter (ZetaSQL:$not $mark.$in)
+						LogicalMarkJoin [person.person_id]
+							LogicalFilter (ZetaSQL:$equals person.person_id customer.person_id)
+								LogicalProject customer.person_id
+									LogicalGet customer
+							LogicalGet person`,
 	},
 }
 
@@ -132,9 +215,17 @@ func TestConvert(t *testing.T) {
 		}
 		var conv Converter
 		expr := conv.convertAnyStmt(resp.GetResolvedStatement())
-		actual := expr.String()
-		if actual != tt.expect {
-			t.Errorf("convertAnyStmt:\n\tinput\t\t%s\n\texpected\t%s\n\tactual\t\t%s", tt.query, tt.expect, actual)
+		var s strings.Builder
+		expr.explain(nil, 2, &s)
+		actual := s.String()
+		tt.expect = strings.ReplaceAll(tt.expect, "\n", "\n")
+		actual = strings.ReplaceAll(actual, "\n", "\n\t\t")
+		tt.expect = strings.ReplaceAll(tt.expect, "\r", "")
+		actual = strings.ReplaceAll(actual, "\r", "")
+		tt.expect = strings.TrimSpace(tt.expect)
+		actual = strings.TrimSpace(actual)
+		if tt.expect != actual {
+			t.Errorf("optimize:\n\tinput:\t\t%s\n\texpected:\t%s\n\tactual:\t\t%s", tt.query, tt.expect, actual)
 		}
 	}
 }
