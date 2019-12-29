@@ -77,7 +77,7 @@ func (Project) Type() OperatorType             { return ProjectType }
 func (NestedLoop) Type() OperatorType          { return NestedLoopType }
 func (HashJoin) Type() OperatorType            { return HashJoinType }
 func (RecursiveSingleJoin) Type() OperatorType { return RecursiveSingleJoinType }
-func (SingleJoin) Type() OperatorType          { return RecursiveSingleJoinType }
+func (SingleJoin) Type() OperatorType          { return SingleJoinType }
 func (RecursiveMarkJoin) Type() OperatorType   { return RecursiveMarkJoinType }
 func (MarkJoin) Type() OperatorType            { return MarkJoinType }
 func (Aggregate) Type() OperatorType           { return AggregateType }
@@ -120,17 +120,18 @@ func (op NestedLoop) physicalCost(output logicalCost, inputs []logicalCost) Cost
 }
 func (op HashJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	left, right := inputs[0].cardinality, inputs[1].cardinality
-	return Cost(right)*costHash + Cost(left)*costHashProbe + Cost(output.cardinality)*costTouchCopy
+	return Cost(left)*costHashProbe + Cost(right)*costHashBuild + Cost(output.cardinality)*costTouchCopy
 }
 func (op RecursiveSingleJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	// TODO this is actually worse than nested loop because of the overhead of running a query
 	left, right := inputs[0].cardinality, inputs[1].cardinality
-	return Cost(left*right)*costCPUPred + Cost(output.cardinality)*costTouchCopy
+	intermediates := left * right
+	return Cost(intermediates)*costCPUPred + Cost(output.cardinality)*costTouchCopy
 }
 func (op SingleJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	// TODO this is not quite the same as a hash join
 	left, right := inputs[0].cardinality, inputs[1].cardinality
-	return Cost(right)*costHash + Cost(left)*costHashProbe + Cost(output.cardinality)*costTouchCopy
+	return Cost(left)*costHashProbe + Cost(right)*costHashBuild + Cost(output.cardinality)*costTouchCopy
 }
 func (op RecursiveMarkJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	// TODO this is actually worse than nested loop because of the overhead of running a query
@@ -140,11 +141,11 @@ func (op RecursiveMarkJoin) physicalCost(output logicalCost, inputs []logicalCos
 func (op MarkJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	// TODO this is not quite the same as a hash join
 	left, right := inputs[0].cardinality, inputs[1].cardinality
-	return Cost(right)*costHash + Cost(left)*costHashProbe + Cost(output.cardinality)*costTouchCopy
+	return Cost(left)*costHashProbe + Cost(right)*costHashBuild + Cost(output.cardinality)*costTouchCopy
 }
 func (op Aggregate) physicalCost(output logicalCost, inputs []logicalCost) Cost {
-	costPerRow := costHash + Cost(len(op.Aggregate))*costCPUApply + Cost(output.cardinality)*costTouchCopy
-	return Cost(inputs[0].cardinality) * costPerRow
+	costPerRow := costHashBuild + Cost(len(op.Aggregate))*costCPUApply
+	return Cost(inputs[0].cardinality)*costPerRow + Cost(output.cardinality)*costTouchCopy
 }
 func (op Limit) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	return Cost(0)
@@ -325,10 +326,10 @@ func (op Sort) equal(that Operator) bool {
 }
 
 func (op Leaf) String() string {
-	return "(Leaf)"
+	return "Leaf"
 }
 func (op TableFreeScan) String() string {
-	return fmt.Sprintf("TableFreeScan")
+	return "TableFreeScan"
 }
 func (op SeqScan) String() string {
 	return fmt.Sprintf("SeqScan %s", argsOnly(op.LogicalGet.String()))
@@ -401,6 +402,11 @@ func argsOnly(s string) string {
 }
 
 func hashPredicates(ps []ScalarExpr, h hash.Hash32) {
+	for _, p := range ps {
+		p.hash(h)
+	}
+}
+func hashProjects(ps []Select, h hash.Hash32) {
 	for _, p := range ps {
 		p.hash(h)
 	}

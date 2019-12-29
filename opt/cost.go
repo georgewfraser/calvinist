@@ -8,7 +8,7 @@ const (
 	costCPUPred          = 0.00001 // cpu cost of evaluating one predicate
 	costCPUApply         = 0.00002 // cpu cost of applying function on one attribute
 	costCPUCompMove      = 0.00003 // cpu cost of comparing and moving tuples
-	costHash             = 0.00002 // cpu cost of building hash table
+	costHashBuild        = 0.00002 // cpu cost of building hash table
 	costHashProbe        = 0.00001 // cpu cost of finding hash bucket
 	costIndexProbe       = 0.00001 // cpu cost of finding index
 	costBF               = 100     // block factor of table file

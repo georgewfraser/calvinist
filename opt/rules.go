@@ -10,6 +10,7 @@ const (
 	rulePullFilterThroughMarkJoin
 	rulePullFilterThroughSingleJoin
 	rulePullFilterThroughProject
+	rulePullFilterThroughAggregate
 	// Implementation rules
 	ruleLogicalGetToTableFreeScan
 	ruleLogicalGetToSeqScan
@@ -33,6 +34,7 @@ var allRulesList = []rule{
 	rule(rulePullFilterThroughMarkJoin),
 	rule(rulePullFilterThroughSingleJoin),
 	rule(rulePullFilterThroughProject),
+	rule(rulePullFilterThroughAggregate),
 
 	rule(ruleLogicalGetToTableFreeScan),
 	rule(ruleLogicalGetToSeqScan),
@@ -54,7 +56,8 @@ var rewriteRules = rulePushExplicitFilterThroughJoin |
 	ruleEmbedFilterIntoGet |
 	rulePullFilterThroughMarkJoin |
 	rulePullFilterThroughSingleJoin |
-	rulePullFilterThroughProject
+	rulePullFilterThroughProject |
+	rulePullFilterThroughAggregate
 
 var implementationRules = ruleLogicalGetToTableFreeScan |
 	ruleLogicalGetToSeqScan |
@@ -96,6 +99,8 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalSingleJoinType, makePattern(LeafType), makePattern(LogicalFilterType, makePattern(LeafType)))
 	case rulePullFilterThroughProject:
 		return makePattern(LogicalProjectType, makePattern(LogicalFilterType, makePattern(LeafType)))
+	case rulePullFilterThroughAggregate:
+		return makePattern(LogicalAggregateType, makePattern(LogicalFilterType, makePattern(LeafType)))
 	case ruleLogicalGetToTableFreeScan, ruleLogicalGetToSeqScan:
 		return makePattern(LogicalGetType)
 	case ruleLogicalFilterToFilter:
@@ -164,7 +169,9 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	case rulePullFilterThroughSingleJoin:
 		return pullFilterThroughSingleJoin(op.Op.(LogicalSingleJoin), op.Scope, op.Inputs[0], op.Inputs[1].Op.(LogicalFilter), op.Inputs[1].Inputs[0]), true
 	case rulePullFilterThroughProject:
-		return pullFilterThroughProject(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0]), true
+		return pullFilterThroughProject(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
+	case rulePullFilterThroughAggregate:
+		return pullFilterThroughAggregate(op.Op.(LogicalAggregate), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
 	case ruleLogicalGetToTableFreeScan:
 		return OperatorExpr{TableFreeScan{}, op.Scope, op.Inputs}, true
 	case ruleLogicalGetToSeqScan:
@@ -288,7 +295,11 @@ func pullFilterThroughSingleJoin(join LogicalSingleJoin, scope Scope, left Opera
 	return makeExpr(LogicalSingleJoin{filter.Predicates, parameters}, scope, left, right)
 }
 
-func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, input OperatorExpr) OperatorExpr {
+func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, input OperatorExpr) (OperatorExpr, bool) {
+	corr, uncorr := splitCorrelatedPredicates(filter.Predicates, input)
+	if len(corr) == 0 {
+		return OperatorExpr{}, false
+	}
 	// Create a new project operation
 	var newProject LogicalProject
 	newProject.Exprs = make([]Select, len(project.Exprs))
@@ -299,7 +310,7 @@ func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, inpu
 		newScope.Add(c.Column)
 	}
 	// We may need to project some additional attributes used by filter
-	for _, predicate := range filter.Predicates {
+	for _, predicate := range corr {
 		for _, c := range predicate.scope() {
 			if input.Scope.Contains(c) && !newScope.Contains(c) {
 				newProject.Exprs = append(newProject.Exprs, Select{nil, c})
@@ -307,7 +318,59 @@ func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, inpu
 			}
 		}
 	}
-	return makeExpr(filter, newScope, makeExpr(newProject, newScope, input))
+	// If there are uncorrelated predicates, put them back onto the input
+	if len(uncorr) > 0 {
+		input = makeExpr(LogicalFilter{uncorr}, input.Scope, input)
+	}
+	// Construct a new outer filter using the correlated predicates
+	return makeExpr(LogicalFilter{corr}, newScope, makeExpr(newProject, newScope, input)), true
+}
+
+func pullFilterThroughAggregate(agg LogicalAggregate, filter LogicalFilter, input OperatorExpr) (OperatorExpr, bool) {
+	corr, uncorr := splitCorrelatedPredicates(filter.Predicates, input)
+	if len(corr) == 0 {
+		return OperatorExpr{}, false
+	}
+	// Create a new aggregate operation
+	var newAgg LogicalAggregate
+	newAgg.GroupBy = make([]Select, len(agg.GroupBy))
+	newAgg.Aggregate = make([]Select, len(agg.Aggregate))
+	copy(newAgg.GroupBy, agg.GroupBy)
+	copy(newAgg.Aggregate, agg.Aggregate)
+	// Determine the scope of the new aggregate operation from scratch
+	var newScope = make(Scope)
+	for _, c := range agg.GroupBy {
+		newScope.Add(c.Column)
+	}
+	for _, c := range agg.Aggregate {
+		newScope.Add(c.Column)
+	}
+	// We may need to project some additional attributes used by filter
+	// TODO need to verify that predicates are simple enough that this won't mess up group-by
+	for _, predicate := range corr {
+		for _, c := range predicate.scope() {
+			if input.Scope.Contains(c) && !newScope.Contains(c) {
+				newAgg.GroupBy = append(newAgg.GroupBy, Select{nil, c})
+				newScope.Add(c)
+			}
+		}
+	}
+	// If there are uncorrelated predicates, put them back onto the input
+	if len(uncorr) > 0 {
+		input = makeExpr(LogicalFilter{uncorr}, input.Scope, input)
+	}
+	return makeExpr(LogicalFilter{corr}, newScope, makeExpr(newAgg, newScope, input)), true
+}
+
+func splitCorrelatedPredicates(predicates []ScalarExpr, input OperatorExpr) (corr, uncorr []ScalarExpr) {
+	for _, predicate := range predicates {
+		if input.Scope.ContainsAll(predicate.scope()) {
+			uncorr = append(uncorr, predicate)
+		} else {
+			corr = append(corr, predicate)
+		}
+	}
+	return
 }
 
 func (r rule) String() string {
@@ -324,6 +387,8 @@ func (r rule) String() string {
 		return "PullFilterThroughSingleJoin"
 	case rulePullFilterThroughProject:
 		return "PullFilterThroughProject"
+	case rulePullFilterThroughAggregate:
+		return "PullFilterThroughAggregate"
 	case ruleLogicalGetToTableFreeScan:
 		return "LogicalGetToTableFreeScan"
 	case ruleLogicalGetToSeqScan:
@@ -345,11 +410,11 @@ func (r rule) String() string {
 	case ruleLogicalMarkJoinToMarkJoin:
 		return "LogicalMarkJoinToMarkJoin"
 	case ruleLogicalAggregateToAggregateType:
-		return "LogicalAggregateToAggregateType"
+		return "LogicalAggregateToAggregate"
 	case ruleLogicalLimitToLimitType:
-		return "LogicalLimitToLimitType"
+		return "LogicalLimitToLimit"
 	case ruleLogicalSortToSortType:
-		return "LogicalSortToSortType"
+		return "LogicalSortToSort"
 	default:
 		panic(r)
 	}

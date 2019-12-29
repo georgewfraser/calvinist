@@ -7,7 +7,7 @@ import (
 
 type task interface {
 	perform(*Optimizer)
-	String() string
+	format(*sspace) string
 }
 
 type optimizeGroup struct {
@@ -27,7 +27,7 @@ func (t *optimizeGroup) perform(opt *Optimizer) {
 	}
 }
 
-func (t *optimizeGroup) String() string {
+func (t *optimizeGroup) format(ss *sspace) string {
 	return fmt.Sprintf("optimizeGroup %d", t.gid)
 }
 
@@ -79,11 +79,11 @@ func (t *optimizeExpr) perform(opt *Optimizer) {
 	}
 }
 
-func (t *optimizeExpr) String() string {
+func (t *optimizeExpr) format(ss *sspace) string {
 	if t.explore {
-		return fmt.Sprintf("optimizeExpr (explore) %s", t.mexpr.String())
+		return fmt.Sprintf("optimizeExpr (explore) %s", t.mexpr.format(ss))
 	}
-	return fmt.Sprintf("optimizeExpr %s", t.mexpr.String())
+	return fmt.Sprintf("optimizeExpr %s", t.mexpr.format(ss))
 }
 
 type todo struct {
@@ -121,6 +121,9 @@ func (t *applyRule) perform(opt *Optimizer) {
 		if newMexpr == nil {
 			continue
 		}
+		if verbose {
+			println(fmt.Sprintf("\ttransform\n\t\t%s\n\t\t%s", before.String(), after.String()))
+		}
 		if newMexpr.op.Type().IsPhysical() {
 			// If rule produced a physical implementation, cost the implementation:
 			opt.pushTask(&optimizeInputs{mexpr: newMexpr})
@@ -132,11 +135,11 @@ func (t *applyRule) perform(opt *Optimizer) {
 	t.mexpr.fired.set(t.rule.id())
 }
 
-func (t *applyRule) String() string {
+func (t *applyRule) format(ss *sspace) string {
 	if t.explore {
-		return fmt.Sprintf("applyRule (explore) %s %s", t.rule.String(), t.mexpr.String())
+		return fmt.Sprintf("applyRule (explore) %s %s", t.rule.String(), t.mexpr.format(ss))
 	}
-	return fmt.Sprintf("applyRule %s %s", t.rule.String(), t.mexpr.String())
+	return fmt.Sprintf("applyRule %s %s", t.rule.String(), t.mexpr.format(ss))
 }
 
 type exploreGroup struct {
@@ -154,7 +157,7 @@ func (t *exploreGroup) perform(opt *Optimizer) {
 	group.explored = true
 }
 
-func (t *exploreGroup) String() string {
+func (t *exploreGroup) format(ss *sspace) string {
 	return fmt.Sprintf("exploreGroup %d", t.gid)
 }
 
@@ -183,8 +186,18 @@ func (t *optimizeInputs) perform(opt *Optimizer) {
 	}
 	g := opt.ss.groups[t.mexpr.parent]
 	costSoFar := t.costSoFar()
-	if g.winner == nil || costSoFar < g.winner.cost {
+	if g.winner == nil {
+		if verbose {
+			println("\tfirst winner", costSoFar)
+		}
 		g.winner = &winner{t.mexpr, costSoFar}
+	} else if costSoFar < g.winner.cost {
+		if verbose {
+			println("\tnew winner", costSoFar, "<", g.winner.plan.format(&opt.ss))
+		}
+		g.winner = &winner{t.mexpr, costSoFar}
+	} else if verbose {
+		println("\treject candidate", costSoFar, ">", g.winner.plan.format(&opt.ss))
 	}
 }
 
@@ -207,6 +220,6 @@ func (t *optimizeInputs) costSoFar() Cost {
 	return cost
 }
 
-func (t *optimizeInputs) String() string {
-	return fmt.Sprintf("optimizeInputs %s %d", t.mexpr.String(), t.inputNumber)
+func (t *optimizeInputs) format(ss *sspace) string {
+	return fmt.Sprintf("optimizeInputs (%d) %s", t.inputNumber, t.mexpr.format(ss))
 }

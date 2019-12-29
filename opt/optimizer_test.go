@@ -78,12 +78,21 @@ var optTests = []struct {
 	},
 	{
 		query:  `select first_name from person where person_id in (select person_id from customer)`,
-		expect: `(Project person.first_name (Filter $mark.$exists (RecursiveMarkJoin $mark.$exists [person.person_id] (SeqScan person) (Filter (ZetaSQL:$equals person.person_id customer.person_id) (Project customer.person_id (SeqScan customer))))))`,
+		expect: `(Project person.first_name (Filter $mark.$in (RecursiveMarkJoin $mark.$in [person.person_id] (SeqScan person) (Filter (ZetaSQL:$equals person.person_id customer.person_id) (Project customer.person_id (SeqScan customer))))))`,
 		rules:  implementationRules,
 	},
 	{
 		query:  `select first_name from person where person_id in (select person_id from customer)`,
-		expect: `(Project person.first_name (Filter $mark.$exists (MarkJoin $mark.$exists (ZetaSQL:$equals person.person_id customer.person_id) (SeqScan person) (Project customer.person_id (SeqScan customer)))))`,
+		expect: `(Project person.first_name (Filter $mark.$in (MarkJoin $mark.$in (ZetaSQL:$equals person.person_id customer.person_id) (SeqScan person) (Project customer.person_id (SeqScan customer)))))`,
+	},
+	{
+		query:  `select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store`,
+		expect: `(Project store.store_id $aggregate.$agg1:$query.customers (RecursiveSingleJoin [store.store_id] (SeqScan store) (Project $aggregate.$agg1 (Aggregate (ZetaSQL:count 1):$aggregate.$agg1 (Filter (ZetaSQL:$equal customer.store_id store.store_id) (SeqScan customer))))))`,
+		rules:  implementationRules,
+	},
+	{
+		query:  `select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store`,
+		expect: `(Project store.store_id $aggregate.$agg1:$query.customers (SingleJoin (ZetaSQL:$equal customer.store_id store.store_id) (SeqScan store) (Project $aggregate.$agg1 customer.store_id (Aggregate customer.store_id (ZetaSQL:count 1):$aggregate.$agg1 (SeqScan customer)))))`,
 	},
 }
 
@@ -101,6 +110,7 @@ func TestOptimizer(t *testing.T) {
 		var conv Converter
 		expr := conv.convertAnyStmt(resp.GetResolvedStatement())
 		var opt Optimizer
+		opt.countColumns = conv.countColumns
 		if tt.rules != 0 {
 			opt.rules = tt.rules
 		} else {

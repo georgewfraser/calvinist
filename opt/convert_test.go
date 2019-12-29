@@ -99,7 +99,7 @@ var convertTests = []struct{ query, expect string }{
 	},
 	{
 		query:  `select 1 in (select store_id from store where store.store_id = customer.store_id) as ok from customer`,
-		expect: `(LogicalProject $mark.$exists:$query.ok (LogicalMarkJoin [customer.store_id] (LogicalGet customer) (LogicalFilter (ZetaSQL:$equals 0x1 store.store_id) (LogicalProject store.store_id (LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id) (LogicalGet store))))))`,
+		expect: `(LogicalProject $mark.$in:$query.ok (LogicalMarkJoin [customer.store_id] (LogicalGet customer) (LogicalFilter (ZetaSQL:$equals 0x1 store.store_id) (LogicalProject store.store_id (LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id) (LogicalGet store))))))`,
 	},
 	{
 		query:  `select 1 from person where exists (select person_id from customer where customer.person_id = person.person_id)`,
@@ -111,11 +111,11 @@ var convertTests = []struct{ query, expect string }{
 	},
 	{
 		query:  `select 1 from person where person_id in (select person_id from customer)`,
-		expect: `(LogicalProject 1:$query.$col1 (LogicalFilter $mark.$exists (LogicalMarkJoin [person.person_id] (LogicalGet person) (LogicalFilter (ZetaSQL:$equals person.person_id customer.person_id) (LogicalProject customer.person_id (LogicalGet customer))))))`,
+		expect: `(LogicalProject 1:$query.$col1 (LogicalFilter $mark.$in (LogicalMarkJoin [person.person_id] (LogicalGet person) (LogicalFilter (ZetaSQL:$equals person.person_id customer.person_id) (LogicalProject customer.person_id (LogicalGet customer))))))`,
 	},
 	{
 		query:  `select 1 from person where person_id not in (select person_id from customer)`,
-		expect: `(LogicalProject 1:$query.$col1 (LogicalFilter (ZetaSQL:$not $mark.$exists) (LogicalMarkJoin [person.person_id] (LogicalGet person) (LogicalFilter (ZetaSQL:$equals person.person_id customer.person_id) (LogicalProject customer.person_id (LogicalGet customer))))))`,
+		expect: `(LogicalProject 1:$query.$col1 (LogicalFilter (ZetaSQL:$not $mark.$in) (LogicalMarkJoin [person.person_id] (LogicalGet person) (LogicalFilter (ZetaSQL:$equals person.person_id customer.person_id) (LogicalProject customer.person_id (LogicalGet customer))))))`,
 	},
 }
 

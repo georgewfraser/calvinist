@@ -146,12 +146,12 @@ func (op LogicalJoin) logicalCost(inputs []logicalCost) logicalCost {
 }
 func (op LogicalSingleJoin) logicalCost(inputs []logicalCost) logicalCost {
 	var cost logicalCost
-	cost.cardinality = inputs[0].cardinality + inputs[1].cardinality // TODO
+	cost.cardinality = inputs[0].cardinality
 	return cost
 }
 func (op LogicalMarkJoin) logicalCost(inputs []logicalCost) logicalCost {
 	var cost logicalCost
-	cost.cardinality = inputs[0].cardinality + inputs[1].cardinality // TODO
+	cost.cardinality = inputs[0].cardinality
 	return cost
 }
 func (op LogicalAggregate) logicalCost(inputs []logicalCost) logicalCost {
@@ -223,15 +223,11 @@ func (op LogicalGet) hash(h hash.Hash32) {
 	if op.Table != nil {
 		binary.Write(h, binary.LittleEndian, *op.Table.Table.SerializationId)
 	}
-	for _, p := range op.Predicates {
-		p.hash(h)
-	}
+	hashPredicates(op.Predicates, h)
 }
 func (op LogicalFilter) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
-	for _, p := range op.Predicates {
-		p.hash(h)
-	}
+	hashPredicates(op.Predicates, h)
 }
 func (op LogicalProject) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
@@ -247,31 +243,21 @@ func (op Select) hash(h hash.Hash32) {
 }
 func (op LogicalJoin) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.JoinType)
-	for _, p := range op.Predicates {
-		p.hash(h)
-	}
+	hashPredicates(op.Predicates, h)
 }
 func (op LogicalSingleJoin) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
-	for _, p := range op.Predicates {
-		p.hash(h)
-	}
+	hashPredicates(op.Predicates, h)
 }
 func (op LogicalMarkJoin) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
 	binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
-	for _, p := range op.Predicates {
-		p.hash(h)
-	}
+	hashPredicates(op.Predicates, h)
 }
 func (op LogicalAggregate) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
-	for _, p := range op.GroupBy {
-		p.hash(h)
-	}
-	for _, p := range op.Aggregate {
-		p.hash(h)
-	}
+	hashProjects(op.GroupBy, h)
+	hashProjects(op.Aggregate, h)
 }
 func (op LogicalLimit) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
@@ -312,45 +298,6 @@ func (op LogicalProject) equal(that Operator) bool {
 		return equalProjects(op.Exprs, that.Exprs)
 	}
 	return false
-}
-func equalTable(op, that *zetasql.ResolvedTableScanProto) bool {
-	if op == nil || that == nil {
-		return (op == nil) && (that == nil)
-	}
-	return *op.Table.SerializationId == *that.Table.SerializationId
-}
-func equalColumns(left, right []*zetasql.ResolvedColumnProto) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for i := range left {
-		if *left[i].ColumnId != *right[i].ColumnId {
-			return false
-		}
-	}
-	return true
-}
-func equalExprs(left, right []ScalarExpr) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for i := range left {
-		if !left[i].equal(right[i]) {
-			return false
-		}
-	}
-	return true
-}
-func equalProjects(op, that []Select) bool {
-	if len(op) != len(that) {
-		return false
-	}
-	for i := range op {
-		if !op[i].equal(that[i]) {
-			return false
-		}
-	}
-	return true
 }
 func (op Select) equal(that Select) bool {
 	if *op.Column.ColumnId != *that.Column.ColumnId {
@@ -511,4 +458,43 @@ func writeProjects(projects []Select, s *strings.Builder) {
 		s.WriteRune(' ')
 		s.WriteString(e.String())
 	}
+}
+func equalTable(op, that *zetasql.ResolvedTableScanProto) bool {
+	if op == nil || that == nil {
+		return (op == nil) && (that == nil)
+	}
+	return *op.Table.SerializationId == *that.Table.SerializationId
+}
+func equalColumns(left, right []*zetasql.ResolvedColumnProto) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if *left[i].ColumnId != *right[i].ColumnId {
+			return false
+		}
+	}
+	return true
+}
+func equalExprs(left, right []ScalarExpr) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if !left[i].equal(right[i]) {
+			return false
+		}
+	}
+	return true
+}
+func equalProjects(op, that []Select) bool {
+	if len(op) != len(that) {
+		return false
+	}
+	for i := range op {
+		if !op[i].equal(that[i]) {
+			return false
+		}
+	}
+	return true
 }

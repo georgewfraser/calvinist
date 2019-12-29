@@ -7,8 +7,8 @@ import (
 )
 
 type Converter struct {
-	withs map[string]OperatorExpr
-	marks int64
+	withs        map[string]OperatorExpr
+	countColumns int64
 }
 
 func (conv *Converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) OperatorExpr {
@@ -348,13 +348,13 @@ func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 	case zetasql.ResolvedSubqueryExprEnums_ARRAY:
 		return Literal{"TODO"}
 	case zetasql.ResolvedSubqueryExprEnums_EXISTS:
-		mark := conv.createMark()
+		mark := conv.createColumn("$mark", "$exists")
 		corr := conv.convertAnyResolvedScan(e.Subquery)
 		scope := outer.Scope.Union(makeScope(mark))
 		*outer = makeExpr(LogicalMarkJoin{mark, nil, parameters}, scope, *outer, corr)
 		return Column{mark}
 	case zetasql.ResolvedSubqueryExprEnums_IN:
-		mark := conv.createMark()
+		mark := conv.createColumn("$mark", "$in")
 		corr := conv.convertAnyResolvedScan(e.Subquery)
 		in := conv.convertExpr(e.InExpr, outer)
 		sel := Column{singleColumn(e.Subquery)}
@@ -379,16 +379,14 @@ func convertColumnRefsToColumns(cs []*zetasql.ResolvedColumnRefProto) []*zetasql
 	return result
 }
 
-func (conv *Converter) createMark() *zetasql.ResolvedColumnProto {
-	id := -conv.marks
-	tableName := "$mark"
-	columnName := "$exists"
-	conv.marks--
-	var c zetasql.ResolvedColumnProto
-	c.ColumnId = &id
-	c.TableName = &tableName
-	c.Name = &columnName
-	return &c
+func (conv *Converter) createColumn(table, column string) *zetasql.ResolvedColumnProto {
+	conv.countColumns--
+	id := conv.countColumns
+	return &zetasql.ResolvedColumnProto{
+		ColumnId:  &id,
+		TableName: &table,
+		Name:      &column,
+	}
 }
 
 func singleColumn(q *zetasql.AnyResolvedScanProto) *zetasql.ResolvedColumnProto {
