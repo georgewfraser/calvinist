@@ -108,6 +108,7 @@ func (op OperatorType) String() string {
 // Operator represents one node of a query plan, which has 0 or more children.
 type Operator interface {
 	operatorNode()
+	// Type() is an enum indicating the type of operator.
 	Type() OperatorType
 	logicalCost(inputs []logicalCost) logicalCost
 	physicalCost(output logicalCost, inputs []logicalCost) Cost
@@ -169,11 +170,8 @@ func (op OperatorExpr) explain(ss *sspace, indent int, s *strings.Builder) {
 	head := op.Op.String()
 	s.WriteString(head)
 	s.WriteRune('\n')
-	// for _, input := range op.Inputs {
-	// 	input.explain(ss, indent+1, s)
-	// }
-	for i := len(op.Inputs) - 1; i >= 0; i-- {
-		op.Inputs[i].explain(ss, indent+1, s)
+	for _, input := range op.Inputs {
+		input.explain(ss, indent+1, s)
 	}
 }
 

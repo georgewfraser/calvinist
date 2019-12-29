@@ -13,43 +13,78 @@ import (
 type Leaf struct {
 	gid groupID
 }
+
+// TableFreeScan is a pseudo-operator for queries with no FROM clause.
 type TableFreeScan struct{}
+
+// SeqScan reads every row of a table in physical order.
 type SeqScan struct {
 	LogicalGet
 }
+
+// Filter tests each row against embedded predicates.
+// It's always more efficient to embed predicates into Get and Join operations, so Filter should not appear in optimized plans.
 type Filter struct {
 	LogicalFilter
 }
+
+// Project selects a subset of columns, and creates new columns from expressions.
 type Project struct {
 	LogicalProject
 }
+
+// NestedLoop joins two tables by hashing both sides of an equality predicate.
+// The left side is read in its entirety and stored.
+// The right side is read one tuple at a time.
+// The query planner should reorder the join to place the larger input on the right side.
 type NestedLoop struct {
 	LogicalJoin
 }
+
+// HashJoin joins two tables by hashing both sides of an equality predicate.
+// The left side is always the build side of the join.
+// The query planner should reorder the join to place the larger input on the right side.
 type HashJoin struct {
 	JoinType                        JoinType
 	EquiPredicates, OtherPredicates []ScalarExpr
 }
+
+// RecursiveSingleJoin implements a correlated single-join by repeatedly calling a subquery.
+// The left side is always the correlated subquery.
+// It's always more efficient to decorrelate subqueries, but we haven't yet implemented all the techniques in http://www.btw-2015.de/res/proceedings/Hauptband/Wiss/Neumann-Unnesting_Arbitrary_Querie.pdf
 type RecursiveSingleJoin struct {
 	Parameters Scope
 }
+
+// SingleJoin implements a decorrelated single-join.
 type SingleJoin struct {
 	Predicates []ScalarExpr
 }
+
+// RecursiveMarkJoin implements a correlated mark-join by repeatedly calling a subquery.
+// It's always more efficient to decorrelate subqueries, but we haven't yet implemented all the techniques in http://www.btw-2015.de/res/proceedings/Hauptband/Wiss/Neumann-Unnesting_Arbitrary_Querie.pdf
 type RecursiveMarkJoin struct {
 	Parameters Scope
 	Mark       *zetasql.ResolvedColumnProto
 }
+
+// MarkJoin implements a decorrelated mark-join.
 type MarkJoin struct {
 	Mark       *zetasql.ResolvedColumnProto
 	Predicates []ScalarExpr
 }
+
+// Aggregate implements GROUP BY.
 type Aggregate struct {
 	LogicalAggregate
 }
+
+// Limit implements LIMIT / OFFSET
 type Limit struct {
 	LogicalLimit
 }
+
+// Sort implements ORDER BY
 type Sort struct {
 	LogicalSort
 }
@@ -116,14 +151,14 @@ func (op Project) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 }
 func (op NestedLoop) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	left, right := inputs[0].cardinality, inputs[1].cardinality
-	storeRightSide := Cost(right) * costTouchCopy
+	storeLeftSide := Cost(left) * costTouchCopy
 	insideOfLoop := Cost(left*right) * costCPUPred
 	copyToNextOperator := Cost(output.cardinality) * costTouchCopy
-	return storeRightSide + insideOfLoop + copyToNextOperator
+	return storeLeftSide + insideOfLoop + copyToNextOperator
 }
 func (op HashJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	left, right := inputs[0].cardinality, inputs[1].cardinality
-	return Cost(left)*costHashProbe + Cost(right)*costHashBuild + Cost(output.cardinality)*costTouchCopy
+	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
 }
 func (op RecursiveSingleJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	// TODO this is actually worse than nested loop because of the overhead of running a query
@@ -134,7 +169,7 @@ func (op RecursiveSingleJoin) physicalCost(output logicalCost, inputs []logicalC
 func (op SingleJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	// TODO this is not quite the same as a hash join
 	left, right := inputs[0].cardinality, inputs[1].cardinality
-	return Cost(left)*costHashProbe + Cost(right)*costHashBuild + Cost(output.cardinality)*costTouchCopy
+	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
 }
 func (op RecursiveMarkJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	// TODO this is actually worse than nested loop because of the overhead of running a query
@@ -144,7 +179,7 @@ func (op RecursiveMarkJoin) physicalCost(output logicalCost, inputs []logicalCos
 func (op MarkJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	// TODO this is not quite the same as a hash join
 	left, right := inputs[0].cardinality, inputs[1].cardinality
-	return Cost(left)*costHashProbe + Cost(right)*costHashBuild + Cost(output.cardinality)*costTouchCopy
+	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
 }
 func (op Aggregate) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	costPerRow := costHashBuild + Cost(len(op.Aggregate))*costCPUApply
@@ -409,7 +444,7 @@ func hashPredicates(ps []ScalarExpr, h hash.Hash32) {
 		p.hash(h)
 	}
 }
-func hashProjects(ps []Select, h hash.Hash32) {
+func hashProjects(ps []Attr, h hash.Hash32) {
 	for _, p := range ps {
 		p.hash(h)
 	}

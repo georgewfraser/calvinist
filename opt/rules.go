@@ -97,9 +97,9 @@ func (r rule) pattern() pattern {
 	case ruleEmbedFilterIntoGet:
 		return makePattern(LogicalFilterType, makePattern(LogicalGetType))
 	case rulePullFilterThroughMarkJoin:
-		return makePattern(LogicalMarkJoinType, makePattern(LeafType), makePattern(LogicalFilterType, makePattern(LeafType)))
+		return makePattern(LogicalMarkJoinType, makePattern(LogicalFilterType, makePattern(LeafType)), makePattern(LeafType))
 	case rulePullFilterThroughSingleJoin:
-		return makePattern(LogicalSingleJoinType, makePattern(LeafType), makePattern(LogicalFilterType, makePattern(LeafType)))
+		return makePattern(LogicalSingleJoinType, makePattern(LogicalFilterType, makePattern(LeafType)), makePattern(LeafType))
 	case rulePullFilterThroughProject:
 		return makePattern(LogicalProjectType, makePattern(LogicalFilterType, makePattern(LeafType)))
 	case rulePullFilterThroughAggregate:
@@ -174,9 +174,9 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	case ruleEmbedFilterIntoGet:
 		return embedFilterIntoGet(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalGet), op.Scope), true
 	case rulePullFilterThroughMarkJoin:
-		return pullFilterThroughMarkJoin(op.Op.(LogicalMarkJoin), op.Inputs[0], op.Inputs[1].Op.(LogicalFilter), op.Inputs[1].Inputs[0]), true
+		return pullFilterThroughMarkJoin(op.Op.(LogicalMarkJoin), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1]), true
 	case rulePullFilterThroughSingleJoin:
-		return pullFilterThroughSingleJoin(op.Op.(LogicalSingleJoin), op.Scope, op.Inputs[0], op.Inputs[1].Op.(LogicalFilter), op.Inputs[1].Inputs[0]), true
+		return pullFilterThroughSingleJoin(op.Op.(LogicalSingleJoin), op.Scope, op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1]), true
 	case rulePullFilterThroughProject:
 		return pullFilterThroughProject(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
 	case rulePullFilterThroughAggregate:
@@ -298,14 +298,14 @@ func embedFilterIntoGet(filter LogicalFilter, get LogicalGet, scope Scope) Opera
 	return makeExpr(LogicalGet{Table: get.Table, Predicates: predicates}, scope)
 }
 
-func pullFilterThroughMarkJoin(join LogicalMarkJoin, left OperatorExpr, filter LogicalFilter, right OperatorExpr) OperatorExpr {
-	parameters := right.Scope.Intersection(join.Parameters)
-	scope := left.Scope.Union(makeScope(join.Mark))
+func pullFilterThroughMarkJoin(join LogicalMarkJoin, filter LogicalFilter, left, right OperatorExpr) OperatorExpr {
+	parameters := left.Scope.Intersection(join.Parameters)
+	scope := right.Scope.Union(makeScope(join.Mark))
 	return makeExpr(LogicalMarkJoin{join.Mark, filter.Predicates, parameters}, scope, left, right)
 }
 
-func pullFilterThroughSingleJoin(join LogicalSingleJoin, scope Scope, left OperatorExpr, filter LogicalFilter, right OperatorExpr) OperatorExpr {
-	parameters := right.Scope.Intersection(join.Parameters)
+func pullFilterThroughSingleJoin(join LogicalSingleJoin, scope Scope, filter LogicalFilter, left, right OperatorExpr) OperatorExpr {
+	parameters := left.Scope.Intersection(join.Parameters)
 	return makeExpr(LogicalSingleJoin{filter.Predicates, parameters}, scope, left, right)
 }
 
@@ -316,7 +316,7 @@ func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, inpu
 	}
 	// Create a new project operation
 	var newProject LogicalProject
-	newProject.Exprs = make([]Select, len(project.Exprs))
+	newProject.Exprs = make([]Attr, len(project.Exprs))
 	copy(newProject.Exprs, project.Exprs)
 	// Determine the scope of the new project operation from scratch
 	var newScope = make(Scope)
@@ -327,7 +327,7 @@ func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, inpu
 	for _, predicate := range corr {
 		for _, c := range predicate.scope() {
 			if input.Scope.Contains(c) && !newScope.Contains(c) {
-				newProject.Exprs = append(newProject.Exprs, Select{nil, c})
+				newProject.Exprs = append(newProject.Exprs, Attr{nil, c})
 				newScope.Add(c)
 			}
 		}
@@ -347,8 +347,8 @@ func pullFilterThroughAggregate(agg LogicalAggregate, filter LogicalFilter, inpu
 	}
 	// Create a new aggregate operation
 	var newAgg LogicalAggregate
-	newAgg.GroupBy = make([]Select, len(agg.GroupBy))
-	newAgg.Aggregate = make([]Select, len(agg.Aggregate))
+	newAgg.GroupBy = make([]Attr, len(agg.GroupBy))
+	newAgg.Aggregate = make([]Attr, len(agg.Aggregate))
 	copy(newAgg.GroupBy, agg.GroupBy)
 	copy(newAgg.Aggregate, agg.Aggregate)
 	// Determine the scope of the new aggregate operation from scratch
@@ -364,7 +364,7 @@ func pullFilterThroughAggregate(agg LogicalAggregate, filter LogicalFilter, inpu
 	for _, predicate := range corr {
 		for _, c := range predicate.scope() {
 			if input.Scope.Contains(c) && !newScope.Contains(c) {
-				newAgg.GroupBy = append(newAgg.GroupBy, Select{nil, c})
+				newAgg.GroupBy = append(newAgg.GroupBy, Attr{nil, c})
 				newScope.Add(c)
 			}
 		}

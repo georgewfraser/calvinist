@@ -10,26 +10,29 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
+// LogicalGet implements the FROM clause.
 type LogicalGet struct {
 	// nil indicates no FROM clause
 	Table      *zetasql.ResolvedTableScanProto
 	Predicates []ScalarExpr
 }
 
+// LogicalFilter implements the WHERE/HAVING clauses.
 type LogicalFilter struct {
 	Predicates []ScalarExpr
 }
 
+// Project implements the SELECT clause.
 type LogicalProject struct {
-	Exprs []Select
+	Exprs []Attr
 }
 
-type Select struct {
+type Attr struct {
 	Expr   ScalarExpr
 	Column *zetasql.ResolvedColumnProto
 }
 
-func (op Select) String() string {
+func (op Attr) String() string {
 	var s strings.Builder
 	if op.Expr != nil {
 		s.WriteString(op.Expr.String())
@@ -41,6 +44,7 @@ func (op Select) String() string {
 	return s.String()
 }
 
+// LogicalJoin implements the standard SQL joins, whether specified explicitly using JOIN or implicitly using FROM.
 type LogicalJoin struct {
 	JoinType   JoinType
 	Predicates []ScalarExpr
@@ -53,6 +57,8 @@ const (
 	LeftJoinType
 	RightJoinType
 	OuterJoinType
+	// SemiJoinType indicates a semi-join.
+	// Note that the left side is the build side of the join, which is the reverse of the usual convention.
 	SemiJoinType
 )
 
@@ -73,11 +79,15 @@ func (op JoinType) String() string {
 	}
 }
 
+// LogicalSingleJoin implements "Single Join" from http://btw2017.informatik.uni-stuttgart.de/slidesandpapers/F1-10-37/paper_web.pdf
+// The correlated subquery is always on the left.
 type LogicalSingleJoin struct {
 	Predicates []ScalarExpr
 	Parameters Scope
 }
 
+// LogicalMarkJoin implements "Mark Join" from http://btw2017.informatik.uni-stuttgart.de/slidesandpapers/F1-10-37/paper_web.pdf
+// The correlated subquery is always on the left.
 type LogicalMarkJoin struct {
 	Mark       *zetasql.ResolvedColumnProto
 	Predicates []ScalarExpr
@@ -85,7 +95,7 @@ type LogicalMarkJoin struct {
 }
 
 type LogicalAggregate struct {
-	GroupBy, Aggregate []Select
+	GroupBy, Aggregate []Attr
 }
 
 type LogicalLimit struct {
@@ -155,7 +165,7 @@ func (op LogicalJoin) cardinality(inputs []logicalCost) int {
 	case OuterJoinType:
 		return left + right
 	case SemiJoinType:
-		return left
+		return right
 	default:
 		panic(op.JoinType)
 	}
@@ -167,10 +177,10 @@ func min(i, j int) int {
 	return j
 }
 func (op LogicalSingleJoin) logicalCost(inputs []logicalCost) logicalCost {
-	return logicalCost{inputs[0].cardinality}
+	return logicalCost{inputs[1].cardinality}
 }
 func (op LogicalMarkJoin) logicalCost(inputs []logicalCost) logicalCost {
-	return logicalCost{inputs[0].cardinality}
+	return logicalCost{inputs[1].cardinality}
 }
 func (op LogicalAggregate) logicalCost(inputs []logicalCost) logicalCost {
 	cardinality := inputs[0].cardinality / 2 // TODO
@@ -217,7 +227,7 @@ func (op LogicalSingleJoin) computeScope(inputs []Scope) Scope {
 }
 func (op LogicalMarkJoin) computeScope(inputs []Scope) Scope {
 	// inputs[1] produces only op.Mark
-	return inputs[0].Union(makeScope(op.Mark))
+	return inputs[1].Union(makeScope(op.Mark))
 }
 func (op LogicalAggregate) computeScope(inputs []Scope) Scope {
 	var columns []*zetasql.ResolvedColumnProto
@@ -249,7 +259,7 @@ func (op LogicalProject) hash(h hash.Hash32) {
 		e.hash(h)
 	}
 }
-func (op Select) hash(h hash.Hash32) {
+func (op Attr) hash(h hash.Hash32) {
 	if op.Expr != nil {
 		op.Expr.hash(h)
 	}
@@ -313,7 +323,7 @@ func (op LogicalProject) equal(that Operator) bool {
 	}
 	return false
 }
-func (op Select) equal(that Select) bool {
+func (op Attr) equal(that Attr) bool {
 	if *op.Column.ColumnId != *that.Column.ColumnId {
 		return false
 	}
@@ -467,7 +477,7 @@ func writePredicates(ps []ScalarExpr, s *strings.Builder) {
 	}
 }
 
-func writeProjects(projects []Select, s *strings.Builder) {
+func writeProjects(projects []Attr, s *strings.Builder) {
 	for _, e := range projects {
 		s.WriteRune(' ')
 		s.WriteString(e.String())
@@ -501,7 +511,7 @@ func equalExprs(left, right []ScalarExpr) bool {
 	}
 	return true
 }
-func equalProjects(op, that []Select) bool {
+func equalProjects(op, that []Attr) bool {
 	if len(op) != len(that) {
 		return false
 	}
