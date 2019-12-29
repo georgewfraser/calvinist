@@ -64,6 +64,19 @@ var optTests = []struct {
 		expect: `(Project $groupby.store_id (Aggregate customer.store_id:$groupby.store_id (SeqScan customer)))`,
 	},
 	{
+		query:  `select (select name from store where store.store_id = customer.store_id) from customer`,
+		expect: `(Project store.name:$query.$col1 (RecursiveSingleJoin [customer.store_id] (SeqScan customer) (Project store.name (Filter (ZetaSQL:$equal store.store_id customer.store_id) (SeqScan store)))))`,
+		rules:  implementationRules,
+	},
+	{
+		query:  `select (select name from store where store.store_id = customer.store_id) from customer`,
+		expect: `(Project store.name:$query.$col1 (SingleJoin (ZetaSQL:$equal store.store_id customer.store_id) (SeqScan customer) (Project store.name store.store_id (SeqScan store))))`,
+	},
+	{
+		query:  `select (select 1)`,
+		expect: `(Project $expr_subquery.$col1:$query.$col1 (SingleJoin (TableFreeScan) (Project 1:$expr_subquery.$col1 (TableFreeScan))))`,
+	},
+	{
 		query:  `select first_name from person where person_id in (select person_id from customer)`,
 		expect: `(Project person.first_name (Filter $mark.$exists (RecursiveMarkJoin $mark.$exists [person.person_id] (SeqScan person) (Filter (ZetaSQL:$equals person.person_id customer.person_id) (Project customer.person_id (SeqScan customer))))))`,
 		rules:  implementationRules,

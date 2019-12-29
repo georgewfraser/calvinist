@@ -343,7 +343,7 @@ func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 	case zetasql.ResolvedSubqueryExprEnums_SCALAR:
 		corr := conv.convertAnyResolvedScan(e.Subquery)
 		scope := outer.Scope.Union(makeScope(singleColumn(e.Subquery)))
-		*outer = makeExpr(LogicalSingleJoin{parameters, nil}, scope, *outer, corr)
+		*outer = makeExpr(LogicalSingleJoin{nil, parameters}, scope, *outer, corr)
 		return Column{singleColumn(e.Subquery)}
 	case zetasql.ResolvedSubqueryExprEnums_ARRAY:
 		return Literal{"TODO"}
@@ -351,7 +351,7 @@ func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 		mark := conv.createMark()
 		corr := conv.convertAnyResolvedScan(e.Subquery)
 		scope := outer.Scope.Union(makeScope(mark))
-		*outer = makeExpr(LogicalMarkJoin{parameters, mark, nil}, scope, *outer, corr)
+		*outer = makeExpr(LogicalMarkJoin{mark, nil, parameters}, scope, *outer, corr)
 		return Column{mark}
 	case zetasql.ResolvedSubqueryExprEnums_IN:
 		mark := conv.createMark()
@@ -364,7 +364,7 @@ func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 		corr = makeExpr(LogicalFilter{predicates}, corr.Scope, corr)
 		scope := outer.Scope.Union(makeScope(mark))
 		parameters = parameters.Union(in.scope())
-		*outer = makeExpr(LogicalMarkJoin{parameters, mark, nil}, scope, *outer, corr)
+		*outer = makeExpr(LogicalMarkJoin{mark, nil, parameters}, scope, *outer, corr)
 		return Column{mark}
 	default:
 		panic(*e.SubqueryType)

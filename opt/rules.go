@@ -1,6 +1,6 @@
 package opt
 
-type ruleMask uint16
+type ruleMask uint32
 
 const (
 	// Rewrite rules
@@ -8,6 +8,8 @@ const (
 	rulePushImplicitFilterThroughJoin
 	ruleEmbedFilterIntoGet
 	rulePullFilterThroughMarkJoin
+	rulePullFilterThroughSingleJoin
+	rulePullFilterThroughProject
 	// Implementation rules
 	ruleLogicalGetToTableFreeScan
 	ruleLogicalGetToSeqScan
@@ -16,6 +18,7 @@ const (
 	ruleLogicalJoinToNestedLoop
 	ruleLogicalJoinToHashJoin
 	ruleLogicalSingleJoinToRecursive
+	ruleLogicalSingleJoinToSingleJoin
 	ruleLogicalMarkJoinToRecursive
 	ruleLogicalMarkJoinToMarkJoin
 	ruleLogicalAggregateToAggregateType
@@ -28,6 +31,8 @@ var allRulesList = []rule{
 	rule(rulePushImplicitFilterThroughJoin),
 	rule(ruleEmbedFilterIntoGet),
 	rule(rulePullFilterThroughMarkJoin),
+	rule(rulePullFilterThroughSingleJoin),
+	rule(rulePullFilterThroughProject),
 
 	rule(ruleLogicalGetToTableFreeScan),
 	rule(ruleLogicalGetToSeqScan),
@@ -35,6 +40,7 @@ var allRulesList = []rule{
 	rule(ruleLogicalProjectToProject),
 	rule(ruleLogicalJoinToNestedLoop),
 	rule(ruleLogicalJoinToHashJoin),
+	rule(ruleLogicalSingleJoinToSingleJoin),
 	rule(ruleLogicalSingleJoinToRecursive),
 	rule(ruleLogicalMarkJoinToRecursive),
 	rule(ruleLogicalMarkJoinToMarkJoin),
@@ -46,7 +52,9 @@ var allRulesList = []rule{
 var rewriteRules = rulePushExplicitFilterThroughJoin |
 	rulePushImplicitFilterThroughJoin |
 	ruleEmbedFilterIntoGet |
-	rulePullFilterThroughMarkJoin
+	rulePullFilterThroughMarkJoin |
+	rulePullFilterThroughSingleJoin |
+	rulePullFilterThroughProject
 
 var implementationRules = ruleLogicalGetToTableFreeScan |
 	ruleLogicalGetToSeqScan |
@@ -54,6 +62,7 @@ var implementationRules = ruleLogicalGetToTableFreeScan |
 	ruleLogicalProjectToProject |
 	ruleLogicalJoinToNestedLoop |
 	ruleLogicalJoinToHashJoin |
+	ruleLogicalSingleJoinToSingleJoin |
 	ruleLogicalSingleJoinToRecursive |
 	ruleLogicalMarkJoinToRecursive |
 	ruleLogicalMarkJoinToMarkJoin |
@@ -83,6 +92,10 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalFilterType, makePattern(LogicalGetType))
 	case rulePullFilterThroughMarkJoin:
 		return makePattern(LogicalMarkJoinType, makePattern(LeafType), makePattern(LogicalFilterType, makePattern(LeafType)))
+	case rulePullFilterThroughSingleJoin:
+		return makePattern(LogicalSingleJoinType, makePattern(LeafType), makePattern(LogicalFilterType, makePattern(LeafType)))
+	case rulePullFilterThroughProject:
+		return makePattern(LogicalProjectType, makePattern(LogicalFilterType, makePattern(LeafType)))
 	case ruleLogicalGetToTableFreeScan, ruleLogicalGetToSeqScan:
 		return makePattern(LogicalGetType)
 	case ruleLogicalFilterToFilter:
@@ -93,6 +106,8 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalJoinToHashJoin:
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
+	case ruleLogicalSingleJoinToSingleJoin:
+		return makePattern(LogicalSingleJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalSingleJoinToRecursive:
 		return makePattern(LogicalSingleJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalMarkJoinToRecursive:
@@ -124,6 +139,10 @@ func (r rule) condition(op OperatorExpr) bool {
 		return op.Op.(LogicalGet).Table == nil
 	case ruleLogicalGetToSeqScan:
 		return op.Op.(LogicalGet).Table != nil
+	case ruleLogicalSingleJoinToRecursive:
+		return op.Op.(LogicalSingleJoin).Parameters.Size() > 0
+	case ruleLogicalSingleJoinToSingleJoin:
+		return op.Op.(LogicalSingleJoin).Parameters.Size() == 0
 	case ruleLogicalMarkJoinToRecursive:
 		return op.Op.(LogicalMarkJoin).Parameters.Size() > 0
 	case ruleLogicalMarkJoinToMarkJoin:
@@ -142,6 +161,10 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return embedFilterIntoGet(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalGet), op.Scope), true
 	case rulePullFilterThroughMarkJoin:
 		return pullFilterThroughMarkJoin(op.Op.(LogicalMarkJoin), op.Inputs[0], op.Inputs[1].Op.(LogicalFilter), op.Inputs[1].Inputs[0]), true
+	case rulePullFilterThroughSingleJoin:
+		return pullFilterThroughSingleJoin(op.Op.(LogicalSingleJoin), op.Scope, op.Inputs[0], op.Inputs[1].Op.(LogicalFilter), op.Inputs[1].Inputs[0]), true
+	case rulePullFilterThroughProject:
+		return pullFilterThroughProject(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0]), true
 	case ruleLogicalGetToTableFreeScan:
 		return OperatorExpr{TableFreeScan{}, op.Scope, op.Inputs}, true
 	case ruleLogicalGetToSeqScan:
@@ -157,6 +180,8 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return logicalJoinToHashJoin(op.Op.(LogicalJoin), op.Scope, op.Inputs[0], op.Inputs[1])
 	case ruleLogicalSingleJoinToRecursive:
 		return logicalSingleJoinToRecursive(op.Op.(LogicalSingleJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
+	case ruleLogicalSingleJoinToSingleJoin:
+		return logicalSingleJoinToSingleJoin(op.Op.(LogicalSingleJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalMarkJoinToRecursive:
 		return logicalMarkJoinToRecursive(op.Op.(LogicalMarkJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalMarkJoinToMarkJoin:
@@ -187,7 +212,11 @@ func logicalJoinToHashJoin(join LogicalJoin, scope Scope, left, right OperatorEx
 }
 
 func logicalSingleJoinToRecursive(join LogicalSingleJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
-	return makeExpr(RecursiveSingleJoin{}, scope, left, right)
+	return makeExpr(RecursiveSingleJoin{join.Parameters}, scope, left, right)
+}
+
+func logicalSingleJoinToSingleJoin(join LogicalSingleJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
+	return makeExpr(SingleJoin{join.Predicates}, scope, left, right)
 }
 
 func logicalMarkJoinToRecursive(join LogicalMarkJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
@@ -251,7 +280,34 @@ func embedFilterIntoGet(filter LogicalFilter, get LogicalGet, scope Scope) Opera
 func pullFilterThroughMarkJoin(join LogicalMarkJoin, left OperatorExpr, filter LogicalFilter, right OperatorExpr) OperatorExpr {
 	parameters := right.Scope.Intersection(join.Parameters)
 	scope := left.Scope.Union(makeScope(join.Mark))
-	return makeExpr(LogicalMarkJoin{parameters, join.Mark, filter.Predicates}, scope, left, right)
+	return makeExpr(LogicalMarkJoin{join.Mark, filter.Predicates, parameters}, scope, left, right)
+}
+
+func pullFilterThroughSingleJoin(join LogicalSingleJoin, scope Scope, left OperatorExpr, filter LogicalFilter, right OperatorExpr) OperatorExpr {
+	parameters := right.Scope.Intersection(join.Parameters)
+	return makeExpr(LogicalSingleJoin{filter.Predicates, parameters}, scope, left, right)
+}
+
+func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, input OperatorExpr) OperatorExpr {
+	// Create a new project operation
+	var newProject LogicalProject
+	newProject.Exprs = make([]Select, len(project.Exprs))
+	copy(newProject.Exprs, project.Exprs)
+	// Determine the scope of the new project operation from scratch
+	var newScope = make(Scope)
+	for _, c := range project.Exprs {
+		newScope.Add(c.Column)
+	}
+	// We may need to project some additional attributes used by filter
+	for _, predicate := range filter.Predicates {
+		for _, c := range predicate.scope() {
+			if input.Scope.Contains(c) && !newScope.Contains(c) {
+				newProject.Exprs = append(newProject.Exprs, Select{nil, c})
+				newScope.Add(c)
+			}
+		}
+	}
+	return makeExpr(filter, newScope, makeExpr(newProject, newScope, input))
 }
 
 func (r rule) String() string {
@@ -264,6 +320,10 @@ func (r rule) String() string {
 		return "EmbedFilterIntoGet"
 	case rulePullFilterThroughMarkJoin:
 		return "PullFilterThroughMarkJoin"
+	case rulePullFilterThroughSingleJoin:
+		return "PullFilterThroughSingleJoin"
+	case rulePullFilterThroughProject:
+		return "PullFilterThroughProject"
 	case ruleLogicalGetToTableFreeScan:
 		return "LogicalGetToTableFreeScan"
 	case ruleLogicalGetToSeqScan:
@@ -278,6 +338,8 @@ func (r rule) String() string {
 		return "LogicalJoinToHashJoin"
 	case ruleLogicalSingleJoinToRecursive:
 		return "LogicalSingleJoinToRecursive"
+	case ruleLogicalSingleJoinToSingleJoin:
+		return "LogicalSingleJoinToSingleJoin"
 	case ruleLogicalMarkJoinToRecursive:
 		return "LogicalMarkJoinToRecursive"
 	case ruleLogicalMarkJoinToMarkJoin:

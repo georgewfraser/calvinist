@@ -2,7 +2,9 @@ package opt
 
 import (
 	"encoding/binary"
+	"fmt"
 	"hash"
+	"strings"
 )
 
 // M_EXPR is a compact form of EXPR which utilizes sharing.  Inputs are
@@ -96,4 +98,16 @@ func (g *group) add(mexpr *multiExpr) {
 	} else {
 		g.logical = append(g.logical, mexpr)
 	}
+}
+
+func (mexpr *multiExpr) String() string {
+	var s strings.Builder
+	s.WriteRune('(')
+	s.WriteString(fmt.Sprintf("%d/", mexpr.parent))
+	s.WriteString(mexpr.op.String())
+	for _, input := range mexpr.inputs {
+		s.WriteString(fmt.Sprintf(" %d", input))
+	}
+	s.WriteRune(')')
+	return s.String()
 }

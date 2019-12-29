@@ -4,15 +4,16 @@ type Optimizer struct {
 	ss    sspace
 	rules ruleMask
 	tasks []task
-	trace bool
 }
+
+const verbose = false
 
 func (opt *Optimizer) optimize(expr OperatorExpr) (OperatorExpr, Cost) {
 	mexpr := opt.ss.newGroup(expr)
 	opt.pushTask(&optimizeGroup{mexpr.parent})
 	for len(opt.tasks) > 0 {
 		next := opt.popTask()
-		if opt.trace {
+		if verbose {
 			println(next.String())
 		}
 		next.perform(opt)
@@ -23,6 +24,9 @@ func (opt *Optimizer) optimize(expr OperatorExpr) (OperatorExpr, Cost) {
 
 func (opt *Optimizer) pushTask(t task) {
 	opt.tasks = append(opt.tasks, t)
+	if verbose {
+		println("\tpush ", t.String())
+	}
 }
 
 func (opt *Optimizer) popTask() task {

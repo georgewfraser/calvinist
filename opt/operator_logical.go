@@ -68,14 +68,14 @@ func (op JoinType) String() string {
 }
 
 type LogicalSingleJoin struct {
-	Parameters Scope
 	Predicates []ScalarExpr
+	Parameters Scope
 }
 
 type LogicalMarkJoin struct {
-	Parameters Scope
 	Mark       *zetasql.ResolvedColumnProto
 	Predicates []ScalarExpr
+	Parameters Scope
 }
 
 type LogicalAggregate struct {
@@ -353,7 +353,13 @@ func equalProjects(op, that []Select) bool {
 	return true
 }
 func (op Select) equal(that Select) bool {
-	return *op.Column.ColumnId == *that.Column.ColumnId && op.Expr.equal(that.Expr)
+	if *op.Column.ColumnId != *that.Column.ColumnId {
+		return false
+	}
+	if op.Expr == nil || that.Expr == nil {
+		return op.Expr == nil && that.Expr == nil
+	}
+	return op.Expr.equal(that.Expr)
 }
 func (op LogicalJoin) equal(that Operator) bool {
 	if that, ok := that.(LogicalJoin); ok {
@@ -451,15 +457,15 @@ func (op LogicalJoin) String() string {
 func (op LogicalSingleJoin) String() string {
 	var s strings.Builder
 	s.WriteString("LogicalSingleJoin")
-	writeParameters(op.Parameters, &s)
 	writePredicates(op.Predicates, &s)
+	writeParameters(op.Parameters, &s)
 	return s.String()
 }
 func (op LogicalMarkJoin) String() string {
 	var s strings.Builder
 	s.WriteString("LogicalMarkJoin")
-	writeParameters(op.Parameters, &s)
 	writePredicates(op.Predicates, &s)
+	writeParameters(op.Parameters, &s)
 	return s.String()
 }
 func (op LogicalAggregate) String() string {

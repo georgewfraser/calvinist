@@ -28,7 +28,7 @@ func (t *optimizeGroup) perform(opt *Optimizer) {
 }
 
 func (t *optimizeGroup) String() string {
-	return fmt.Sprintf("optimizeGroup group:%d", t.gid)
+	return fmt.Sprintf("optimizeGroup %d", t.gid)
 }
 
 type optimizeExpr struct {
@@ -81,9 +81,9 @@ func (t *optimizeExpr) perform(opt *Optimizer) {
 
 func (t *optimizeExpr) String() string {
 	if t.explore {
-		return fmt.Sprintf("optimizeExpr (explore) group:%d", t.mexpr.parent)
+		return fmt.Sprintf("optimizeExpr (explore) %s", t.mexpr.String())
 	}
-	return fmt.Sprintf("optimizeExpr group:%d", t.mexpr.parent)
+	return fmt.Sprintf("optimizeExpr %s", t.mexpr.String())
 }
 
 type todo struct {
@@ -134,9 +134,9 @@ func (t *applyRule) perform(opt *Optimizer) {
 
 func (t *applyRule) String() string {
 	if t.explore {
-		return fmt.Sprintf("applyRule (explore) %s group:%d", t.rule.String(), t.mexpr.parent)
+		return fmt.Sprintf("applyRule (explore) %s %s", t.rule.String(), t.mexpr.String())
 	}
-	return fmt.Sprintf("applyRule %s group:%d", t.rule.String(), t.mexpr.parent)
+	return fmt.Sprintf("applyRule %s %s", t.rule.String(), t.mexpr.String())
 }
 
 type exploreGroup struct {
@@ -155,7 +155,7 @@ func (t *exploreGroup) perform(opt *Optimizer) {
 }
 
 func (t *exploreGroup) String() string {
-	return fmt.Sprintf("exploreGroup group:%d", t.gid)
+	return fmt.Sprintf("exploreGroup %d", t.gid)
 }
 
 type optimizeInputs struct {
@@ -184,9 +184,6 @@ func (t *optimizeInputs) perform(opt *Optimizer) {
 	g := opt.ss.groups[t.mexpr.parent]
 	costSoFar := t.costSoFar()
 	if g.winner == nil || costSoFar < g.winner.cost {
-		if opt.trace {
-			println(fmt.Sprintf("winner group:%d %s cost:%f", g.id, t.mexpr.op.String(), costSoFar))
-		}
 		g.winner = &winner{t.mexpr, costSoFar}
 	}
 }
@@ -211,5 +208,5 @@ func (t *optimizeInputs) costSoFar() Cost {
 }
 
 func (t *optimizeInputs) String() string {
-	return fmt.Sprintf("optimizeInputs group:%d %s %d", t.mexpr.parent, t.mexpr.op, t.inputNumber)
+	return fmt.Sprintf("optimizeInputs %s %d", t.mexpr.String(), t.inputNumber)
 }

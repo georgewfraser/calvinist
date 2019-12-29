@@ -32,10 +32,18 @@ func (s Scope) Union(that Scope) Scope {
 	for _, c := range s {
 		either[*c.ColumnId] = c
 	}
-	for _, c := range that {
-		either[*c.ColumnId] = c
-	}
+	either.AddAll(that)
 	return either
+}
+
+func (s Scope) AddAll(that Scope) {
+	for _, c := range that {
+		s.Add(c)
+	}
+}
+
+func (s Scope) Add(c *zetasql.ResolvedColumnProto) {
+	s[*c.ColumnId] = c
 }
 
 func (s Scope) Intersection(that Scope) Scope {
@@ -46,6 +54,12 @@ func (s Scope) Intersection(that Scope) Scope {
 		}
 	}
 	return both
+}
+
+func (s Scope) RemoveAll(that Scope) {
+	for _, c := range that {
+		delete(s, *c.ColumnId)
+	}
 }
 
 type columnSorter []*zetasql.ResolvedColumnProto
