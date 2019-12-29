@@ -11,6 +11,7 @@ const (
 	rulePullFilterThroughSingleJoin
 	rulePullFilterThroughProject
 	rulePullFilterThroughAggregate
+	ruleReorderJoin
 	// Implementation rules
 	ruleLogicalGetToTableFreeScan
 	ruleLogicalGetToSeqScan
@@ -35,6 +36,7 @@ var allRulesList = []rule{
 	rule(rulePullFilterThroughSingleJoin),
 	rule(rulePullFilterThroughProject),
 	rule(rulePullFilterThroughAggregate),
+	rule(ruleReorderJoin),
 
 	rule(ruleLogicalGetToTableFreeScan),
 	rule(ruleLogicalGetToSeqScan),
@@ -57,7 +59,8 @@ var rewriteRules = rulePushExplicitFilterThroughJoin |
 	rulePullFilterThroughMarkJoin |
 	rulePullFilterThroughSingleJoin |
 	rulePullFilterThroughProject |
-	rulePullFilterThroughAggregate
+	rulePullFilterThroughAggregate |
+	ruleReorderJoin
 
 var implementationRules = ruleLogicalGetToTableFreeScan |
 	ruleLogicalGetToSeqScan |
@@ -101,6 +104,8 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalProjectType, makePattern(LogicalFilterType, makePattern(LeafType)))
 	case rulePullFilterThroughAggregate:
 		return makePattern(LogicalAggregateType, makePattern(LogicalFilterType, makePattern(LeafType)))
+	case ruleReorderJoin:
+		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalGetToTableFreeScan, ruleLogicalGetToSeqScan:
 		return makePattern(LogicalGetType)
 	case ruleLogicalFilterToFilter:
@@ -140,6 +145,8 @@ func (r rule) promise(opt *Optimizer) int {
 }
 func (r rule) condition(op OperatorExpr) bool {
 	switch ruleMask(r) {
+	case rulePushImplicitFilterThroughJoin:
+		return len(op.Op.(LogicalJoin).Predicates) > 0
 	case ruleLogicalGetToTableFreeScan:
 		return op.Op.(LogicalGet).Table == nil
 	case ruleLogicalGetToSeqScan:
@@ -152,6 +159,8 @@ func (r rule) condition(op OperatorExpr) bool {
 		return op.Op.(LogicalMarkJoin).Parameters.Size() > 0
 	case ruleLogicalMarkJoinToMarkJoin:
 		return op.Op.(LogicalMarkJoin).Parameters.Size() == 0
+	case ruleReorderJoin:
+		return op.Op.(LogicalJoin).JoinType != SemiJoinType
 	default:
 		return true
 	}
@@ -172,6 +181,8 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return pullFilterThroughProject(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
 	case rulePullFilterThroughAggregate:
 		return pullFilterThroughAggregate(op.Op.(LogicalAggregate), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
+	case ruleReorderJoin:
+		return reorderJoin(op.Op.(LogicalJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalGetToTableFreeScan:
 		return OperatorExpr{TableFreeScan{}, op.Scope, op.Inputs}, true
 	case ruleLogicalGetToSeqScan:
@@ -373,6 +384,22 @@ func splitCorrelatedPredicates(predicates []ScalarExpr, input OperatorExpr) (cor
 	return
 }
 
+func reorderJoin(join LogicalJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
+	var newJoin LogicalJoin
+	newJoin.Predicates = join.Predicates
+	switch join.JoinType {
+	case InnerJoinType, OuterJoinType:
+		newJoin.JoinType = join.JoinType
+	case LeftJoinType:
+		newJoin.JoinType = RightJoinType
+	case RightJoinType:
+		newJoin.JoinType = LeftJoinType
+	default:
+		panic(join.JoinType)
+	}
+	return makeExpr(newJoin, scope, right, left)
+}
+
 func (r rule) String() string {
 	switch ruleMask(r) {
 	case rulePushExplicitFilterThroughJoin:
@@ -389,6 +416,8 @@ func (r rule) String() string {
 		return "PullFilterThroughProject"
 	case rulePullFilterThroughAggregate:
 		return "PullFilterThroughAggregate"
+	case ruleReorderJoin:
+		return "ReorderJoin"
 	case ruleLogicalGetToTableFreeScan:
 		return "LogicalGetToTableFreeScan"
 	case ruleLogicalGetToSeqScan:

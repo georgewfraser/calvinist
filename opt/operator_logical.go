@@ -117,42 +117,54 @@ func (LogicalLimit) Type() OperatorType      { return LogicalLimitType }
 func (LogicalSort) Type() OperatorType       { return LogicalSortType }
 
 func (op LogicalGet) logicalCost(inputs []logicalCost) logicalCost {
-	var cost logicalCost
-	if op.Table != nil {
-		cost.cardinality = cardinality(op.Table.Table)
+	if op.Table == nil {
+		return logicalCost{1} // TODO
 	}
 	if len(op.Predicates) != 0 {
-		cost.cardinality = cost.cardinality / 2 // TODO
+		return logicalCost{cardinality(op.Table.Table) / 2} // TODO
 	}
-	return cost
+	return logicalCost{cardinality(op.Table.Table)}
 }
 func (op LogicalFilter) logicalCost(inputs []logicalCost) logicalCost {
-	cardinality := inputs[0].cardinality / 2 // TODO
-	return logicalCost{cardinality}
+	return logicalCost{inputs[0].cardinality / 2} // TODO
 }
 func (op LogicalProject) logicalCost(inputs []logicalCost) logicalCost {
-	var cost logicalCost
-	cost.cardinality = inputs[0].cardinality
-	return cost
+	return logicalCost{inputs[0].cardinality}
 }
 func (op LogicalJoin) logicalCost(inputs []logicalCost) logicalCost {
-	var cost logicalCost
+	return logicalCost{op.cardinality(inputs)}
+}
+func (op LogicalJoin) cardinality(inputs []logicalCost) int {
+	left, right := inputs[0].cardinality, inputs[1].cardinality
 	if len(op.Predicates) == 0 {
-		cost.cardinality = inputs[0].cardinality * inputs[1].cardinality // TODO
-	} else {
-		cost.cardinality = inputs[0].cardinality + inputs[1].cardinality // TODO
+		return left * right
 	}
-	return cost
+	switch op.JoinType {
+	case InnerJoinType:
+		return min(left, right)
+	case LeftJoinType:
+		return left
+	case RightJoinType:
+		return right
+	case OuterJoinType:
+		return left + right
+	case SemiJoinType:
+		return left
+	default:
+		panic(op.JoinType)
+	}
+}
+func min(i, j int) int {
+	if i < j {
+		return i
+	}
+	return j
 }
 func (op LogicalSingleJoin) logicalCost(inputs []logicalCost) logicalCost {
-	var cost logicalCost
-	cost.cardinality = inputs[0].cardinality
-	return cost
+	return logicalCost{inputs[0].cardinality}
 }
 func (op LogicalMarkJoin) logicalCost(inputs []logicalCost) logicalCost {
-	var cost logicalCost
-	cost.cardinality = inputs[0].cardinality
-	return cost
+	return logicalCost{inputs[0].cardinality}
 }
 func (op LogicalAggregate) logicalCost(inputs []logicalCost) logicalCost {
 	cardinality := inputs[0].cardinality / 2 // TODO
@@ -167,19 +179,15 @@ func (op LogicalSort) logicalCost(inputs []logicalCost) logicalCost {
 	return logicalCost{cardinality}
 }
 
-func (LogicalGet) physicalCost(output logicalCost, inputs []logicalCost) Cost     { panic("logical") }
-func (LogicalFilter) physicalCost(output logicalCost, inputs []logicalCost) Cost  { panic("logical") }
-func (LogicalProject) physicalCost(output logicalCost, inputs []logicalCost) Cost { panic("logical") }
-func (LogicalJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost    { panic("logical") }
-func (LogicalSingleJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
-	panic("logical")
-}
-func (LogicalMarkJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
-	panic("logical")
-}
-func (LogicalAggregate) physicalCost(output logicalCost, inputs []logicalCost) Cost { panic("logical") }
-func (LogicalLimit) physicalCost(output logicalCost, inputs []logicalCost) Cost     { panic("logical") }
-func (LogicalSort) physicalCost(output logicalCost, inputs []logicalCost) Cost      { panic("logical") }
+func (LogicalGet) physicalCost(output logicalCost, inputs []logicalCost) Cost        { panic("logical") }
+func (LogicalFilter) physicalCost(output logicalCost, inputs []logicalCost) Cost     { panic("logical") }
+func (LogicalProject) physicalCost(output logicalCost, inputs []logicalCost) Cost    { panic("logical") }
+func (LogicalJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost       { panic("logical") }
+func (LogicalSingleJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost { panic("logical") }
+func (LogicalMarkJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost   { panic("logical") }
+func (LogicalAggregate) physicalCost(output logicalCost, inputs []logicalCost) Cost  { panic("logical") }
+func (LogicalLimit) physicalCost(output logicalCost, inputs []logicalCost) Cost      { panic("logical") }
+func (LogicalSort) physicalCost(output logicalCost, inputs []logicalCost) Cost       { panic("logical") }
 
 func (op LogicalGet) computeScope(inputs []Scope) Scope {
 	if op.Table == nil {

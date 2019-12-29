@@ -104,8 +104,9 @@ func (mexpr *multiExpr) format(ss *sspace) string {
 	var s strings.Builder
 	s.WriteRune('(')
 	s.WriteString(fmt.Sprintf("%d:", mexpr.parent))
-	s.WriteString(mexpr.op.Type().String())
 	s.WriteString(mexpr.formatCostSoFar(ss))
+	s.WriteRune(':')
+	s.WriteString(mexpr.op.String())
 	for _, input := range mexpr.inputs {
 		s.WriteRune(' ')
 		inputGroup := ss.groups[input]
@@ -121,7 +122,7 @@ func (mexpr *multiExpr) format(ss *sspace) string {
 
 func (mexpr *multiExpr) formatCostSoFar(ss *sspace) string {
 	if !mexpr.op.Type().IsPhysical() {
-		return ":?"
+		return "?"
 	}
 	g := ss.groups[mexpr.parent]
 	inputs := make([]logicalCost, len(mexpr.inputs))
@@ -132,9 +133,9 @@ func (mexpr *multiExpr) formatCostSoFar(ss *sspace) string {
 	for _, gid := range mexpr.inputs {
 		winner := ss.groups[gid].winner
 		if winner == nil {
-			return ":?"
+			return "?"
 		}
 		costSoFar += winner.cost
 	}
-	return fmt.Sprintf(":%e", costSoFar)
+	return fmt.Sprintf("%e", costSoFar)
 }

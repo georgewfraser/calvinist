@@ -104,9 +104,9 @@ func (op TableFreeScan) physicalCost(output logicalCost, inputs []logicalCost) C
 	return Cost(0)
 }
 func (op SeqScan) physicalCost(output logicalCost, inputs []logicalCost) Cost {
-	height := cardinality(op.Table.Table)
+	// TODO filters are not free
 	width := len(op.Table.Parent.ColumnList)
-	return Cost(height*width) * (costCPURead + costIO)
+	return Cost(output.cardinality*width) * (costCPURead + costIO)
 }
 func (op Filter) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	return Cost(inputs[0].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy
@@ -326,7 +326,7 @@ func (op Sort) equal(that Operator) bool {
 }
 
 func (op Leaf) String() string {
-	return "Leaf"
+	return fmt.Sprintf("Leaf %d", op.gid)
 }
 func (op TableFreeScan) String() string {
 	return "TableFreeScan"
