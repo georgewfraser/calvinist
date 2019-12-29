@@ -59,8 +59,8 @@ var convertTests = []struct{ query, expect string }{
 		expect: `LogicalProject customer.customer_id store.store_id
 					LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id)
 						LogicalJoin LeftJoinType
-							LogicalGet customer
-							LogicalGet store`,
+							LogicalGet store
+							LogicalGet customer`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,

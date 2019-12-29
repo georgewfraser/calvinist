@@ -174,11 +174,39 @@ var optTests = []struct {
 						SeqScan store`,
 	},
 	{
+		query: `select customer.customer_id, store.store_id from customer, store where store.store_id = 1`,
+		expect: `Project customer.customer_id store.store_id
+					NestedLoop InnerJoinType
+						SeqScan (ZetaSQL:$equal store.store_id 1) store
+						SeqScan customer`,
+	},
+	{
 		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and customer.customer_id = 1`,
 		expect: `Project customer.customer_id store.store_id
 					HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 						SeqScan (ZetaSQL:$equal customer.customer_id 1) customer
 						SeqScan store`,
+	},
+	{
+		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and store.store_id = 1`,
+		expect: `Project customer.customer_id store.store_id
+					HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+						SeqScan (ZetaSQL:$equal store.store_id 1) store
+						SeqScan customer`,
+	},
+	{
+		query: `select customer.customer_id, store.store_id from customer left join store on customer.store_id = store.store_id where store.store_id = 1`,
+		expect: `Project customer.customer_id store.store_id
+					HashJoin LeftJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+						SeqScan (ZetaSQL:$equal store.store_id 1) store
+						SeqScan customer`,
+	},
+	{
+		query: `select customer.customer_id, store.store_id from customer right join store on customer.store_id = store.store_id where store.store_id = 1`,
+		expect: `Project customer.customer_id store.store_id
+					HashJoin RightJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+						SeqScan customer
+						SeqScan (ZetaSQL:$equal store.store_id 1) store`,
 	},
 }
 

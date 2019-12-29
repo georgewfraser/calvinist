@@ -54,6 +54,9 @@ type JoinType int
 
 const (
 	InnerJoinType JoinType = iota
+	// LeftJoinType indicates a left-join like `select 1 from customer left join store on customer.store_id = store.store_id`.
+	// Note that the left side is the build side of the join, which is the reverse of the join order in the query.
+	// `select 1 from customer left join store` would be translated as (LeftJoin store customer).
 	LeftJoinType
 	RightJoinType
 	OuterJoinType

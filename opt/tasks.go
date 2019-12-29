@@ -68,8 +68,7 @@ func (t *optimizeExpr) perform(opt *Optimizer) {
 			promising = append(promising, todo{promise, rule})
 		}
 	}
-	// Enqueue apply-rule tasks.
-	// Tasks are performed last-in-first-out,
+	// Enqueue apply-rule tasks. Tasks are performed last-in-first-out,
 	// so this will result in the highest-promise tasks being performed first.
 	sort.Sort(promising)
 	for _, todo := range promising {

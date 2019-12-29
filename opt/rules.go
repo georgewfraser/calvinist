@@ -12,7 +12,8 @@ const (
 	rulePullFilterThroughSingleJoin
 	rulePullFilterThroughProject
 	rulePullFilterThroughAggregate
-	ruleReorderJoin
+	ruleLogicalInnerJoinCommutivity
+	ruleLogicalInnerJoinAssociativity
 	// Implementation rules
 	ruleLogicalGetToTableFreeScan
 	ruleLogicalGetToSeqScan
@@ -38,7 +39,8 @@ var allRulesList = []rule{
 	rule(rulePullFilterThroughSingleJoin),
 	rule(rulePullFilterThroughProject),
 	rule(rulePullFilterThroughAggregate),
-	rule(ruleReorderJoin),
+	rule(ruleLogicalInnerJoinCommutivity),
+	rule(ruleLogicalInnerJoinAssociativity),
 
 	rule(ruleLogicalGetToTableFreeScan),
 	rule(ruleLogicalGetToSeqScan),
@@ -63,7 +65,8 @@ var rewriteRules = rulePushExplicitFilterThroughJoin |
 	rulePullFilterThroughSingleJoin |
 	rulePullFilterThroughProject |
 	rulePullFilterThroughAggregate |
-	ruleReorderJoin
+	ruleLogicalInnerJoinCommutivity |
+	ruleLogicalInnerJoinAssociativity
 
 var implementationRules = ruleLogicalGetToTableFreeScan |
 	ruleLogicalGetToSeqScan |
@@ -109,8 +112,10 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalProjectType, makePattern(LogicalFilterType, makePattern(LeafType)))
 	case rulePullFilterThroughAggregate:
 		return makePattern(LogicalAggregateType, makePattern(LogicalFilterType, makePattern(LeafType)))
-	case ruleReorderJoin:
+	case ruleLogicalInnerJoinCommutivity:
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
+	case ruleLogicalInnerJoinAssociativity:
+		return makePattern(LogicalJoinType, makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType)), makePattern(LeafType))
 	case ruleLogicalGetToTableFreeScan, ruleLogicalGetToSeqScan:
 		return makePattern(LogicalGetType)
 	case ruleLogicalFilterToFilter:
@@ -171,13 +176,11 @@ func (r rule) condition(op OperatorExpr) bool {
 		return op.Op.(LogicalMarkJoin).Parameters.Size() > 0
 	case ruleLogicalMarkJoinToMarkJoin:
 		return op.Op.(LogicalMarkJoin).Parameters.Size() == 0
-	case ruleReorderJoin:
-		switch op.Op.(LogicalJoin).JoinType {
-		case SemiJoinType, AntiJoinType:
-			return false
-		default:
-			return true
-		}
+	case ruleLogicalInnerJoinCommutivity:
+		return op.Op.(LogicalJoin).JoinType == InnerJoinType
+	case ruleLogicalInnerJoinAssociativity:
+		left, middle := op.Inputs[0].Op.(LogicalJoin), op.Op.(LogicalJoin)
+		return left.JoinType == InnerJoinType && middle.JoinType == InnerJoinType
 	default:
 		return true
 	}
@@ -200,8 +203,12 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return pullFilterThroughProject(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
 	case rulePullFilterThroughAggregate:
 		return pullFilterThroughAggregate(op.Op.(LogicalAggregate), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
-	case ruleReorderJoin:
-		return reorderJoin(op.Op.(LogicalJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
+	case ruleLogicalInnerJoinCommutivity:
+		return logicalInnerJoinCommutivity(op.Op.(LogicalJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
+	case ruleLogicalInnerJoinAssociativity:
+		left, middle, right := op.Inputs[0].Inputs[0], op.Inputs[0].Inputs[1], op.Inputs[1]
+		leftChildJoin, parentJoin := op.Inputs[0].Op.(LogicalJoin), op.Op.(LogicalJoin)
+		return logicalInnerJoinAssociativity(left, leftChildJoin, middle, parentJoin, right), true
 	case ruleLogicalGetToTableFreeScan:
 		return OperatorExpr{TableFreeScan{}, op.Scope, op.Inputs}, true
 	case ruleLogicalGetToSeqScan:
@@ -429,20 +436,32 @@ func splitCorrelatedPredicates(predicates []ScalarExpr, input OperatorExpr) (cor
 	return
 }
 
-func reorderJoin(join LogicalJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
-	var newJoin LogicalJoin
-	newJoin.Predicates = join.Predicates
-	switch join.JoinType {
-	case InnerJoinType, OuterJoinType:
-		newJoin.JoinType = join.JoinType
-	case LeftJoinType:
-		newJoin.JoinType = RightJoinType
-	case RightJoinType:
-		newJoin.JoinType = LeftJoinType
-	default:
-		panic(join.JoinType)
+func logicalInnerJoinCommutivity(join LogicalJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
+	return makeExpr(join, scope, right, left)
+}
+
+func logicalInnerJoinAssociativity(left OperatorExpr, leftChildJoin LogicalJoin, middle OperatorExpr, parentJoin LogicalJoin, right OperatorExpr) OperatorExpr {
+	// Redistribute predicates
+	var parentJoinPredicates, rightChildJoinPredicates []ScalarExpr
+	rightScope := middle.Scope.Union(right.Scope)
+	for _, p := range leftChildJoin.Predicates {
+		if rightScope.ContainsAll(p.scope()) {
+			rightChildJoinPredicates = append(rightChildJoinPredicates, p)
+		} else {
+			parentJoinPredicates = append(parentJoinPredicates, p)
+		}
 	}
-	return makeExpr(newJoin, scope, right, left)
+	for _, p := range parentJoin.Predicates {
+		if rightScope.ContainsAll(p.scope()) {
+			rightChildJoinPredicates = append(rightChildJoinPredicates, p)
+		} else {
+			parentJoinPredicates = append(parentJoinPredicates, p)
+		}
+	}
+	// Create new joins
+	parentScope := left.Scope.Union(rightScope)
+	newRight := makeExpr(LogicalJoin{InnerJoinType, rightChildJoinPredicates}, rightScope, middle, right)
+	return makeExpr(LogicalJoin{InnerJoinType, parentJoinPredicates}, parentScope, left, newRight)
 }
 
 func (r rule) String() string {
@@ -463,7 +482,9 @@ func (r rule) String() string {
 		return "PullFilterThroughProject"
 	case rulePullFilterThroughAggregate:
 		return "PullFilterThroughAggregate"
-	case ruleReorderJoin:
+	case ruleLogicalInnerJoinCommutivity:
+		return "ReorderJoin"
+	case ruleLogicalInnerJoinAssociativity:
 		return "ReorderJoin"
 	case ruleLogicalGetToTableFreeScan:
 		return "LogicalGetToTableFreeScan"

@@ -103,26 +103,28 @@ func (conv *Converter) convertTableScan(q *zetasql.ResolvedTableScanProto) Opera
 func (conv *Converter) convertJoin(q *zetasql.ResolvedJoinScanProto) OperatorExpr {
 	left := conv.convertAnyResolvedScan(q.LeftScan)
 	right := conv.convertAnyResolvedScan(q.RightScan)
-	input := makeExpr(LogicalJoin{asJoinType(*q.JoinType), nil}, makeScope(q.Parent.ColumnList...), left, right)
-	predicates := conv.convertPredicate(q.JoinExpr, &input)
+	input := asJoin(q, left, right)
 	if q.JoinExpr != nil {
-		input = makeExpr(LogicalFilter{predicates}, makeScope(q.Parent.ColumnList...), input)
+		predicates := conv.convertPredicate(q.JoinExpr, &input)
+		input = makeExpr(LogicalFilter{predicates}, input.Scope, input)
 	}
 	return input
 }
 
-func asJoinType(t zetasql.ResolvedJoinScanEnums_JoinType) JoinType {
-	switch t {
+func asJoin(q *zetasql.ResolvedJoinScanProto, left, right OperatorExpr) OperatorExpr {
+	scope := makeScope(q.Parent.ColumnList...)
+	switch *q.JoinType {
 	case zetasql.ResolvedJoinScanEnums_INNER:
-		return InnerJoinType
+		return makeExpr(LogicalJoin{InnerJoinType, nil}, scope, left, right)
 	case zetasql.ResolvedJoinScanEnums_LEFT:
-		return LeftJoinType
+		// Note how right and left are reversed, so the build side is always on the left
+		return makeExpr(LogicalJoin{LeftJoinType, nil}, scope, right, left)
 	case zetasql.ResolvedJoinScanEnums_RIGHT:
-		return RightJoinType
+		return makeExpr(LogicalJoin{RightJoinType, nil}, scope, left, right)
 	case zetasql.ResolvedJoinScanEnums_FULL:
-		return OuterJoinType
+		return makeExpr(LogicalJoin{OuterJoinType, nil}, scope, left, right)
 	default:
-		panic(t)
+		panic(*q.JoinType)
 	}
 }
 
