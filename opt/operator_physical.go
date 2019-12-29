@@ -1,12 +1,12 @@
 package opt
 
 import (
-	"encoding/binary"
 	"fmt"
-	"github.com/georgewfraser/calvinist/zetasql"
 	"hash"
 	"math"
 	"strings"
+
+	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 // Leaf is a pseudo-operator used as a wildcard in patterns.
@@ -197,171 +197,50 @@ func (op Sort) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	return Cost(log) * costCPUCompMove
 }
 
-func (op Leaf) computeScope(inputs []Scope) Scope                { panic("leaf") }
-func (op TableFreeScan) computeScope(inputs []Scope) Scope       { panic("physical") }
-func (op SeqScan) computeScope(inputs []Scope) Scope             { panic("physical") }
-func (op Filter) computeScope(inputs []Scope) Scope              { panic("physical") }
-func (op Project) computeScope(inputs []Scope) Scope             { panic("physical") }
-func (op NestedLoop) computeScope(inputs []Scope) Scope          { panic("physical") }
-func (op HashJoin) computeScope(inputs []Scope) Scope            { panic("physical") }
-func (op RecursiveSingleJoin) computeScope(inputs []Scope) Scope { panic("physical") }
-func (op SingleJoin) computeScope(inputs []Scope) Scope          { panic("physical") }
-func (op RecursiveMarkJoin) computeScope(inputs []Scope) Scope   { panic("physical") }
-func (op MarkJoin) computeScope(inputs []Scope) Scope            { panic("physical") }
-func (op Aggregate) computeScope(inputs []Scope) Scope           { panic("physical") }
-func (op Limit) computeScope(inputs []Scope) Scope               { panic("physical") }
-func (op Sort) computeScope(inputs []Scope) Scope                { panic("physical") }
+func (Leaf) computeScope([]Scope) Scope                { panic("leaf") }
+func (TableFreeScan) computeScope([]Scope) Scope       { panic("physical") }
+func (SeqScan) computeScope([]Scope) Scope             { panic("physical") }
+func (Filter) computeScope([]Scope) Scope              { panic("physical") }
+func (Project) computeScope([]Scope) Scope             { panic("physical") }
+func (NestedLoop) computeScope([]Scope) Scope          { panic("physical") }
+func (HashJoin) computeScope([]Scope) Scope            { panic("physical") }
+func (RecursiveSingleJoin) computeScope([]Scope) Scope { panic("physical") }
+func (SingleJoin) computeScope([]Scope) Scope          { panic("physical") }
+func (RecursiveMarkJoin) computeScope([]Scope) Scope   { panic("physical") }
+func (MarkJoin) computeScope([]Scope) Scope            { panic("physical") }
+func (Aggregate) computeScope([]Scope) Scope           { panic("physical") }
+func (Limit) computeScope([]Scope) Scope               { panic("physical") }
+func (Sort) computeScope([]Scope) Scope                { panic("physical") }
 
-func (op Leaf) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-}
-func (op TableFreeScan) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-}
-func (op SeqScan) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	op.LogicalGet.hash(h)
-}
-func (op Filter) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	op.LogicalFilter.hash(h)
-}
-func (op Project) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	op.LogicalProject.hash(h)
-}
-func (op NestedLoop) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	op.LogicalJoin.hash(h)
-}
-func (op HashJoin) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	binary.Write(h, binary.LittleEndian, op.JoinType)
-	hashPredicates(op.EquiPredicates, h)
-	hashPredicates(op.OtherPredicates, h)
-}
-func (op RecursiveSingleJoin) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-}
-func (op SingleJoin) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	hashPredicates(op.Predicates, h)
-}
-func (op RecursiveMarkJoin) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
-}
-func (op MarkJoin) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
-	hashPredicates(op.Predicates, h)
-}
-func (op Aggregate) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	op.LogicalAggregate.hash(h)
-}
-func (op Limit) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	op.LogicalLimit.hash(h)
-}
-func (op Sort) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	op.LogicalSort.hash(h)
-}
+func (Leaf) hash(hash.Hash32)                { panic("leaf") }
+func (TableFreeScan) hash(hash.Hash32)       { panic("physical") }
+func (SeqScan) hash(hash.Hash32)             { panic("physical") }
+func (Filter) hash(hash.Hash32)              { panic("physical") }
+func (Project) hash(hash.Hash32)             { panic("physical") }
+func (NestedLoop) hash(hash.Hash32)          { panic("physical") }
+func (HashJoin) hash(hash.Hash32)            { panic("physical") }
+func (RecursiveSingleJoin) hash(hash.Hash32) { panic("physical") }
+func (SingleJoin) hash(hash.Hash32)          { panic("physical") }
+func (RecursiveMarkJoin) hash(hash.Hash32)   { panic("physical") }
+func (MarkJoin) hash(hash.Hash32)            { panic("physical") }
+func (Aggregate) hash(hash.Hash32)           { panic("physical") }
+func (Limit) hash(hash.Hash32)               { panic("physical") }
+func (Sort) hash(hash.Hash32)                { panic("physical") }
 
-func (op Leaf) equal(that Operator) bool {
-	_, ok := that.(Leaf)
-	return ok
-}
-func (op TableFreeScan) equal(that Operator) bool {
-	_, ok := that.(TableFreeScan)
-	return ok
-}
-func (op SeqScan) equal(that Operator) bool {
-	if that, ok := that.(SeqScan); ok {
-		return op.LogicalGet.equal(that.LogicalGet)
-	}
-	return false
-}
-func (op Filter) equal(that Operator) bool {
-	if that, ok := that.(Filter); ok {
-		return op.LogicalFilter.equal(that.LogicalFilter)
-	}
-	return false
-}
-func (op Project) equal(that Operator) bool {
-	if that, ok := that.(Project); ok {
-		return op.LogicalProject.equal(that.LogicalProject)
-	}
-	return false
-}
-func (op NestedLoop) equal(that Operator) bool {
-	if that, ok := that.(NestedLoop); ok {
-		return op.LogicalJoin.equal(that.LogicalJoin)
-	}
-	return false
-}
-func (op HashJoin) equal(that Operator) bool {
-	if that, ok := that.(HashJoin); ok {
-		if op.JoinType != that.JoinType {
-			return false
-		}
-		if !equalExprs(op.EquiPredicates, that.EquiPredicates) {
-			return false
-		}
-		if !equalExprs(op.OtherPredicates, that.OtherPredicates) {
-			return false
-		}
-		return true
-	}
-	return false
-}
-func (op RecursiveSingleJoin) equal(that Operator) bool {
-	_, ok := that.(RecursiveSingleJoin)
-	return ok
-}
-func (op SingleJoin) equal(that Operator) bool {
-	if that, ok := that.(SingleJoin); ok {
-		return equalExprs(op.Predicates, that.Predicates)
-	}
-	return false
-}
-func (op RecursiveMarkJoin) equal(that Operator) bool {
-	if that, ok := that.(RecursiveMarkJoin); ok {
-		return *op.Mark.ColumnId == *that.Mark.ColumnId
-	}
-	return false
-}
-func (op MarkJoin) equal(that Operator) bool {
-	if that, ok := that.(MarkJoin); ok {
-		if *op.Mark.ColumnId != *that.Mark.ColumnId {
-			return false
-		}
-		if !equalExprs(op.Predicates, that.Predicates) {
-			return false
-		}
-		return true
-	}
-	return false
-}
-func (op Aggregate) equal(that Operator) bool {
-	if that, ok := that.(Aggregate); ok {
-		return op.LogicalAggregate.equal(that.LogicalAggregate)
-	}
-	return false
-}
-func (op Limit) equal(that Operator) bool {
-	if that, ok := that.(Limit); ok {
-		return op.LogicalLimit.equal(that.LogicalLimit)
-	}
-	return false
-}
-func (op Sort) equal(that Operator) bool {
-	if that, ok := that.(Sort); ok {
-		return op.LogicalSort.equal(that.LogicalSort)
-	}
-	return false
-}
+func (Leaf) equal(Operator) bool                { panic("leaf") }
+func (TableFreeScan) equal(Operator) bool       { panic("physical") }
+func (SeqScan) equal(Operator) bool             { panic("physical") }
+func (Filter) equal(Operator) bool              { panic("physical") }
+func (Project) equal(Operator) bool             { panic("physical") }
+func (NestedLoop) equal(Operator) bool          { panic("physical") }
+func (HashJoin) equal(Operator) bool            { panic("physical") }
+func (RecursiveSingleJoin) equal(Operator) bool { panic("physical") }
+func (SingleJoin) equal(Operator) bool          { panic("physical") }
+func (RecursiveMarkJoin) equal(Operator) bool   { panic("physical") }
+func (MarkJoin) equal(Operator) bool            { panic("physical") }
+func (Aggregate) equal(Operator) bool           { panic("physical") }
+func (Limit) equal(Operator) bool               { panic("physical") }
+func (Sort) equal(Operator) bool                { panic("physical") }
 
 func (op Leaf) String() string {
 	return fmt.Sprintf("Leaf %d", op.gid)
