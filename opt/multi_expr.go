@@ -110,10 +110,11 @@ func (mexpr *multiExpr) format(ss *sspace) string {
 	for _, input := range mexpr.inputs {
 		s.WriteRune(' ')
 		inputGroup := ss.groups[input]
+		s.WriteString(fmt.Sprintf("%d:", input))
 		if inputGroup.winner != nil {
-			s.WriteString(inputGroup.winner.plan.format(ss))
+			s.WriteString(fmt.Sprintf("%e", inputGroup.winner.cost))
 		} else {
-			s.WriteString(inputGroup.logical[0].format(ss))
+			s.WriteString("?")
 		}
 	}
 	s.WriteRune(')')

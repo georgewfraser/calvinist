@@ -359,7 +359,7 @@ func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 		in := conv.convertExpr(e.InExpr, outer)
 		sel := Column{singleColumn(e.Subquery)}
 		args := []ScalarExpr{in, sel}
-		equals := CallFn{"ZetaSQL:$equals", args}
+		equals := CallFn{"ZetaSQL:$equal", args}
 		predicates := []ScalarExpr{equals}
 		corr = makeExpr(LogicalFilter{predicates}, corr.Scope, corr)
 		scope := outer.Scope.Union(makeScope(mark))

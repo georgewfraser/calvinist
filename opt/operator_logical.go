@@ -57,9 +57,12 @@ const (
 	LeftJoinType
 	RightJoinType
 	OuterJoinType
-	// SemiJoinType indicates a semi-join.
+	// SemiJoinType indicates a semi-join like `select 1 from customer where store_id in (select store_id from store)`.
 	// Note that the left side is the build side of the join, which is the reverse of the usual convention.
 	SemiJoinType
+	// AntiJoinType indicates an anti-join like `select 1 from customer where store_id not in (select store_id from store)`.
+	// Note that like SemiJoinType, the left side is the build side of the join.
+	AntiJoinType
 )
 
 func (op JoinType) String() string {
@@ -74,6 +77,8 @@ func (op JoinType) String() string {
 		return "OuterJoinType"
 	case SemiJoinType:
 		return "SemiJoinType"
+	case AntiJoinType:
+		return "AntiSemiJoinType"
 	default:
 		panic(op)
 	}
@@ -165,6 +170,8 @@ func (op LogicalJoin) cardinality(inputs []logicalCost) int {
 	case OuterJoinType:
 		return left + right
 	case SemiJoinType:
+		return right
+	case AntiJoinType:
 		return right
 	default:
 		panic(op.JoinType)

@@ -1,6 +1,8 @@
 package opt
 
 import (
+	"encoding/binary"
+	"hash"
 	"sort"
 	"strings"
 
@@ -88,8 +90,28 @@ func (s Scope) String() string {
 	return str.String()
 }
 
+func (s Scope) hash(h hash.Hash32) {
+	var mask int64
+	for c := range s {
+		mask = mask ^ c
+	}
+	binary.Write(h, binary.LittleEndian, mask)
+}
+
+func (s Scope) equal(that Scope) bool {
+	if s.Size() != that.Size() {
+		return false
+	}
+	for c := range s {
+		if _, has := that[c]; !has {
+			return false
+		}
+	}
+	return true
+}
+
 func makeScope(columns ...*zetasql.ResolvedColumnProto) Scope {
-	s := make(Scope, len(columns))
+	s := make(Scope)
 	for _, c := range columns {
 		s[*c.ColumnId] = c
 	}

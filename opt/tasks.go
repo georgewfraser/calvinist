@@ -45,6 +45,9 @@ func (t *optimizeExpr) perform(opt *Optimizer) {
 		}
 		// Have we already applied this rule to this multi-expression?
 		if t.mexpr.fired.has(rule.id()) {
+			if verbose {
+				println("\tskip", rule.String(), "was already fired")
+			}
 			continue
 		}
 		// If we are exploring, rather than optimizing, skip physical expressions:
@@ -122,7 +125,7 @@ func (t *applyRule) perform(opt *Optimizer) {
 			continue
 		}
 		if verbose {
-			println(fmt.Sprintf("\ttransform\n\t\t%s\n\t\t%s", before.String(), after.String()))
+			println(fmt.Sprintf("\ttransform\n\t\t%d:%s\n\t\t%d:%s", t.mexpr.parent, before.String(), newMexpr.parent, after.String()))
 		}
 		if newMexpr.op.Type().IsPhysical() {
 			// If rule produced a physical implementation, cost the implementation:

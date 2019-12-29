@@ -123,7 +123,7 @@ var optTests = []struct {
 		expect: `Project person.first_name
 					Filter $mark.$in
 						RecursiveMarkJoin $mark.$in [person.person_id]
-							Filter (ZetaSQL:$equals person.person_id customer.person_id)
+							Filter (ZetaSQL:$equal person.person_id customer.person_id)
 								Project customer.person_id
 									SeqScan customer
 							SeqScan person`,
@@ -132,8 +132,16 @@ var optTests = []struct {
 	{
 		query: `select first_name from person where person_id in (select person_id from customer)`,
 		expect: `Project person.first_name
-					Filter $mark.$in
-						MarkJoin $mark.$in (ZetaSQL:$equals person.person_id customer.person_id)
+					HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id)
+						Project customer.person_id
+							SeqScan customer
+						SeqScan person`,
+	},
+	{
+		query: `select first_name from person where person_id in (select person_id from customer) or person_id = 1`,
+		expect: `Project person.first_name
+					Filter (ZetaSQL:$or $mark.$in (ZetaSQL:$equal person.person_id 1))
+						MarkJoin $mark.$in (ZetaSQL:$equal person.person_id customer.person_id)
 							Project customer.person_id
 								SeqScan customer
 							SeqScan person`,

@@ -44,6 +44,9 @@ func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	g.logicalCost = ss.computeLogicalCost(mexpr)
 	g.scope = ss.computeScope(mexpr)
 	ss.groups = append(ss.groups, &g)
+	if verbose {
+		println("\tcreate", mexpr.format(ss))
+	}
 	return mexpr
 }
 
