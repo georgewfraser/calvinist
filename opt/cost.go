@@ -1,27 +1,93 @@
 package opt
 
-import "github.com/georgewfraser/calvinist/zetasql"
+import (
+	"math"
 
-const (
-	costCPURead     Cost = 0.00003 // cpu cost of reading one block from the disk
-	costTouchCopy        = 0.00001 // cpu cost of copying one tuple to the next operator
-	costCPUPred          = 0.00001 // cpu cost of evaluating one predicate
-	costCPUApply         = 0.00002 // cpu cost of applying function on one attribute
-	costCPUCompMove      = 0.00003 // cpu cost of comparing and moving tuples
-	costHashBuild        = 0.00002 // cpu cost of building hash table
-	costHashProbe        = 0.00001 // cpu cost of finding hash bucket
-	costIndexProbe       = 0.00001 // cpu cost of finding index
-	costBF               = 100     // block factor of table file
-	costIndexBF          = 1000    // block factor of index file
-	costIO               = 0.03    // i/o cost of reading one block
-	costBitBF            = 100000  // block factor of bit index file
+	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-func cardinality(table *zetasql.TableRefProto) int {
+const (
+	// cpu cost of reading one block from the disk
+	costCPURead Cost = 0.00003
+	// cpu cost of copying one tuple to the next operator
+	costTouchCopy = 0.00001
+	// cpu cost of evaluating one predicate
+	costCPUPred = 0.00001
+	// cpu cost of applying function on one attribute
+	costCPUApply = 0.00002
+	// cpu cost of comparing and moving tuples
+	costCPUCompMove = 0.00003
+	// cpu cost of building hash table
+	costHashBuild = 0.00002
+	// cpu cost of finding hash bucket
+	costHashProbe = 0.00001
+	// cpu cost of finding index
+	costIndexProbe = 0.00001
+	// block factor of table file
+	costBF = 100
+	// block factor of index file
+	costIndexBF = 1000
+	// i/o cost of reading one block
+	costIO = 0.03
+	// block factor of bit index file
+	costBitBF = 100000
+)
+
+func cardinality(table *zetasql.TableRefProto) int64 {
 	// TODO
 	return 1000000
 }
 
+func columnUniqueCardinality(column *zetasql.ResolvedColumnProto) int64 {
+	// TODO
+	return 1000000
+}
+
+func touchCopyCost(cost logicalCost, scope Scope) Cost {
+	var total, min, max int64 = cost.cardinality, math.MaxInt64, 0
+	tableMaxCuCard := tableMaxCuCards(scope)
+	for _, card := range tableMaxCuCard {
+		if card < min {
+			min = card
+		}
+		if card > max {
+			max = card
+		}
+		total += card
+	}
+	total -= min
+	total -= max
+	return Cost(total) * costTouchCopy
+}
+
+func fetchingCost(cost logicalCost, scope Scope) Cost {
+	var total Cost
+	tableMaxCuCard := tableMaxCuCards(scope)
+	tableWidth := tableWidths(scope)
+	for table := range tableMaxCuCard {
+		total += Cost(tableMaxCuCard[table]*tableWidth[table]) * (costCPURead + costIO)
+	}
+	return total
+}
+
+func tableMaxCuCards(scope Scope) map[string]int64 {
+	max := make(map[string]int64)
+	for _, c := range scope {
+		if columnUniqueCardinality(c) > max[*c.TableName] {
+			max[*c.TableName] = columnUniqueCardinality(c)
+		}
+	}
+	return max
+}
+
+func tableWidths(scope Scope) map[string]int64 {
+	widths := make(map[string]int64)
+	for _, c := range scope {
+		widths[*c.TableName] = widths[*c.TableName] + 1
+	}
+	return widths
+}
+
 type logicalCost struct {
-	cardinality int
+	cardinality int64
 }

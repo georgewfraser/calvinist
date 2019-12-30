@@ -158,7 +158,7 @@ func (op LogicalProject) logicalCost(inputs []logicalCost) logicalCost {
 func (op LogicalJoin) logicalCost(inputs []logicalCost) logicalCost {
 	return logicalCost{op.cardinality(inputs)}
 }
-func (op LogicalJoin) cardinality(inputs []logicalCost) int {
+func (op LogicalJoin) cardinality(inputs []logicalCost) int64 {
 	left, right := inputs[0].cardinality, inputs[1].cardinality
 	if len(op.Predicates) == 0 {
 		return left * right
@@ -180,7 +180,7 @@ func (op LogicalJoin) cardinality(inputs []logicalCost) int {
 		panic(op.JoinType)
 	}
 }
-func min(i, j int) int {
+func min(i, j int64) int64 {
 	if i < j {
 		return i
 	}

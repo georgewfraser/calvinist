@@ -139,9 +139,8 @@ func (op TableFreeScan) physicalCost(output logicalCost, inputs []logicalCost) C
 	return Cost(0)
 }
 func (op SeqScan) physicalCost(output logicalCost, inputs []logicalCost) Cost {
-	// TODO filters are not free
 	width := len(op.Table.Parent.ColumnList)
-	return Cost(output.cardinality*width) * (costCPURead + costIO)
+	return Cost(cardinality(op.Table.Table)*int64(width)) * (costCPURead + costIO)
 }
 func (op Filter) physicalCost(output logicalCost, inputs []logicalCost) Cost {
 	return Cost(inputs[0].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy

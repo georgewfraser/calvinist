@@ -1,7 +1,10 @@
 package opt
 
 import (
+	"fmt"
 	"hash/fnv"
+	"math"
+	"strings"
 )
 
 // We borrow the term Search Space from AI, where it is a tool for solving a
@@ -27,6 +30,7 @@ import (
 type sspace struct {
 	logicalExprs [knownTableSize]*multiExpr
 	groups       []*group
+	root         groupID
 }
 
 const knownTableSize = 1 << 15
@@ -43,11 +47,20 @@ func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	g.add(mexpr)
 	g.logicalCost = ss.computeLogicalCost(mexpr)
 	g.scope = ss.computeScope(mexpr)
+	g.lowerBound = computeLowerBoundCost(mexpr, g)
+	g.upperBound = Cost(math.MaxFloat64)
 	ss.groups = append(ss.groups, &g)
-	if verbose {
-		println("\tcreate", mexpr.format(ss))
-	}
 	return mexpr
+}
+
+func computeLowerBoundCost(mexpr *multiExpr, g group) Cost {
+	var total Cost
+	// GET operator does not have a CopyOut cost
+	if mexpr.op.Type() != LogicalGetType {
+		total += touchCopyCost(g.logicalCost, g.scope)
+	}
+	total += fetchingCost(g.logicalCost, g.scope)
+	return total
 }
 
 func (ss *sspace) computeLogicalCost(mexpr *multiExpr) logicalCost {
@@ -106,4 +119,30 @@ func (ss *sspace) internLogicalExpr(mexpr *multiExpr) *multiExpr {
 	}
 	ss.logicalExprs[i] = mexpr
 	return nil
+}
+
+func (ss *sspace) canonical(gid groupID) *multiExpr {
+	group := ss.groups[gid]
+	if group.winner == nil {
+		return group.logical[0]
+	}
+	return group.winner.plan
+}
+
+func (ss *sspace) explain(mexpr *multiExpr, indent int, s *strings.Builder) {
+	g := ss.groups[mexpr.parent]
+	for i := 0; i < indent; i++ {
+		s.WriteRune('\t')
+	}
+	s.WriteString(fmt.Sprintf("%d:", mexpr.parent))
+	s.WriteString(mexpr.op.String())
+	if g.upperBound == math.MaxFloat64 {
+		s.WriteString(fmt.Sprintf(" [%e, Inf]", g.lowerBound))
+	} else {
+		s.WriteString(fmt.Sprintf(" [%e, %e]", g.lowerBound, g.upperBound))
+	}
+	for _, gid := range mexpr.inputs {
+		s.WriteRune('\n')
+		ss.explain(ss.canonical(gid), indent+1, s)
+	}
 }

@@ -3,10 +3,12 @@ package opt
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
 
 type task interface {
 	perform(*Optimizer)
+	explain(*sspace) string
 	format(*sspace) string
 }
 
@@ -16,7 +18,7 @@ type optimizeGroup struct {
 
 func (t *optimizeGroup) perform(opt *Optimizer) {
 	g := opt.ss.groups[t.gid]
-	if g.winner != nil {
+	if g.lowerBound > g.upperBound || g.winner != nil {
 		return
 	}
 	for _, mexpr := range g.logical {
@@ -29,6 +31,14 @@ func (t *optimizeGroup) perform(opt *Optimizer) {
 
 func (t *optimizeGroup) format(ss *sspace) string {
 	return fmt.Sprintf("optimizeGroup %d", t.gid)
+}
+
+func (t *optimizeGroup) explain(ss *sspace) string {
+	var s strings.Builder
+	s.WriteString(t.format(ss))
+	s.WriteString("\n")
+	ss.explain(ss.canonical(t.gid), 1, &s)
+	return s.String()
 }
 
 type optimizeExpr struct {
@@ -45,9 +55,6 @@ func (t *optimizeExpr) perform(opt *Optimizer) {
 		}
 		// Have we already applied this rule to this multi-expression?
 		if t.mexpr.fired.has(rule.id()) {
-			if verbose {
-				println("\tskip", rule.String(), "was already fired")
-			}
 			continue
 		}
 		// If we are exploring, rather than optimizing, skip physical expressions:
@@ -83,9 +90,17 @@ func (t *optimizeExpr) perform(opt *Optimizer) {
 
 func (t *optimizeExpr) format(ss *sspace) string {
 	if t.explore {
-		return fmt.Sprintf("optimizeExpr (explore) %s", t.mexpr.format(ss))
+		return fmt.Sprintf("optimizeExpr (explore) %d", t.mexpr.parent)
 	}
-	return fmt.Sprintf("optimizeExpr %s", t.mexpr.format(ss))
+	return fmt.Sprintf("optimizeExpr %d", t.mexpr.parent)
+}
+
+func (t *optimizeExpr) explain(ss *sspace) string {
+	var s strings.Builder
+	s.WriteString(t.format(ss))
+	s.WriteString("\n")
+	ss.explain(t.mexpr, 1, &s)
+	return s.String()
 }
 
 type todo struct {
@@ -124,7 +139,9 @@ func (t *applyRule) perform(opt *Optimizer) {
 			continue
 		}
 		if verbose {
-			println(fmt.Sprintf("\ttransform\n\t\t%d:%s\n\t\t%d:%s", t.mexpr.parent, before.String(), newMexpr.parent, after.String()))
+			var s strings.Builder
+			opt.ss.explain(newMexpr, 1, &s)
+			println(s.String())
 		}
 		if newMexpr.op.Type().IsPhysical() {
 			// If rule produced a physical implementation, cost the implementation:
@@ -139,9 +156,13 @@ func (t *applyRule) perform(opt *Optimizer) {
 
 func (t *applyRule) format(ss *sspace) string {
 	if t.explore {
-		return fmt.Sprintf("applyRule (explore) %s %s", t.rule.String(), t.mexpr.format(ss))
+		return fmt.Sprintf("applyRule (explore) %s %d", t.rule.String(), t.mexpr.parent)
 	}
-	return fmt.Sprintf("applyRule %s %s", t.rule.String(), t.mexpr.format(ss))
+	return fmt.Sprintf("applyRule %s %d", t.rule.String(), t.mexpr.parent)
+}
+
+func (t *applyRule) explain(ss *sspace) string {
+	return t.format(ss)
 }
 
 type exploreGroup struct {
@@ -163,54 +184,90 @@ func (t *exploreGroup) format(ss *sspace) string {
 	return fmt.Sprintf("exploreGroup %d", t.gid)
 }
 
+func (t *exploreGroup) explain(ss *sspace) string {
+	var s strings.Builder
+	s.WriteString(t.format(ss))
+	s.WriteString("\n")
+	ss.explain(ss.canonical(t.gid), 1, &s)
+	return s.String()
+}
+
 type optimizeInputs struct {
 	mexpr        *multiExpr
 	inputNumber  int
 	physicalCost Cost
 	inputCosts   []Cost
 	initialized  bool
+	recursive    bool
 }
 
 func (t *optimizeInputs) perform(opt *Optimizer) {
 	if !t.initialized {
 		t.initCosts(opt)
 	}
+	if t.stopEarly(opt) {
+		return
+	}
+	g := opt.ss.groups[t.mexpr.parent]
 	for t.inputNumber < len(t.mexpr.inputs) {
 		inputGroup := opt.ss.groups[t.mexpr.inputs[t.inputNumber]]
 		if inputGroup.winner != nil {
 			t.inputCosts[t.inputNumber] = inputGroup.winner.cost
-		} else {
-			opt.pushTask(t)
-			opt.pushTask(&optimizeGroup{inputGroup.id})
+			t.recursive = false
+			t.inputNumber++
+			continue
+		}
+		// Have I returned from optimizeGroup task without creating a winner?
+		if t.recursive {
 			return
 		}
-		t.inputNumber++
+		// Recursively call myself after optimizing group inputNumber
+		t.recursive = true
+		opt.pushTask(t)
+		// But first, optimize group inputNumber
+		inputGroup.upperBound = g.upperBound - t.costSoFar() + t.inputCosts[t.inputNumber]
+		opt.pushTask(&optimizeGroup{inputGroup.id})
+		return
+
 	}
-	g := opt.ss.groups[t.mexpr.parent]
 	costSoFar := t.costSoFar()
-	if g.winner == nil {
-		if verbose {
-			println("\tfirst winner", costSoFar)
-		}
+	if g.winner == nil || costSoFar < g.winner.cost {
 		g.winner = &winner{t.mexpr, costSoFar}
-	} else if costSoFar < g.winner.cost {
+		g.upperBound = costSoFar
 		if verbose {
-			println("\tnew winner", costSoFar, "<", g.winner.plan.format(&opt.ss))
+			var s strings.Builder
+			s.WriteString(fmt.Sprintf("@ winner in %d\n", t.mexpr.parent))
+			opt.ss.explain(opt.ss.canonical(opt.ss.root), 1, &s)
+			println(s.String())
 		}
-		g.winner = &winner{t.mexpr, costSoFar}
-	} else if verbose {
-		println("\treject candidate", costSoFar, ">", g.winner.plan.format(&opt.ss))
 	}
 }
 
-func (t *optimizeInputs) initCosts(opt *Optimizer) {
+func (t *optimizeInputs) stopEarly(opt *Optimizer) bool {
+	costSoFar := t.costSoFar()
 	g := opt.ss.groups[t.mexpr.parent]
+	if prune && costSoFar >= g.upperBound {
+		if verbose {
+			println("\tstop expanding", t.mexpr.parent, "because cost so far", costSoFar, ">=", g.upperBound)
+		}
+		return true
+	}
+	return false
+}
+
+func (t *optimizeInputs) initCosts(opt *Optimizer) {
+	// Calculate local physicalCost
+	output := opt.ss.groups[t.mexpr.parent].logicalCost
 	inputs := make([]logicalCost, len(t.mexpr.inputs))
 	for i, gid := range t.mexpr.inputs {
 		inputs[i] = opt.ss.groups[gid].logicalCost
 	}
-	t.physicalCost = t.mexpr.op.physicalCost(g.logicalCost, inputs)
+	t.physicalCost = t.mexpr.op.physicalCost(output, inputs)
+	// Initialize inputCosts with lower-bounds
 	t.inputCosts = make([]Cost, len(t.mexpr.inputs))
+	for i, gid := range t.mexpr.inputs {
+		t.inputCosts[i] = opt.ss.groups[gid].lowerBound
+	}
 	t.initialized = true
 }
 
@@ -223,5 +280,13 @@ func (t *optimizeInputs) costSoFar() Cost {
 }
 
 func (t *optimizeInputs) format(ss *sspace) string {
-	return fmt.Sprintf("optimizeInputs (%d) %s", t.inputNumber, t.mexpr.format(ss))
+	return fmt.Sprintf("optimizeInputs %d (%d/%d)", t.mexpr.parent, t.inputNumber, len(t.mexpr.inputs))
+}
+
+func (t *optimizeInputs) explain(ss *sspace) string {
+	var s strings.Builder
+	s.WriteString(t.format(ss))
+	s.WriteString("\n")
+	ss.explain(t.mexpr, 1, &s)
+	return s.String()
 }

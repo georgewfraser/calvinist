@@ -2,19 +2,28 @@ package opt
 
 import (
 	"encoding/binary"
-	"fmt"
 	"hash"
-	"strings"
 )
 
-// M_EXPR is a compact form of EXPR which utilizes sharing.  Inputs are
-// GROUPs instead of EXPRs, so the M_EXPR embodies several EXPRs.
-// All searching is done with M_EXPRs, so each contains lots of state.
+// multiExpr represents a part of a group.
+// Unlike group, which represents *all* equivalent query plans,
+// multiExpr specifies operator at the top of a the query.
+// The rest of the tree is formed of groups which each represent a class of queries.
 type multiExpr struct {
-	op     Operator
+	// The top operation in this query.
+	op Operator
+	// The inputs to op. These inputs are represented using group,
+	// so they represent a class of equivalent plans rather than a single plan.
 	inputs []groupID
+	// The group that this multiExpr is a member of. The parent group
+	// may contain many other plans that are logically equivalent to this multiExpr.
 	parent groupID
-	fired  ruleMask
+	// As we try different *logical* transformation rules,
+	// we will record the fact that we've already tried this rule on this multi-expression
+	// so we can avoid checking it agin. It's safe to mark transformations as complete,
+	// because we explore the inputs to each multiExpr before we start
+	// applying transformation rules to the parent.
+	fired ruleMask
 }
 
 func (m *multiExpr) winner(opt *Optimizer) OperatorExpr {
@@ -48,40 +57,31 @@ func (m *multiExpr) equal(n *multiExpr) bool {
 	return true
 }
 
-// The main problem, and its subproblems, consist of
-// a search to find the cheapest MultiExpression in a GROUP,
-// satisfying some context.
-//
-// A GROUP includes a collection of logically equivalent M_EXPR's.
-// The GROUP also contains logical properties shared by all M_EXPR's
-// in the group.
-//
-// A GROUP also contains a winner's circle consisting of winners from
-// previous searches of the GROUP.  Note that each search may of the
-// GROUP may have different contexts and thus different winners.
-//
-// A GROUP can also be thought of as a temporary collection, or
-// subquery, in a computation of the main query.
-//
-// We assume the following three conditions are equivalent:
-// (1) There is a winner (maybe with null *plan) for some property, with done==true
-// (2) The group contains all possible logical and physical expressions except for
-// 	enforcers
-// (3) The bit "optimized" is turned on.
-//
-// And any of these imply:
-// (4) For any property P, the cheapest plan for property P is either in G or
-//     is an enforcer for P
-//
-// The truth of the above assumptions depend on whether we fire all
-// applicable rules when the property is ANY.
+// group represents a single logical query, which can be realized by many
+// specific logical and physical query plans.
 type group struct {
-	id                groupID
+	id groupID
+	// logical and physical are the set of all plans that we've discovered
+	// that implement the same logical query plan represented by this group.
 	logical, physical []*multiExpr
-	logicalCost       logicalCost
-	scope             Scope
-	winner            *winner
-	explored          bool
+	// logicalCost is the logical size of the output of this part of the query plan.
+	// No matter how we implement this group using physical operators,
+	// these logical characteristics will not change.
+	logicalCost logicalCost
+	// scope is the set of all columns logically visible in the current query plan.
+	scope Scope
+	// lowerBound is a crude estimate of the lowest-cost plan we could possibly discover.
+	// We calculated it by looking at the logical scope of the current group
+	// and considering the minimal cost of joins operator overhead to create it.
+	// We use lowerBound to stop early when we know the cost of the current group
+	// will exceed the upperBound.
+	lowerBound Cost
+	// upperBound is calculated by taking a winning plan and propagating a goal downwards.
+	// We need to find a plan that is better than upperBound, or it will be ignored
+	// because it's worse than a plan we already know about.
+	upperBound Cost
+	winner     *winner
+	explored   bool
 }
 
 type groupID int
@@ -98,45 +98,4 @@ func (g *group) add(mexpr *multiExpr) {
 	} else {
 		g.logical = append(g.logical, mexpr)
 	}
-}
-
-func (mexpr *multiExpr) format(ss *sspace) string {
-	var s strings.Builder
-	s.WriteRune('(')
-	s.WriteString(fmt.Sprintf("%d:", mexpr.parent))
-	s.WriteString(mexpr.formatCostSoFar(ss))
-	s.WriteRune(':')
-	s.WriteString(mexpr.op.String())
-	for _, input := range mexpr.inputs {
-		s.WriteRune(' ')
-		inputGroup := ss.groups[input]
-		s.WriteString(fmt.Sprintf("%d:", input))
-		if inputGroup.winner != nil {
-			s.WriteString(fmt.Sprintf("%e", inputGroup.winner.cost))
-		} else {
-			s.WriteString("?")
-		}
-	}
-	s.WriteRune(')')
-	return s.String()
-}
-
-func (mexpr *multiExpr) formatCostSoFar(ss *sspace) string {
-	if !mexpr.op.Type().IsPhysical() {
-		return "?"
-	}
-	g := ss.groups[mexpr.parent]
-	inputs := make([]logicalCost, len(mexpr.inputs))
-	for i, gid := range mexpr.inputs {
-		inputs[i] = ss.groups[gid].logicalCost
-	}
-	costSoFar := mexpr.op.physicalCost(g.logicalCost, inputs)
-	for _, gid := range mexpr.inputs {
-		winner := ss.groups[gid].winner
-		if winner == nil {
-			return "?"
-		}
-		costSoFar += winner.cost
-	}
-	return fmt.Sprintf("%e", costSoFar)
 }
