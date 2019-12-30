@@ -9,6 +9,13 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
+// Scope tracks all the columns that are accessible at a particular node in the query plan.
+// These columns move upwards from scans in the leaves of the query plan.
+// Note that correlated subqueries allow us to access columns in the parameters of the subqquery,
+// for example LogicalSingleJoin.Parameters, which do not come from the leaves of the query plan.
+// TODO: it is somewhat vague right now whether correlated columns belong in Scope.
+// convert.go places them in Scope, but the transformations in rules.go may eliminate
+// correlated columns while manipulating the plan. Ideally we would be consistent.
 type Scope map[int64]*zetasql.ResolvedColumnProto
 
 func (s Scope) Size() int {

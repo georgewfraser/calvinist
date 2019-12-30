@@ -50,11 +50,11 @@ func (t *optimizeExpr) perform(opt *Optimizer) {
 	var promising todoList
 	for _, rule := range allRulesList {
 		// Is this rule active?
-		if !opt.rules.has(rule.id()) {
+		if !opt.rules.has(rule) {
 			continue
 		}
 		// Have we already applied this rule to this multi-expression?
-		if t.mexpr.fired.has(rule.id()) {
+		if t.mexpr.fired.has(rule) {
 			continue
 		}
 		// If we are exploring, rather than optimizing, skip physical expressions:
@@ -120,10 +120,10 @@ type applyRule struct {
 }
 
 func (t *applyRule) perform(opt *Optimizer) {
-	if t.mexpr.fired.has(t.rule.id()) {
+	if t.mexpr.fired.has(t.rule) {
 		return
 	}
-	for _, before := range bind(&opt.ss, t.mexpr, t.rule.pattern()) {
+	for _, before := range t.rule.pattern().bind(t.mexpr, &opt.ss) {
 		// Does this rule apply to this expr?
 		if !t.rule.condition(before) {
 			continue
@@ -151,7 +151,7 @@ func (t *applyRule) perform(opt *Optimizer) {
 			opt.pushTask(&optimizeExpr{newMexpr, t.explore})
 		}
 	}
-	t.mexpr.fired.set(t.rule.id())
+	t.mexpr.fired.set(t.rule)
 }
 
 func (t *applyRule) format(ss *sspace) string {

@@ -155,12 +155,6 @@ func (e CallAggregateFn) String() string {
 	return s.String()
 }
 
-func equalExpr(e, that ScalarExpr) bool {
-	if e == nil || that == nil {
-		return (e == nil) && (that == nil)
-	}
-	return e.equal(that)
-}
 func unionScope(exprs []ScalarExpr) Scope {
 	union := makeScope()
 	for _, e := range exprs {

@@ -23,6 +23,9 @@ type sspace struct {
 
 const sspaceSize = 1 << 15
 
+// newGroup creates a new group by converting expr to a multiExpr.
+// If expr is a logical expression, we first check if we've encountered it before.
+// If there is an existing equivalent logical expression, we return it instead of creating a new group.
 func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	mexpr := ss.makeMultiExpr(expr)
 	dup := ss.internLogicalExpr(mexpr)
@@ -41,6 +44,9 @@ func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	return mexpr
 }
 
+// computeLowerBoundCost estimates a minimum possible physical cost for mexpr,
+// based on a hypothetical idealized query plan that only has to pay
+// the cost of joins and copying tuples between operators.
 func computeLowerBoundCost(mexpr *multiExpr, g group) Cost {
 	var total Cost
 	// GET operator does not have a CopyOut cost

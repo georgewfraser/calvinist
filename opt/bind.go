@@ -1,5 +1,11 @@
 package opt
 
+// pattern represents a tree of `OperatorType`.
+// For example, (LogicalFilter (LogicalJoin (Leaf) (Leaf))).
+// We use pattern when applying transformation `rule` objects to `multiExpr` multi-expressions.
+// Because multi-expressions can contain a *set* of equivalent `group`s at each node in the tree,
+// there is a combinatorial explosion of possible instantiations of a `multiExpr` into `OperatorExpr`s.
+// We use pattern to limit this combinatorial exploson to `OperatorExpr`s that actually match.
 type pattern struct {
 	op     OperatorType
 	inputs []pattern
@@ -9,7 +15,8 @@ func makePattern(op OperatorType, inputs ...pattern) pattern {
 	return pattern{op, inputs}
 }
 
-func bind(ss *sspace, mexpr *multiExpr, pat pattern) []OperatorExpr {
+// bind generates all OperatorExpr instantiations of a multi-expression that match a pattern.
+func (pat pattern) bind(mexpr *multiExpr, ss *sspace) []OperatorExpr {
 	if pat.op == LeafType {
 		return []OperatorExpr{makeExpr(Leaf{mexpr.parent}, ss.groups[mexpr.parent].scope)}
 	}
@@ -19,7 +26,7 @@ func bind(ss *sspace, mexpr *multiExpr, pat pattern) []OperatorExpr {
 	if len(mexpr.inputs) != len(pat.inputs) {
 		return nil
 	}
-	inputs := bindChildren(ss, mexpr, pat)
+	inputs := pat.bindChildren(mexpr, ss)
 	combos := combinations(inputs)
 	result := make([]OperatorExpr, len(combos))
 	scope := ss.groups[mexpr.parent].scope
@@ -29,12 +36,12 @@ func bind(ss *sspace, mexpr *multiExpr, pat pattern) []OperatorExpr {
 	return result
 }
 
-func bindChildren(ss *sspace, mexpr *multiExpr, pat pattern) [][]OperatorExpr {
+func (pat pattern) bindChildren(mexpr *multiExpr, ss *sspace) [][]OperatorExpr {
 	inputs := make([][]OperatorExpr, len(mexpr.inputs))
 	for i, gid := range mexpr.inputs {
 		pat := pat.inputs[i]
 		for _, mexpr := range ss.groups[gid].logical {
-			inputs[i] = append(inputs[i], bind(ss, mexpr, pat)...)
+			inputs[i] = append(inputs[i], pat.bind(mexpr, ss)...)
 		}
 	}
 	return inputs

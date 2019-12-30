@@ -1,10 +1,11 @@
 package opt
 
 type ruleMask uint32
+type rule uint32
 
 const (
 	// Rewrite rules
-	rulePushExplicitFilterThroughJoin ruleMask = 1 << iota
+	rulePushExplicitFilterThroughJoin rule = 1 << iota
 	rulePushImplicitFilterThroughJoin
 	ruleEmbedFilterIntoGet
 	rulePullFilterThroughMarkJoin
@@ -31,71 +32,77 @@ const (
 )
 
 var allRulesList = []rule{
-	rule(rulePushExplicitFilterThroughJoin),
-	rule(rulePushImplicitFilterThroughJoin),
-	rule(ruleEmbedFilterIntoGet),
-	rule(rulePullFilterThroughMarkJoin),
-	rule(ruleMarkJoinToSemiJoin),
-	rule(rulePullFilterThroughSingleJoin),
-	rule(rulePullFilterThroughProject),
-	rule(rulePullFilterThroughAggregate),
-	rule(ruleLogicalInnerJoinCommutivity),
-	rule(ruleLogicalInnerJoinAssociativity),
-
-	rule(ruleLogicalGetToTableFreeScan),
-	rule(ruleLogicalGetToSeqScan),
-	rule(ruleLogicalFilterToFilter),
-	rule(ruleLogicalProjectToProject),
-	rule(ruleLogicalJoinToNestedLoop),
-	rule(ruleLogicalJoinToHashJoin),
-	rule(ruleLogicalSingleJoinToSingleJoin),
-	rule(ruleLogicalSingleJoinToRecursive),
-	rule(ruleLogicalMarkJoinToRecursive),
-	rule(ruleLogicalMarkJoinToMarkJoin),
-	rule(ruleLogicalAggregateToAggregateType),
-	rule(ruleLogicalLimitToLimitType),
-	rule(ruleLogicalSortToSortType),
+	rulePushExplicitFilterThroughJoin,
+	rulePushImplicitFilterThroughJoin,
+	ruleEmbedFilterIntoGet,
+	rulePullFilterThroughMarkJoin,
+	ruleMarkJoinToSemiJoin,
+	rulePullFilterThroughSingleJoin,
+	rulePullFilterThroughProject,
+	rulePullFilterThroughAggregate,
+	ruleLogicalInnerJoinCommutivity,
+	ruleLogicalInnerJoinAssociativity,
+	ruleLogicalGetToTableFreeScan,
+	ruleLogicalGetToSeqScan,
+	ruleLogicalFilterToFilter,
+	ruleLogicalProjectToProject,
+	ruleLogicalJoinToNestedLoop,
+	ruleLogicalJoinToHashJoin,
+	ruleLogicalSingleJoinToSingleJoin,
+	ruleLogicalSingleJoinToRecursive,
+	ruleLogicalMarkJoinToRecursive,
+	ruleLogicalMarkJoinToMarkJoin,
+	ruleLogicalAggregateToAggregateType,
+	ruleLogicalLimitToLimitType,
+	ruleLogicalSortToSortType,
 }
 
-var rewriteRules = rulePushExplicitFilterThroughJoin |
-	rulePushImplicitFilterThroughJoin |
-	ruleEmbedFilterIntoGet |
-	rulePullFilterThroughMarkJoin |
-	ruleMarkJoinToSemiJoin |
-	rulePullFilterThroughSingleJoin |
-	rulePullFilterThroughProject |
-	rulePullFilterThroughAggregate |
-	ruleLogicalInnerJoinCommutivity |
-	ruleLogicalInnerJoinAssociativity
+func makeRuleMask(rs ...rule) ruleMask {
+	var mask ruleMask
+	for _, r := range rs {
+		mask |= ruleMask(r)
+	}
+	return mask
+}
 
-var implementationRules = ruleLogicalGetToTableFreeScan |
-	ruleLogicalGetToSeqScan |
-	ruleLogicalFilterToFilter |
-	ruleLogicalProjectToProject |
-	ruleLogicalJoinToNestedLoop |
-	ruleLogicalJoinToHashJoin |
-	ruleLogicalSingleJoinToSingleJoin |
-	ruleLogicalSingleJoinToRecursive |
-	ruleLogicalMarkJoinToRecursive |
-	ruleLogicalMarkJoinToMarkJoin |
-	ruleLogicalAggregateToAggregateType |
-	ruleLogicalLimitToLimitType |
-	ruleLogicalSortToSortType
+var rewriteRules = makeRuleMask(
+	rulePushExplicitFilterThroughJoin,
+	rulePushImplicitFilterThroughJoin,
+	ruleEmbedFilterIntoGet,
+	rulePullFilterThroughMarkJoin,
+	ruleMarkJoinToSemiJoin,
+	rulePullFilterThroughSingleJoin,
+	rulePullFilterThroughProject,
+	rulePullFilterThroughAggregate,
+	ruleLogicalInnerJoinCommutivity,
+	ruleLogicalInnerJoinAssociativity,
+)
+
+var implementationRules = makeRuleMask(
+	ruleLogicalGetToTableFreeScan,
+	ruleLogicalGetToSeqScan,
+	ruleLogicalFilterToFilter,
+	ruleLogicalProjectToProject,
+	ruleLogicalJoinToNestedLoop,
+	ruleLogicalJoinToHashJoin,
+	ruleLogicalSingleJoinToSingleJoin,
+	ruleLogicalSingleJoinToRecursive,
+	ruleLogicalMarkJoinToRecursive,
+	ruleLogicalMarkJoinToMarkJoin,
+	ruleLogicalAggregateToAggregateType,
+	ruleLogicalLimitToLimitType,
+	ruleLogicalSortToSortType,
+)
 
 var allRules = rewriteRules | implementationRules
 
-func (b *ruleMask) set(flag ruleMask)      { *b = *b | flag }
-func (b *ruleMask) clear(flag ruleMask)    { *b = *b &^ flag }
-func (b *ruleMask) toggle(flag ruleMask)   { *b = *b ^ flag }
-func (b *ruleMask) has(flag ruleMask) bool { return *b&flag != 0 }
+func (b *ruleMask) set(flag rule)      { *b = *b | ruleMask(flag) }
+func (b *ruleMask) clear(flag rule)    { *b = *b &^ ruleMask(flag) }
+func (b *ruleMask) toggle(flag rule)   { *b = *b ^ ruleMask(flag) }
+func (b *ruleMask) has(flag rule) bool { return *b&ruleMask(flag) != 0 }
 
-type rule ruleMask
-
-func (r rule) id() ruleMask {
-	return ruleMask(r)
-}
 func (r rule) pattern() pattern {
-	switch ruleMask(r) {
+	switch r {
 	case rulePushExplicitFilterThroughJoin:
 		return makePattern(LogicalFilterType, makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType)))
 	case rulePushImplicitFilterThroughJoin:
@@ -145,7 +152,7 @@ func (r rule) pattern() pattern {
 	}
 }
 func (r rule) outputIsPhysical() bool {
-	return implementationRules.has(ruleMask(r))
+	return implementationRules.has(r)
 }
 func (r rule) promise(opt *Optimizer) int {
 	if r.outputIsPhysical() {
@@ -154,7 +161,7 @@ func (r rule) promise(opt *Optimizer) int {
 	return 1
 }
 func (r rule) condition(op OperatorExpr) bool {
-	switch ruleMask(r) {
+	switch r {
 	case rulePushImplicitFilterThroughJoin:
 		return len(op.Op.(LogicalJoin).Predicates) > 0
 	case ruleMarkJoinToSemiJoin:
@@ -186,7 +193,7 @@ func (r rule) condition(op OperatorExpr) bool {
 	}
 }
 func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
-	switch ruleMask(r) {
+	switch r {
 	case rulePushExplicitFilterThroughJoin:
 		return pushExplicitFilterThroughJoin(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalJoin), op.Scope, op.Inputs[0].Inputs), true
 	case rulePushImplicitFilterThroughJoin:
@@ -465,7 +472,7 @@ func logicalInnerJoinAssociativity(left OperatorExpr, leftChildJoin LogicalJoin,
 }
 
 func (r rule) String() string {
-	switch ruleMask(r) {
+	switch r {
 	case rulePushExplicitFilterThroughJoin:
 		return "PushExplicitFilterThroughJoin"
 	case rulePushImplicitFilterThroughJoin:
