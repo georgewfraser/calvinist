@@ -130,75 +130,75 @@ func (Aggregate) Type() OperatorType           { return AggregateType }
 func (Limit) Type() OperatorType               { return LimitType }
 func (Sort) Type() OperatorType                { return SortType }
 
-func (op Leaf) logicalCost(inputs []logicalCost) logicalCost                { panic("leaf") }
-func (op TableFreeScan) logicalCost(inputs []logicalCost) logicalCost       { panic("physical") }
-func (op SeqScan) logicalCost(inputs []logicalCost) logicalCost             { panic("physical") }
-func (op Filter) logicalCost(inputs []logicalCost) logicalCost              { panic("physical") }
-func (op Project) logicalCost(inputs []logicalCost) logicalCost             { panic("physical") }
-func (op NestedLoop) logicalCost(inputs []logicalCost) logicalCost          { panic("physical") }
-func (op HashJoin) logicalCost(inputs []logicalCost) logicalCost            { panic("physical") }
-func (op RecursiveSingleJoin) logicalCost(inputs []logicalCost) logicalCost { panic("physical") }
-func (op SingleJoin) logicalCost(inputs []logicalCost) logicalCost          { panic("physical") }
-func (op RecursiveMarkJoin) logicalCost(inputs []logicalCost) logicalCost   { panic("physical") }
-func (op MarkJoin) logicalCost(inputs []logicalCost) logicalCost            { panic("physical") }
-func (op Aggregate) logicalCost(inputs []logicalCost) logicalCost           { panic("physical") }
-func (op Limit) logicalCost(inputs []logicalCost) logicalCost               { panic("physical") }
-func (op Sort) logicalCost(inputs []logicalCost) logicalCost                { panic("physical") }
+func (op Leaf) logicalProps(inputs []logicalProps) logicalProps                { panic("leaf") }
+func (op TableFreeScan) logicalProps(inputs []logicalProps) logicalProps       { panic("physical") }
+func (op SeqScan) logicalProps(inputs []logicalProps) logicalProps             { panic("physical") }
+func (op Filter) logicalProps(inputs []logicalProps) logicalProps              { panic("physical") }
+func (op Project) logicalProps(inputs []logicalProps) logicalProps             { panic("physical") }
+func (op NestedLoop) logicalProps(inputs []logicalProps) logicalProps          { panic("physical") }
+func (op HashJoin) logicalProps(inputs []logicalProps) logicalProps            { panic("physical") }
+func (op RecursiveSingleJoin) logicalProps(inputs []logicalProps) logicalProps { panic("physical") }
+func (op SingleJoin) logicalProps(inputs []logicalProps) logicalProps          { panic("physical") }
+func (op RecursiveMarkJoin) logicalProps(inputs []logicalProps) logicalProps   { panic("physical") }
+func (op MarkJoin) logicalProps(inputs []logicalProps) logicalProps            { panic("physical") }
+func (op Aggregate) logicalProps(inputs []logicalProps) logicalProps           { panic("physical") }
+func (op Limit) logicalProps(inputs []logicalProps) logicalProps               { panic("physical") }
+func (op Sort) logicalProps(inputs []logicalProps) logicalProps                { panic("physical") }
 
-func (Leaf) physicalCost(output logicalCost, inputs []logicalCost) Cost { panic("leaf") }
-func (op TableFreeScan) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (Leaf) physicalCost(output logicalProps, inputs []logicalProps) Cost { panic("leaf") }
+func (op TableFreeScan) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	return Cost(0)
 }
-func (op SeqScan) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (op SeqScan) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	width := len(op.Table.Parent.ColumnList)
 	return Cost(cardinality(op.Table.Table)*int64(width)) * (costCPURead + costIO)
 }
-func (op Filter) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (op Filter) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	return Cost(inputs[0].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy
 }
-func (op Project) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (op Project) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	return Cost(inputs[0].cardinality) * costTouchCopy
 }
-func (op NestedLoop) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (op NestedLoop) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	left, right := inputs[0].cardinality, inputs[1].cardinality
 	storeLeftSide := Cost(left) * costTouchCopy
 	insideOfLoop := Cost(left*right) * costCPUPred
 	copyToNextOperator := Cost(output.cardinality) * costTouchCopy
 	return storeLeftSide + insideOfLoop + copyToNextOperator
 }
-func (op HashJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (op HashJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	left, right := inputs[0].cardinality, inputs[1].cardinality
 	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
 }
-func (op RecursiveSingleJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (op RecursiveSingleJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	// TODO this is actually worse than nested loop because of the overhead of running a query
 	left, right := inputs[0].cardinality, inputs[1].cardinality
 	intermediates := left * right
 	return Cost(intermediates)*costCPUPred + Cost(output.cardinality)*costTouchCopy
 }
-func (op SingleJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (op SingleJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	// TODO this is not quite the same as a hash join
 	left, right := inputs[0].cardinality, inputs[1].cardinality
 	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
 }
-func (op RecursiveMarkJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (op RecursiveMarkJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	// TODO this is actually worse than nested loop because of the overhead of running a query
 	left, right := inputs[0].cardinality, inputs[1].cardinality
 	return Cost(left*right)*costCPUPred + Cost(output.cardinality)*costTouchCopy
 }
-func (op MarkJoin) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (op MarkJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	// TODO this is not quite the same as a hash join
 	left, right := inputs[0].cardinality, inputs[1].cardinality
 	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
 }
-func (op Aggregate) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (op Aggregate) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	costPerRow := costHashBuild + Cost(len(op.Aggregate))*costCPUApply
 	return Cost(inputs[0].cardinality)*costPerRow + Cost(output.cardinality)*costTouchCopy
 }
-func (op Limit) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (op Limit) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	return Cost(0)
 }
-func (op Sort) physicalCost(output logicalCost, inputs []logicalCost) Cost {
+func (op Sort) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	card := float64(output.cardinality)
 	if card == 0 {
 		card = 1

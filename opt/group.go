@@ -12,10 +12,10 @@ type group struct {
 	// logical and physical are the set of all plans that we've discovered
 	// that implement the same logical query plan represented by this group.
 	logical, physical []*multiExpr
-	// logicalCost is the logical size of the output of this part of the query plan.
+	// props holds the logical characteristics of the output of this part of the query plan.
 	// No matter how we implement this group using physical operators,
 	// these logical characteristics will not change.
-	logicalCost logicalCost
+	props logicalProps
 	// scope is the set of all columns logically visible in the current query plan.
 	scope Scope
 	// lowerBound is a crude estimate of the lowest-cost plan we could possibly discover.
@@ -33,6 +33,10 @@ type group struct {
 	// explored is marked true on the first invocation of optimizeGroup,
 	// whose job is to make sure optimizeExpr is called on every group at least once.
 	explored bool
+}
+
+type logicalProps struct {
+	cardinality int64
 }
 
 type groupID int

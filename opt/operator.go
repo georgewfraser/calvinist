@@ -110,8 +110,8 @@ type Operator interface {
 	operatorNode()
 	// Type() is an enum indicating the type of operator.
 	Type() OperatorType
-	logicalCost(inputs []logicalCost) logicalCost
-	physicalCost(output logicalCost, inputs []logicalCost) Cost
+	logicalProps(inputs []logicalProps) logicalProps
+	physicalCost(output logicalProps, inputs []logicalProps) Cost
 	computeScope(inputs []Scope) Scope
 	hash(hash.Hash32)
 	equal(Operator) bool
