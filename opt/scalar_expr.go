@@ -63,13 +63,6 @@ func (e CallFn) scope() Scope {
 func (e CallAggregateFn) scope() Scope {
 	return unionScope(e.Args)
 }
-func unionScope(exprs []ScalarExpr) Scope {
-	union := makeScope()
-	for _, e := range exprs {
-		union = union.Union(e.scope())
-	}
-	return union
-}
 
 func (e Literal) hash(h hash.Hash32) {
 	h.Write([]byte(fmt.Sprintf("%v", e.Value)))
@@ -136,12 +129,6 @@ func (e CallAggregateFn) equal(that ScalarExpr) bool {
 	}
 	return false
 }
-func equalExpr(e, that ScalarExpr) bool {
-	if e == nil || that == nil {
-		return (e == nil) && (that == nil)
-	}
-	return e.equal(that)
-}
 
 func (e Literal) String() string { return fmt.Sprintf("%#v", e.Value) }
 func (e Column) String() string  { return fmt.Sprintf("%s.%s", *e.Column.TableName, *e.Column.Name) }
@@ -166,4 +153,18 @@ func (e CallAggregateFn) String() string {
 	}
 	s.WriteRune(')')
 	return s.String()
+}
+
+func equalExpr(e, that ScalarExpr) bool {
+	if e == nil || that == nil {
+		return (e == nil) && (that == nil)
+	}
+	return e.equal(that)
+}
+func unionScope(exprs []ScalarExpr) Scope {
+	union := makeScope()
+	for _, e := range exprs {
+		union = union.Union(e.scope())
+	}
+	return union
 }

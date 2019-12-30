@@ -221,16 +221,14 @@ func TestOptimizer(t *testing.T) {
 		if err != nil {
 			panic(err)
 		}
-		var conv Converter
-		expr := conv.convertAnyStmt(resp.GetResolvedStatement())
 		var opt Optimizer
-		opt.countColumns = conv.countColumns
 		if tt.rules != 0 {
 			opt.rules = tt.rules
 		} else {
 			opt.rules = allRules
 		}
-		optimized, _ := opt.optimize(expr)
+		expr := opt.Convert(resp.GetResolvedStatement())
+		optimized, _ := opt.Optimize(expr)
 		var s strings.Builder
 		optimized.explain(&opt.ss, 2, &s)
 		actual := s.String()

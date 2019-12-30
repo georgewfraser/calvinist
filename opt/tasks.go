@@ -208,39 +208,10 @@ func (t *optimizeInputs) perform(opt *Optimizer) {
 	if t.stopEarly(opt) {
 		return
 	}
-	g := opt.ss.groups[t.mexpr.parent]
-	for t.inputNumber < len(t.mexpr.inputs) {
-		inputGroup := opt.ss.groups[t.mexpr.inputs[t.inputNumber]]
-		if inputGroup.winner != nil {
-			t.inputCosts[t.inputNumber] = inputGroup.winner.cost
-			t.recursive = false
-			t.inputNumber++
-			continue
-		}
-		// Have I returned from optimizeGroup task without creating a winner?
-		if t.recursive {
-			return
-		}
-		// Recursively call myself after optimizing group inputNumber
-		t.recursive = true
-		opt.pushTask(t)
-		// But first, optimize group inputNumber
-		inputGroup.upperBound = g.upperBound - t.costSoFar() + t.inputCosts[t.inputNumber]
-		opt.pushTask(&optimizeGroup{inputGroup.id})
+	if t.nextInput(opt) {
 		return
-
 	}
-	costSoFar := t.costSoFar()
-	if g.winner == nil || costSoFar < g.winner.cost {
-		g.winner = &winner{t.mexpr, costSoFar}
-		g.upperBound = costSoFar
-		if verbose {
-			var s strings.Builder
-			s.WriteString(fmt.Sprintf("@ winner in %d\n", t.mexpr.parent))
-			opt.ss.explain(opt.ss.canonical(opt.ss.root), 1, &s)
-			println(s.String())
-		}
-	}
+	t.tryToDeclareWinner(opt)
 }
 
 func (t *optimizeInputs) stopEarly(opt *Optimizer) bool {
@@ -253,6 +224,46 @@ func (t *optimizeInputs) stopEarly(opt *Optimizer) bool {
 		return true
 	}
 	return false
+}
+
+func (t *optimizeInputs) nextInput(opt *Optimizer) bool {
+	for t.inputNumber < len(t.mexpr.inputs) {
+		inputGroup := opt.ss.groups[t.mexpr.inputs[t.inputNumber]]
+		if inputGroup.winner != nil {
+			t.inputCosts[t.inputNumber] = inputGroup.winner.cost
+			t.recursive = false
+			t.inputNumber++
+			continue
+		}
+		// Have I returned from optimizeGroup task without creating a winner?
+		if t.recursive {
+			return true
+		}
+		// Recursively call myself after optimizing group inputNumber
+		t.recursive = true
+		opt.pushTask(t)
+		// But first, optimize group inputNumber
+		g := opt.ss.groups[t.mexpr.parent]
+		inputGroup.upperBound = g.upperBound - t.costSoFar() + t.inputCosts[t.inputNumber]
+		opt.pushTask(&optimizeGroup{inputGroup.id})
+		return true
+	}
+	return false
+}
+
+func (t *optimizeInputs) tryToDeclareWinner(opt *Optimizer) {
+	g := opt.ss.groups[t.mexpr.parent]
+	costSoFar := t.costSoFar()
+	if g.winner == nil || costSoFar < g.winner.cost {
+		g.winner = &winner{t.mexpr, costSoFar}
+		g.upperBound = costSoFar
+		if verbose {
+			var s strings.Builder
+			s.WriteString(fmt.Sprintf("@ winner in %d\n", t.mexpr.parent))
+			opt.ss.explain(opt.ss.canonical(opt.ss.root), 1, &s)
+			println(s.String())
+		}
+	}
 }
 
 func (t *optimizeInputs) initCosts(opt *Optimizer) {

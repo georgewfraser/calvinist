@@ -22,7 +22,7 @@ type LogicalFilter struct {
 	Predicates []ScalarExpr
 }
 
-// Project implements the SELECT clause.
+// LogicalProject implements the SELECT clause.
 type LogicalProject struct {
 	Exprs []Attr
 }
@@ -50,6 +50,8 @@ type LogicalJoin struct {
 	Predicates []ScalarExpr
 }
 
+// JoinType differentiates the various types of join in LogicalJoin.
+// It doesn't include exotic joins like MarkJoin or SingleJoin.
 type JoinType int
 
 const (
@@ -81,7 +83,7 @@ func (op JoinType) String() string {
 	case SemiJoinType:
 		return "SemiJoinType"
 	case AntiJoinType:
-		return "AntiSemiJoinType"
+		return "AntiJoinType"
 	default:
 		panic(op)
 	}

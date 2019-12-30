@@ -6,6 +6,9 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
+// Cost is a unitless measure of the cost of a query plan.
+type Cost float64
+
 const (
 	// cpu cost of reading one block from the disk
 	costCPURead Cost = 0.00003

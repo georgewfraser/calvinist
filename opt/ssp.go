@@ -7,33 +7,21 @@ import (
 	"strings"
 )
 
-// We borrow the term Search Space from AI, where it is a tool for solving a
-// problem  In query optimization the problem is to find the cheapest plan
-// for a given query subject to certain context (class CONT).
-//
-// A Search Space typically consists of a collection of possible solutions
-// to the problem and its subproblems. Dynamic Programming and
-// Memoization are two approaches to using a Search Space to solve a problem.
-// Both Dynamic Programming and Memoization partition the possible solutions
-// by logical equivalence. We will call each partition a GROUP.  Thus a GROUP
-// contains a collection of logically equivalent expressions.
-//
-// In our setting of query optimization, logical equivalence is query equivalence.
-// Each GROUP corresponds to a temporary collection, or a subquery, in a
-// computation of the main query.  If the main query is A join B join C, then
-// there are GROUPs representing A join B, A join C, C, etc.
-//
-// In our approach to query optimization, each possible solution in the Search
-// Space is represented compactly, by what we call a Multi-expression
-// (class M_EXPR).  A solution in the search space can also be represented in
-// more detail by an expression (class EXPR).
+// sspace represents the space of possible plans that we're exploring.
+// The main job of sspace is to memoize every logical plan we've considered so far, to avoid redoing work.
+// physical plans are not memoized, because they are always generated directly from logical plans.
 type sspace struct {
-	logicalExprs [knownTableSize]*multiExpr
-	groups       []*group
-	root         groupID
+	// logicalExprs stores a set of distinct logical multiExpr.
+	// Every time we generate a new logical multiExpr,
+	// we check it against sspace to see if we've already seen it.
+	logicalExprs [sspaceSize]*multiExpr
+	// groups holds every group we've created so far, indexed by groupID.
+	groups []*group
+	// root is the top of the query we're currently optimizing.
+	root groupID
 }
 
-const knownTableSize = 1 << 15
+const sspaceSize = 1 << 15
 
 func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	mexpr := ss.makeMultiExpr(expr)
@@ -110,12 +98,12 @@ func (ss *sspace) internLogicalExpr(mexpr *multiExpr) *multiExpr {
 	}
 	h := fnv.New32()
 	mexpr.hash(h)
-	i := h.Sum32() % knownTableSize
+	i := h.Sum32() % sspaceSize
 	for ss.logicalExprs[i] != nil {
 		if ss.logicalExprs[i].equal(mexpr) {
 			return ss.logicalExprs[i]
 		}
-		i = (i + 1) % knownTableSize
+		i = (i + 1) % sspaceSize
 	}
 	ss.logicalExprs[i] = mexpr
 	return nil

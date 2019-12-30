@@ -118,9 +118,6 @@ type Operator interface {
 	String() string
 }
 
-// Cost is a unitless measure of the cost of a query plan.
-type Cost float64
-
 // OperatorExpr represents an entire query plan or a fragment of a query plan as a tree,
 // with an Operator at the top of the tree and 0 or more inputs to that operator.
 type OperatorExpr struct {

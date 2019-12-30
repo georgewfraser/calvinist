@@ -9,7 +9,8 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-// Leaf is a pseudo-operator used as a wildcard in patterns.
+// Leaf is a special operator used as a wildcard in patterns,
+// and used to represent "subgroup not modified" during rule.substitute.
 type Leaf struct {
 	gid groupID
 }
@@ -17,31 +18,35 @@ type Leaf struct {
 // TableFreeScan is a pseudo-operator for queries with no FROM clause.
 type TableFreeScan struct{}
 
-// SeqScan reads every row of a table in physical order.
+// SeqScan is the canonical implementation of LogicalGet.
+// It reads every row of a table in physical order.
 type SeqScan struct {
 	LogicalGet
 }
 
-// Filter tests each row against embedded predicates.
+// Filter is the canonical implementation of LogicalFilter.
 // It's always more efficient to embed predicates into Get and Join operations, so Filter should not appear in optimized plans.
 type Filter struct {
 	LogicalFilter
 }
 
-// Project selects a subset of columns, and creates new columns from expressions.
+// Project is the canonical implementation of LogicalProject.
+// It selects a subset of columns, and creates new columns from expressions.
 type Project struct {
 	LogicalProject
 }
 
-// NestedLoop joins two tables by hashing both sides of an equality predicate.
+// NestedLoop is the canonical implementation of LogicalJoin.
 // The left side is read in its entirety and stored.
 // The right side is read one tuple at a time.
 // The query planner should reorder the join to place the larger input on the right side.
+// If there are >1 rows on both sides, it's very inefficient because it generates n^2 intermediate values.
 type NestedLoop struct {
 	LogicalJoin
 }
 
 // HashJoin joins two tables by hashing both sides of an equality predicate.
+// It joins two tables by hashing both sides of an equality predicate.
 // The left side is always the build side of the join.
 // The query planner should reorder the join to place the larger input on the right side.
 type HashJoin struct {
@@ -49,9 +54,12 @@ type HashJoin struct {
 	EquiPredicates, OtherPredicates []ScalarExpr
 }
 
-// RecursiveSingleJoin implements a correlated single-join by repeatedly calling a subquery.
+// RecursiveSingleJoin is the canonical implementation of LogicalSingleJoin.
+// It implements a correlated single-join by repeatedly calling a subquery.
 // The left side is always the correlated subquery.
-// It's always more efficient to decorrelate subqueries, but we haven't yet implemented all the techniques in http://www.btw-2015.de/res/proceedings/Hauptband/Wiss/Neumann-Unnesting_Arbitrary_Querie.pdf
+// It's always more efficient to decorrelate subqueries,
+// but we haven't yet implemented all the techniques in
+// http://www.btw-2015.de/res/proceedings/Hauptband/Wiss/Neumann-Unnesting_Arbitrary_Querie.pdf
 type RecursiveSingleJoin struct {
 	Parameters Scope
 }
@@ -61,8 +69,11 @@ type SingleJoin struct {
 	Predicates []ScalarExpr
 }
 
-// RecursiveMarkJoin implements a correlated mark-join by repeatedly calling a subquery.
-// It's always more efficient to decorrelate subqueries, but we haven't yet implemented all the techniques in http://www.btw-2015.de/res/proceedings/Hauptband/Wiss/Neumann-Unnesting_Arbitrary_Querie.pdf
+// RecursiveMarkJoin is the canonical implementation of LogicalMarkJoin.
+// It implements a correlated mark-join by repeatedly calling a subquery.
+// It's always more efficient to decorrelate subqueries,
+// but we haven't yet implemented all the techniques in
+// http://www.btw-2015.de/res/proceedings/Hauptband/Wiss/Neumann-Unnesting_Arbitrary_Querie.pdf
 type RecursiveMarkJoin struct {
 	Parameters Scope
 	Mark       *zetasql.ResolvedColumnProto
@@ -74,17 +85,17 @@ type MarkJoin struct {
 	Predicates []ScalarExpr
 }
 
-// Aggregate implements GROUP BY.
+// Aggregate is the canonical implementation of LogicalAggregate.
 type Aggregate struct {
 	LogicalAggregate
 }
 
-// Limit implements LIMIT / OFFSET
+// Limit is the canonical implementation of LogicalLimit.
 type Limit struct {
 	LogicalLimit
 }
 
-// Sort implements ORDER BY
+// Sort is the canonical implementation of LogicalSort.
 type Sort struct {
 	LogicalSort
 }

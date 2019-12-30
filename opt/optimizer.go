@@ -1,6 +1,8 @@
 package opt
 
 import (
+	"math"
+
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
@@ -15,7 +17,16 @@ type Optimizer struct {
 	maxSteps     int
 }
 
-func (opt *Optimizer) optimize(expr OperatorExpr) (OperatorExpr, Cost) {
+func (opt *Optimizer) Convert(q *zetasql.AnyResolvedStatementProto) OperatorExpr {
+	var conv Converter
+	result := conv.convertAnyStmt(q)
+	opt.countColumns = conv.countColumns
+	return result
+}
+
+// Optimize explores the search space by applying transformation rules,
+// until we've comprehensively explored the space or we've reached maxSteps.
+func (opt *Optimizer) Optimize(expr OperatorExpr) (OperatorExpr, Cost) {
 	if opt.maxSteps == 0 {
 		opt.maxSteps = 10000
 	}
@@ -31,10 +42,13 @@ func (opt *Optimizer) optimize(expr OperatorExpr) (OperatorExpr, Cost) {
 		next.perform(opt)
 		steps++
 		if steps > opt.maxSteps {
-			return OperatorExpr{Leaf{}, makeScope(), nil}, 0
+			break
 		}
 	}
-	winner := opt.ss.groups[mexpr.parent].winner
+	winner := opt.ss.groups[opt.ss.root].winner
+	if winner == nil {
+		return OperatorExpr{Leaf{}, makeScope(), nil}, Cost(math.MaxFloat64)
+	}
 	return winner.plan.winner(opt), winner.cost
 }
 
