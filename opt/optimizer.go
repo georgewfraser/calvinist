@@ -30,6 +30,9 @@ func (opt *Optimizer) Optimize(expr OperatorExpr) (OperatorExpr, Cost) {
 	if opt.maxSteps == 0 {
 		opt.maxSteps = 10000
 	}
+	if opt.rules == 0 {
+		opt.rules = allRules
+	}
 	mexpr := opt.ss.newGroup(expr)
 	opt.ss.root = mexpr.parent
 	opt.pushTask(&optimizeGroup{mexpr.parent})

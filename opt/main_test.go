@@ -15,4 +15,5 @@ func TestWithSql(t *testing.T) {
 	defer cleanup()
 	t.Run("convert", testConvert)
 	t.Run("optimize", testOptimize)
+	t.Run("calcite", testCalcite)
 }

@@ -13,7 +13,7 @@ import (
 	"google.golang.org/grpc"
 )
 
-func AdventureWorks() *zetasql.SimpleCatalogProto {
+func AdventureWorks() (*zetasql.SimpleCatalogProto, map[string]int64) {
 	accountNumber := column("account_number", zetasql.TypeKind_TYPE_UINT64)
 	customerID := column("customer_id", zetasql.TypeKind_TYPE_UINT64)
 	firstName := column("first_name", zetasql.TypeKind_TYPE_STRING)
@@ -27,7 +27,156 @@ func AdventureWorks() *zetasql.SimpleCatalogProto {
 	person := table("person", personID, firstName, lastName, modifiedDate)
 	store := table("store", storeID, name, modifiedDate)
 
-	return catalog(customer, person, store)
+	schema := catalog("example", customer, person, store)
+
+	stats := map[string]int64{
+		"customer": 1000000,
+		"person":   1000000,
+		"store":    1000000,
+	}
+
+	return schema, stats
+}
+
+func Calcite() (*zetasql.SimpleCatalogProto, map[string]int64) {
+
+	// Register "EMP" table.
+	empTable :=
+		table("emp",
+			column("empno", zetasql.TypeKind_TYPE_INT32),
+			column("ename", zetasql.TypeKind_TYPE_STRING),
+			column("job", zetasql.TypeKind_TYPE_STRING),
+			column("mgr", zetasql.TypeKind_TYPE_INT32),
+			column("hiredate", zetasql.TypeKind_TYPE_TIMESTAMP),
+			column("sal", zetasql.TypeKind_TYPE_INT32),
+			column("comm", zetasql.TypeKind_TYPE_INT32),
+			column("deptno", zetasql.TypeKind_TYPE_INT32),
+			column("slacker", zetasql.TypeKind_TYPE_BOOL),
+		)
+
+	// Register "EMPNULLABLES" table with nullable columns.
+	empNullablesTable :=
+		table("empnullables",
+			column("empno", zetasql.TypeKind_TYPE_INT32),
+			column("ename", zetasql.TypeKind_TYPE_STRING),
+			column("job", zetasql.TypeKind_TYPE_STRING),
+			column("mgr", zetasql.TypeKind_TYPE_INT32),
+			column("hiredate", zetasql.TypeKind_TYPE_TIMESTAMP),
+			column("sal", zetasql.TypeKind_TYPE_INT32),
+			column("comm", zetasql.TypeKind_TYPE_INT32),
+			column("deptno", zetasql.TypeKind_TYPE_INT32),
+			column("slacker", zetasql.TypeKind_TYPE_BOOL),
+		)
+
+	// Register "EMPDEFAULTS" table with default values for some columns.
+	empDefaultsTable :=
+		table("empdefaults",
+			column("empno", zetasql.TypeKind_TYPE_INT32),
+			column("ename", zetasql.TypeKind_TYPE_STRING),
+			column("job", zetasql.TypeKind_TYPE_STRING),
+			column("mgr", zetasql.TypeKind_TYPE_INT32),
+			column("hiredate", zetasql.TypeKind_TYPE_TIMESTAMP),
+			column("sal", zetasql.TypeKind_TYPE_INT32),
+			column("comm", zetasql.TypeKind_TYPE_INT32),
+			column("deptno", zetasql.TypeKind_TYPE_INT32),
+			column("slacker", zetasql.TypeKind_TYPE_BOOL),
+		)
+
+	// Register "EMP_B" table. As "EMP", birth with a "BIRTHDATE" column.
+	empBTable :=
+		table("emp_b",
+			column("empno", zetasql.TypeKind_TYPE_INT32),
+			column("ename", zetasql.TypeKind_TYPE_STRING),
+			column("job", zetasql.TypeKind_TYPE_STRING),
+			column("mgr", zetasql.TypeKind_TYPE_INT32),
+			column("hiredate", zetasql.TypeKind_TYPE_TIMESTAMP),
+			column("sal", zetasql.TypeKind_TYPE_INT32),
+			column("comm", zetasql.TypeKind_TYPE_INT32),
+			column("deptno", zetasql.TypeKind_TYPE_INT32),
+			column("slacker", zetasql.TypeKind_TYPE_BOOL),
+			column("birthdate", zetasql.TypeKind_TYPE_DATE),
+		)
+
+	// Register "DEPT" table.
+	deptTable :=
+		table("dept",
+			column("deptno", zetasql.TypeKind_TYPE_INT32),
+			column("name", zetasql.TypeKind_TYPE_STRING),
+		)
+
+	// Register "BONUS" table.
+	bonusTable :=
+		table("bonus",
+			column("ename", zetasql.TypeKind_TYPE_STRING),
+			column("job", zetasql.TypeKind_TYPE_STRING),
+			column("sal", zetasql.TypeKind_TYPE_INT32),
+			column("comm", zetasql.TypeKind_TYPE_INT32),
+		)
+
+	// Register "SALGRADE" table.
+	salgradeTable :=
+		table("salgrade",
+			column("grade", zetasql.TypeKind_TYPE_INT32),
+			column("losal", zetasql.TypeKind_TYPE_INT32),
+			column("hisal", zetasql.TypeKind_TYPE_INT32),
+		)
+
+	// Register "PRODUCTS" table.
+	productsTable :=
+		table("products",
+			column("productid", zetasql.TypeKind_TYPE_INT32),
+			column("name", zetasql.TypeKind_TYPE_STRING),
+			column("supplierid", zetasql.TypeKind_TYPE_INT32),
+		)
+
+	// Register "PRODUCTS_TEMPORAL" table.
+	productsTemporalTable :=
+		table("products_temporal",
+			column("productid", zetasql.TypeKind_TYPE_INT32),
+			column("name", zetasql.TypeKind_TYPE_STRING),
+			column("supplierid", zetasql.TypeKind_TYPE_INT32),
+			column("sys_start", zetasql.TypeKind_TYPE_TIMESTAMP),
+			column("sys_end", zetasql.TypeKind_TYPE_TIMESTAMP),
+		)
+
+	// Register "SUPPLIERS" table.
+	suppliersTable :=
+		table("suppliers",
+			column("supplierid", zetasql.TypeKind_TYPE_INT32),
+			column("name", zetasql.TypeKind_TYPE_STRING),
+			column("city", zetasql.TypeKind_TYPE_INT32),
+		)
+
+	salesSchema :=
+		catalog("SALES",
+			empTable,
+			empNullablesTable,
+			empDefaultsTable,
+			empBTable,
+			deptTable,
+			bonusTable,
+			salgradeTable,
+			productsTable,
+			productsTemporalTable,
+			suppliersTable,
+		)
+
+	salesStats := map[string]int64{
+		"EMP":               14,
+		"EMPNULLABLES":      14,
+		"EMPDEFAULTS":       14,
+		"EMP_B":             14,
+		"DEPT":              4,
+		"DEPT_NESTED":       4,
+		"BONUS":             0,
+		"SALGRADE":          5,
+		"EMP_ADDRESS":       26,
+		"PRODUCTS":          200,
+		"PRODUCTS_TEMPORAL": 200,
+		"SUPPLIERS":         10,
+	}
+
+	return salesSchema, salesStats
 }
 
 func MockZetaSql() (sql zetasql.ZetaSqlLocalServiceClient, cleanup func()) {
@@ -45,9 +194,20 @@ func MockZetaSql() (sql zetasql.ZetaSqlLocalServiceClient, cleanup func()) {
 	return
 }
 
-func catalog(tables ...*zetasql.SimpleTableProto) *zetasql.SimpleCatalogProto {
+func catalog(name string, tables ...*zetasql.SimpleTableProto) *zetasql.SimpleCatalogProto {
 	return &zetasql.SimpleCatalogProto{
+		Name:  &name,
 		Table: tables,
+		BuiltinFunctionOptions: &zetasql.ZetaSQLBuiltinFunctionOptionsProto{
+			IncludeFunctionIds: allFns(),
+		},
+	}
+}
+
+func parentCatalog(name string, catalogs ...*zetasql.SimpleCatalogProto) *zetasql.SimpleCatalogProto {
+	return &zetasql.SimpleCatalogProto{
+		Name:    &name,
+		Catalog: catalogs,
 		BuiltinFunctionOptions: &zetasql.ZetaSQLBuiltinFunctionOptionsProto{
 			IncludeFunctionIds: allFns(),
 		},

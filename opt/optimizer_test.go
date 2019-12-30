@@ -11,10 +11,12 @@ import (
 
 // Called by TestWithSql so we only launce ZetaSQL local service once
 func testOptimize(t *testing.T) {
+	var schema *zetasql.SimpleCatalogProto
+	schema, globalStats = zclient.AdventureWorks()
 	for _, tt := range optTests {
 		var req zetasql.AnalyzeRequest
 		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
-		req.SimpleCatalog = zclient.AdventureWorks()
+		req.SimpleCatalog = schema
 		resp, err := sql.Analyze(context.Background(), &req)
 		if err != nil {
 			panic(err)
