@@ -252,4 +252,11 @@ var optTests = []struct {
 					Project 2:$union_all2.a
 						TableFreeScan`,
 	},
+	{
+		query: `select 1 from (select *, rand() as random from customer) where customer_id < random and customer_id <> 0`,
+		expect: `Project 1:$query.$col1
+					Filter (ZetaSQL:$less (Cast customer.customer_id float64) $subquery1.random)
+						Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date (ZetaSQL:rand):$subquery1.random
+							SeqScan (ZetaSQL:$not_equal customer.customer_id 0) customer`,
+	},
 }

@@ -39,15 +39,13 @@ const (
 var globalStats map[string]int64
 
 func cardinality(table *zetasql.TableRefProto) int64 {
-	if globalStats == nil || table.Name == nil || globalStats[*table.Name] == 0 {
-		return 1000000
-	}
+	// Pseudo-tables corresponding to intermediate subqueries are assigned a cardinality of 0
 	return globalStats[*table.Name]
 }
 
 func columnUniqueCardinality(column *zetasql.ResolvedColumnProto) int64 {
-	// TODO
-	return 1000000
+	// Pseudo-tables corresponding to intermediate subqueries are assigned a cardinality of 0
+	return globalStats[*column.TableName]
 }
 
 func touchCopyCost(cost logicalProps, scope Scope) Cost {

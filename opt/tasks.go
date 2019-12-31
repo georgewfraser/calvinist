@@ -18,7 +18,10 @@ type optimizeGroup struct {
 
 func (t *optimizeGroup) perform(opt *Optimizer) {
 	g := opt.ss.groups[t.gid]
-	if g.lowerBound > g.upperBound || g.winner != nil {
+	if prune && g.lowerBound >= g.upperBound || g.winner != nil {
+		if verbose {
+			println("\tstop expanding", t.gid, "because lower bound", g.lowerBound, ">=", g.upperBound)
+		}
 		return
 	}
 	for _, mexpr := range g.logical {
@@ -185,11 +188,7 @@ func (t *exploreGroup) format(ss *sspace) string {
 }
 
 func (t *exploreGroup) explain(ss *sspace) string {
-	var s strings.Builder
-	s.WriteString(t.format(ss))
-	s.WriteString("\n")
-	ss.explain(ss.canonical(t.gid), 1, &s)
-	return s.String()
+	return t.format(ss)
 }
 
 type optimizeInputs struct {

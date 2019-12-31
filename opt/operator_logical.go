@@ -284,10 +284,19 @@ func (op LogicalGet) computeScope(inputs []Scope) Scope {
 func (op LogicalFilter) computeScope(inputs []Scope) Scope { return inputs[0] }
 func (op LogicalProject) computeScope(inputs []Scope) Scope {
 	columns := make([]*zetasql.ResolvedColumnProto, len(op.Exprs))
-	for i, sel := range op.Exprs {
-		columns[i] = sel.Column
+	for i, attr := range op.Exprs {
+		columns[i] = attr.Column
 	}
 	return makeScope(columns...)
+}
+func (op LogicalProject) addedColumns() Scope {
+	scope := make(Scope)
+	for _, attr := range op.Exprs {
+		if attr.Expr != nil {
+			scope.Add(attr.Column)
+		}
+	}
+	return scope
 }
 func (op LogicalJoin) computeScope(inputs []Scope) Scope {
 	return inputs[0].Union(inputs[1])

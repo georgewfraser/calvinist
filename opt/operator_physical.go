@@ -166,7 +166,7 @@ func (op Filter) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	return Cost(inputs[0].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy
 }
 func (op Project) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	return Cost(inputs[0].cardinality) * costTouchCopy
+	return Cost(output.cardinality) * costTouchCopy
 }
 func (op NestedLoop) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	left, right := inputs[0].cardinality, inputs[1].cardinality

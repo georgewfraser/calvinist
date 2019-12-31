@@ -27,6 +27,15 @@ func (s Scope) Contains(c *zetasql.ResolvedColumnProto) bool {
 	return has
 }
 
+func (s Scope) ContainsAny(that Scope) bool {
+	for _, c := range that {
+		if s.Contains(c) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s Scope) ContainsAll(that Scope) bool {
 	for _, c := range that {
 		if !s.Contains(c) {

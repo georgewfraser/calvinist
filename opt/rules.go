@@ -13,6 +13,7 @@ const (
 	rulePullFilterThroughSingleJoin
 	rulePullFilterThroughProject
 	rulePullFilterThroughAggregate
+	rulePushFilterThroughProject
 	ruleLogicalInnerJoinCommutivity
 	ruleLogicalInnerJoinAssociativity
 	// Implementation rules
@@ -41,6 +42,7 @@ var allRulesList = []rule{
 	rulePullFilterThroughSingleJoin,
 	rulePullFilterThroughProject,
 	rulePullFilterThroughAggregate,
+	rulePushFilterThroughProject,
 	ruleLogicalInnerJoinCommutivity,
 	ruleLogicalInnerJoinAssociativity,
 	ruleLogicalGetToTableFreeScan,
@@ -76,6 +78,7 @@ var rewriteRules = makeRuleMask(
 	rulePullFilterThroughSingleJoin,
 	rulePullFilterThroughProject,
 	rulePullFilterThroughAggregate,
+	rulePushFilterThroughProject,
 	ruleLogicalInnerJoinCommutivity,
 	ruleLogicalInnerJoinAssociativity,
 )
@@ -122,6 +125,8 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalProjectType, makePattern(LogicalFilterType, makePattern(LeafType)))
 	case rulePullFilterThroughAggregate:
 		return makePattern(LogicalAggregateType, makePattern(LogicalFilterType, makePattern(LeafType)))
+	case rulePushFilterThroughProject:
+		return makePattern(LogicalFilterType, makePattern(LogicalProjectType, makePattern(LeafType)))
 	case ruleLogicalInnerJoinCommutivity:
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalInnerJoinAssociativity:
@@ -215,6 +220,8 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return pullFilterThroughProject(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
 	case rulePullFilterThroughAggregate:
 		return pullFilterThroughAggregate(op.Op.(LogicalAggregate), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
+	case rulePushFilterThroughProject:
+		return pushFilterThroughProject(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalProject), op.Inputs[0].Inputs[0])
 	case ruleLogicalInnerJoinCommutivity:
 		return logicalInnerJoinCommutivity(op.Op.(LogicalJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalInnerJoinAssociativity:
@@ -374,6 +381,8 @@ func pullFilterThroughSingleJoin(join LogicalSingleJoin, scope Scope, filter Log
 
 func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, input OperatorExpr) (OperatorExpr, bool) {
 	corr, uncorr := splitCorrelatedPredicates(filter.Predicates, input)
+	// If there are no correlated predicates, pulling the filter upwards is pointless.
+	// (pulling filters upwards is generally a bad idea, we only want to do it when we're trying to decorrelate a subquery)
 	if len(corr) == 0 {
 		return OperatorExpr{}, false
 	}
@@ -405,6 +414,8 @@ func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, inpu
 
 func pullFilterThroughAggregate(agg LogicalAggregate, filter LogicalFilter, input OperatorExpr) (OperatorExpr, bool) {
 	corr, uncorr := splitCorrelatedPredicates(filter.Predicates, input)
+	// If there are no correlated predicates, pulling the filter upwards is pointless.
+	// (pulling filters upwards is generally a bad idea, we only want to do it when we're trying to decorrelate a subquery)
 	if len(corr) == 0 {
 		return OperatorExpr{}, false
 	}
@@ -445,6 +456,36 @@ func splitCorrelatedPredicates(predicates []ScalarExpr, input OperatorExpr) (cor
 			uncorr = append(uncorr, predicate)
 		} else {
 			corr = append(corr, predicate)
+		}
+	}
+	return
+}
+
+func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, input OperatorExpr) (OperatorExpr, bool) {
+	// Identify "stuck predicates" that depend on expressions in the projection.
+	// In principle, we could copy these expressions into the filter,
+	// but then we'd have to verify they are deterministic, have no effects, and account for their cost.
+	added := project.addedColumns()
+	free, stuck := splitFreePredicates(filter.Predicates, added)
+	if len(free) == 0 {
+		return OperatorExpr{}, false
+	}
+	// Create a new filter operation
+	result := makeExpr(LogicalFilter{free}, input.Scope, input)
+	result = makeExpr(project, input.Scope.Union(added), result)
+	// If there are stuck predicates, put them back on top
+	if len(stuck) > 0 {
+		result = makeExpr(LogicalFilter{stuck}, result.Scope, result)
+	}
+	return result, true
+}
+
+func splitFreePredicates(predicates []ScalarExpr, added Scope) (free, stuck []ScalarExpr) {
+	for _, p := range predicates {
+		if p.scope().ContainsAny(added) {
+			stuck = append(stuck, p)
+		} else {
+			free = append(free, p)
 		}
 	}
 	return
@@ -496,6 +537,8 @@ func (r rule) String() string {
 		return "PullFilterThroughProject"
 	case rulePullFilterThroughAggregate:
 		return "PullFilterThroughAggregate"
+	case rulePushFilterThroughProject:
+		return "PushFilterThroughProject"
 	case ruleLogicalInnerJoinCommutivity:
 		return "ReorderJoin"
 	case ruleLogicalInnerJoinAssociativity:
@@ -529,6 +572,6 @@ func (r rule) String() string {
 	case ruleLogicalSetOperationToSetOperation:
 		return "LogicalSetOperationToSetOperation"
 	default:
-		panic(r)
+		panic(int(r))
 	}
 }
