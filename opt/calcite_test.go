@@ -14,6 +14,9 @@ func testCalcite(t *testing.T) {
 	var schema *zetasql.SimpleCatalogProto
 	schema, globalStats = zclient.Calcite()
 	for _, tt := range calciteTests {
+		if tt.skip {
+			continue
+		}
 		var req zetasql.AnalyzeRequest
 		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
 		req.Options = zclient.DefaultAnalyzerOptions()
@@ -43,14 +46,25 @@ func testCalcite(t *testing.T) {
 
 // These tests are adapted from the Calcite project
 // https://github.com/apache/calcite/blob/87f8e34dcedd806a6ef64117caebb5a55f99e3d2/core/src/test/java/org/apache/calcite/test/RelOptRulesTest.java
-var calciteTests = []struct{ query, expect string }{
+var calciteTests = []struct {
+	query, expect string
+	skip          bool
+}{
 	{
 		query:  `select * from (select (case when sal > 1000 then null else false end) as caseCol from emp) where NOT(caseCol)`,
 		expect: ``,
+		// TODO not(case when sal > 1000 then null else false end) is always false or null, so the filter is a no-op
+		skip: true,
 	},
 	{
+
 		query:  `select sal from emp where case when (sal = 1000) then (case when sal = 1000 then null else 1 end is null) else (case when sal = 2000 then null else 1 end is null) end is true`,
 		expect: ``,
+		// TODO
+		//   case when (sal = 1000) then (case when sal = 1000 then null else 1 end is null) else (case when sal = 2000 then null else 1 end is null) end is true
+		// is the same as
+		//   case sal when 1000 then true when 2000 then true else false end
+		skip: true,
 	},
 	{
 		query:  `select sal from emp where case when sal = 1000 then null else 1 end is null OR case when sal = 2000 then null else 1 end is null`,
