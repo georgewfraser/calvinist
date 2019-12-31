@@ -69,13 +69,17 @@ var calciteTests = []struct {
 	{
 		query:  `select sal from emp where case when sal = 1000 then null else 1 end is null OR case when sal = 2000 then null else 1 end is null`,
 		expect: ``,
+		// TODO more scalar expression simplification
+		skip: true,
 	},
 	{
 		query:  `SELECT deptno, ename, CASE WHEN 1=2 THEN substr(ename, 1, cast(2 as int32)) ELSE NULL end from emp group by deptno, ename, case when 1=2 then substr(ename,1, cast(2 as int32)) else null end`,
 		expect: ``,
+		// TODO more scalar expression simplification
+		skip: true,
 	},
 	{
-		query:  `select * from dept union all select * from dept`,
+		query:  `select * from dept union distinct select * from dept`,
 		expect: ``,
 	},
 	{
@@ -379,39 +383,39 @@ var calciteTests = []struct {
 		expect: ``,
 	},
 	{
-		query:  `select * from emp where deptno = 10 union distinct select * from emp where deptno = 20 union distinct select * from emp where deptno = 30`,
+		query:  `select * from emp where deptno = 10 union distinct select * from emp where deptno = 20 select * from emp where deptno = 30`,
 		expect: ``,
 	},
 	{
-		query:  `select * from emp where deptno = 10 union all select * from emp where deptno = 20 union all select * from emp where deptno = 30`,
+		query:  `select * from emp where deptno = 10 union distinct select * from emp where deptno = 20 union all select * from emp where deptno = 30`,
 		expect: ``,
 	},
 	{
-		query:  `select * from emp where deptno = 10 union all select * from emp where deptno = 20 union all select * from emp where deptno = 30`,
+		query:  `select * from emp where deptno = 10 union all select * from emp where deptno = 20 union distinct select * from emp where deptno = 30`,
 		expect: ``,
 	},
 	{
-		query:  `select * from emp where deptno = 10 union all (select * from emp where deptno = 20 intersect all select * from emp where deptno = 30)`,
+		query:  `select * from emp where deptno = 10 union distinct select * from emp where deptno = 20 intersect distinct select * from emp where deptno = 30`,
 		expect: ``,
 	},
 	{
-		query:  `select * from emp where deptno = 10 intersect all select * from emp where deptno = 20 intersect all select * from emp where deptno = 30`,
+		query:  `select * from emp where deptno = 10 intersect distinct select * from emp where deptno = 20 intersect distinct select * from emp where deptno = 30`,
 		expect: ``,
 	},
 	{
-		query:  `select * from emp where deptno = 10 intersect all select * from emp where deptno = 20 intersect all select * from emp where deptno = 30`,
+		query:  `select * from emp where deptno = 10 intersect distinct select * from emp where deptno = 20 intersect distinct select * from emp where deptno = 30`,
 		expect: ``,
 	},
 	{
-		query:  `select * from emp where deptno = 10 intersect all select * from emp where deptno = 20 intersect all select * from emp where deptno = 30`,
+		query:  `select * from emp where deptno = 10 intersect distinct select * from emp where deptno = 20 intersect all select * from emp where deptno = 30`,
 		expect: ``,
 	},
 	{
-		query:  `select * from emp where deptno = 10 except all select * from emp where deptno = 20 except all select * from emp where deptno = 30`,
+		query:  `select * from emp where deptno = 10 except distinct select * from emp where deptno = 20 except distinct select * from emp where deptno = 30`,
 		expect: ``,
 	},
 	{
-		query:  `select * from emp where deptno = 10 except all select * from ( select * from emp where deptno = 20 except all select * from emp where deptno = 30)`,
+		query:  `select * from emp where deptno = 10 except distinct select * from ( select * from emp where deptno = 20 except distinct select * from emp where deptno = 30)`,
 		expect: ``,
 	},
 	{
