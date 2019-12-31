@@ -20,6 +20,7 @@ const (
 	LogicalAggregateType
 	LogicalLimitType
 	LogicalSortType
+	LogicalSetOperationType
 
 	TableFreeScanType
 	SeqScanType
@@ -34,6 +35,7 @@ const (
 	AggregateType
 	LimitType
 	SortType
+	SetOperationType
 )
 
 // IsPhysical indicates op is a physical operator.
@@ -41,11 +43,11 @@ func (op OperatorType) IsPhysical() bool {
 	switch op {
 	case LogicalGetType, LogicalFilterType, LogicalProjectType,
 		LogicalJoinType, LogicalSingleJoinType, LogicalMarkJoinType,
-		LogicalAggregateType, LogicalLimitType, LogicalSortType:
+		LogicalAggregateType, LogicalLimitType, LogicalSortType, LogicalSetOperationType:
 		return false
 	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType,
 		NestedLoopType, HashJoinType, RecursiveSingleJoinType, SingleJoinType, RecursiveMarkJoinType, MarkJoinType,
-		AggregateType, LimitType, SortType:
+		AggregateType, LimitType, SortType, SetOperationType:
 		return true
 	default:
 		panic(op)
@@ -74,6 +76,8 @@ func (op OperatorType) String() string {
 		return "LogicalLimitType"
 	case LogicalSortType:
 		return "LogicalSortType"
+	case LogicalSetOperationType:
+		return "LogicalSetOperationType"
 	case TableFreeScanType:
 		return "TableFreeScanType"
 	case SeqScanType:
@@ -100,6 +104,8 @@ func (op OperatorType) String() string {
 		return "LimitType"
 	case SortType:
 		return "SortType"
+	case SetOperationType:
+		return "SetOperationType"
 	default:
 		panic(op)
 	}
@@ -172,6 +178,7 @@ func (op OperatorExpr) explain(ss *sspace, indent int, s *strings.Builder) {
 	}
 }
 
+// TODO instead of explicitly passing in scope, using computeScope
 func makeExpr(op Operator, scope Scope, children ...OperatorExpr) OperatorExpr {
 	return OperatorExpr{op, scope, children}
 }

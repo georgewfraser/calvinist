@@ -61,10 +61,6 @@ var calciteTests = []struct{ query, expect string }{
 		expect: ``,
 	},
 	{
-		query:  `select count(*) over(partition by empno order by sal) as count1, count(*) over(partition by deptno order by sal) as count2, sum(deptno) over(partition by empno order by sal) as sum1, sum(deptno) over(partition by deptno order by sal) as sum2 from emp`,
-		expect: ``,
-	},
-	{
 		query:  `select * from dept union all select * from dept`,
 		expect: ``,
 	},
@@ -277,10 +273,6 @@ var calciteTests = []struct{ query, expect string }{
 		expect: ``,
 	},
 	{
-		query:  `select job, sum(sal + 100) over (partition by deptno) from (select * from emp e1 union all select * from emp e2)`,
-		expect: ``,
-	},
-	{
 		query:  `SELECT e1.empno FROM emp e1 where exists (select empno, deptno from dept d2 where e1.deptno = d2.deptno)`,
 		expect: ``,
 	},
@@ -334,18 +326,6 @@ var calciteTests = []struct{ query, expect string }{
 	},
 	{
 		query:  `select count(*), case when e.sal < 11 then -1 * e.sal else e.sal end from emp e full outer join bonus b on e.ename = b.ename group by case when e.sal < 11 then -1 * e.sal else e.sal end`,
-		expect: ``,
-	},
-	{
-		query:  `select e.sal + b.comm, count(e.empno) over (partition by e.deptno) from emp e join bonus b on e.ename = b.ename and e.deptno = 10`,
-		expect: ``,
-	},
-	{
-		query:  `select e.sal + b.comm, count(b.sal) over (partition by b.job) from emp e join bonus b on e.ename = b.ename and e.deptno = 10`,
-		expect: ``,
-	},
-	{
-		query:  `select e.sal + b.comm, sum(b.sal + b.sal + 100) over (partition by b.job) from emp e join bonus b on e.ename = b.ename and e.deptno = 10`,
 		expect: ``,
 	},
 	{
@@ -561,14 +541,6 @@ var calciteTests = []struct{ query, expect string }{
 		expect: ``,
 	},
 	{
-		query:  `insert into EMPNULLABLES(EMPNO, ENAME, JOB) (select 0, 'null', NULL)`,
-		expect: ``,
-	},
-	{
-		query:  `select col1, col2, col3 from ( select empno, sum(100) over (partition by deptno, sal order by sal) as col1, sum(100) over (partition by sal order by deptno) as col2, sum(sal) over (partition by deptno order by sal) as col3 from emp where sal = 5000)`,
-		expect: ``,
-	},
-	{
 		query:  `select * from ( select * from emp where false) as e join dept as d on e.deptno = d.deptno`,
 		expect: ``,
 	},
@@ -610,10 +582,6 @@ var calciteTests = []struct{ query, expect string }{
 	},
 	{
 		query:  `select case when empno = 1 then 1 when 1 IS NOT NULL then 2 else null end as qx from emp`,
-		expect: ``,
-	},
-	{
-		query:  `insert into dept(deptno, name) select empno, cast(job as string) from empnullables`,
 		expect: ``,
 	},
 	{
@@ -761,51 +729,11 @@ var calciteTests = []struct{ query, expect string }{
 		expect: ``,
 	},
 	{
-		query:  `select count(empno) over(), deptno from emp`,
-		expect: ``,
-	},
-	{
-		query:  `select col1, col2 from ( select empno, sum(100) over (partition by deptno order by sal) as col1, sum(1000) over(partition by deptno order by sal) as col2 from emp)`,
-		expect: ``,
-	},
-	{
 		query:  `select job, empno, sal, sum(sal) as s from emp where empno = 10 group by job, empno, sal`,
 		expect: ``,
 	},
 	{
 		query:  `select ename, sal from (select '1', ename, sal from emp where ename = 'John') subq group by ename, sal`,
-		expect: ``,
-	},
-	{
-		query:  `select e1.ename, r from ( select ename, rank() over(partition by deptno order by sal) as r from emp) e1 where r < 2`,
-		expect: ``,
-	},
-	{
-		query:  `select e1.ename, r from ( select ename, rank() over(partition by deptno order by sal) + 1 as r from emp) e1 where r < 2`,
-		expect: ``,
-	},
-	{
-		query:  `select sum(deptno) over(partition by deptno order by sal) as sum1, sum(deptno + sal) over(partition by deptno order by sal) as sum2 from emp`,
-		expect: ``,
-	},
-	{
-		query:  `select count(*) over (w), count(*) over w from emp window w as (partition by empno order by empno)`,
-		expect: ``,
-	},
-	{
-		query:  `select empno, deptno, w_count from ( select empno, deptno, count(empno) over (w) w_count from emp window w as (partition by deptno order by empno) ) sub_query where w_count is null`,
-		expect: ``,
-	},
-	{
-		query:  `select empno, deptno, w_count from ( select empno, deptno, count(empno) over (ROWS BETWEEN 10 PRECEDING AND 1 PRECEDING) w_count from emp ) sub_query where w_count is null`,
-		expect: ``,
-	},
-	{
-		query:  `SELECT avg(sum(sal) + 2 * min(empno) + 3 * avg(empno)) over (partition by deptno) from emp group by deptno`,
-		expect: ``,
-	},
-	{
-		query:  `SELECT min(empno), sum(sal), sum(sum(sal)) over (partition by min(empno) order by sum(sal)) from emp group by deptno`,
 		expect: ``,
 	},
 	{

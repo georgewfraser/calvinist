@@ -244,4 +244,12 @@ var optTests = []struct {
 						SeqScan customer
 						SeqScan (ZetaSQL:$equal store.store_id 1) store`,
 	},
+	{
+		query: `select 1 as a union all select 2 as a`,
+		expect: `SetOperation Union All
+					Project 1:$union_all1.a
+						TableFreeScan
+					Project 2:$union_all2.a
+						TableFreeScan`,
+	},
 }

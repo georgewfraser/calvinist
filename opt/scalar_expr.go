@@ -17,6 +17,7 @@ const (
 	ColumnType
 	CallFnType
 	CallAggregateFnType
+	CastType
 )
 
 type ScalarExpr interface {
@@ -47,10 +48,16 @@ type CallAggregateFn struct {
 	// TODO distinct, having {max/min}, order by, limit
 }
 
+type Cast struct {
+	Value ScalarExpr
+	Type  reflect.Type
+}
+
 func (Literal) exprNode()         {}
 func (Column) exprNode()          {}
 func (CallFn) exprNode()          {}
 func (CallAggregateFn) exprNode() {}
+func (Cast) exprNode()            {}
 
 func (e Literal) scope() Scope {
 	return emptyScope
@@ -64,9 +71,13 @@ func (e CallFn) scope() Scope {
 func (e CallAggregateFn) scope() Scope {
 	return unionScope(e.Args)
 }
+func (e Cast) scope() Scope {
+	return e.Value.scope()
+}
 
 func (e Literal) hash(h hash.Hash32) {
 	h.Write([]byte(fmt.Sprintf("%v", e.Value)))
+	h.Write([]byte(fmt.Sprintf("%v", e.Type)))
 }
 func (e Column) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, *e.Column.ColumnId)
@@ -83,10 +94,14 @@ func (e CallAggregateFn) hash(h hash.Hash32) {
 		a.hash(h)
 	}
 }
+func (e Cast) hash(h hash.Hash32) {
+	e.Value.hash(h)
+	h.Write([]byte(fmt.Sprintf("%v", e.Type)))
+}
 
 func (e Literal) equal(that ScalarExpr) bool {
 	if that, ok := that.(Literal); ok {
-		return reflect.DeepEqual(e.Value, that.Value)
+		return reflect.DeepEqual(e.Value, that.Value) && reflect.DeepEqual(e.Type, that.Type)
 	}
 	return false
 }
@@ -130,6 +145,12 @@ func (e CallAggregateFn) equal(that ScalarExpr) bool {
 	}
 	return false
 }
+func (e Cast) equal(that ScalarExpr) bool {
+	if that, ok := that.(Cast); ok {
+		return e.Value.equal(that.Value) && reflect.DeepEqual(e.Type, that.Type)
+	}
+	return false
+}
 
 func (e Literal) String() string { return fmt.Sprintf("%#v", e.Value) }
 func (e Column) String() string  { return fmt.Sprintf("%s.%s", *e.Column.TableName, *e.Column.Name) }
@@ -152,6 +173,15 @@ func (e CallAggregateFn) String() string {
 		s.WriteRune(' ')
 		s.WriteString(a.String())
 	}
+	s.WriteRune(')')
+	return s.String()
+}
+func (e Cast) String() string {
+	var s strings.Builder
+	s.WriteString("(Cast ")
+	s.WriteString(e.Value.String())
+	s.WriteRune(' ')
+	s.WriteString(e.Type.Name())
 	s.WriteRune(')')
 	return s.String()
 }

@@ -1,6 +1,7 @@
 package opt
 
 import (
+	"encoding/binary"
 	"fmt"
 	"hash"
 	"math"
@@ -100,6 +101,11 @@ type Sort struct {
 	LogicalSort
 }
 
+// SetOperation is the canonical implementation of LogicalSetOperation
+type SetOperation struct {
+	LogicalSetOperation
+}
+
 func (Leaf) operatorNode()                {}
 func (TableFreeScan) operatorNode()       {}
 func (SeqScan) operatorNode()             {}
@@ -114,6 +120,7 @@ func (MarkJoin) operatorNode()            {}
 func (Aggregate) operatorNode()           {}
 func (Limit) operatorNode()               {}
 func (Sort) operatorNode()                {}
+func (SetOperation) operatorNode()        {}
 
 func (Leaf) Type() OperatorType                { return LeafType }
 func (TableFreeScan) Type() OperatorType       { return TableFreeScanType }
@@ -129,6 +136,7 @@ func (MarkJoin) Type() OperatorType            { return MarkJoinType }
 func (Aggregate) Type() OperatorType           { return AggregateType }
 func (Limit) Type() OperatorType               { return LimitType }
 func (Sort) Type() OperatorType                { return SortType }
+func (SetOperation) Type() OperatorType        { return SetOperationType }
 
 func (op Leaf) logicalProps(inputs []logicalProps) logicalProps                { panic("leaf") }
 func (op TableFreeScan) logicalProps(inputs []logicalProps) logicalProps       { panic("physical") }
@@ -144,6 +152,7 @@ func (op MarkJoin) logicalProps(inputs []logicalProps) logicalProps            {
 func (op Aggregate) logicalProps(inputs []logicalProps) logicalProps           { panic("physical") }
 func (op Limit) logicalProps(inputs []logicalProps) logicalProps               { panic("physical") }
 func (op Sort) logicalProps(inputs []logicalProps) logicalProps                { panic("physical") }
+func (op SetOperation) logicalProps(inputs []logicalProps) logicalProps        { panic("physical") }
 
 func (Leaf) physicalCost(output logicalProps, inputs []logicalProps) Cost { panic("leaf") }
 func (op TableFreeScan) physicalCost(output logicalProps, inputs []logicalProps) Cost {
@@ -206,6 +215,9 @@ func (op Sort) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	log := 2 * card * math.Log2(card)
 	return Cost(log) * costCPUCompMove
 }
+func (op SetOperation) physicalCost(output logicalProps, inputs []logicalProps) Cost {
+	return Cost(output.cardinality) * costTouchCopy
+}
 
 func (Leaf) computeScope([]Scope) Scope                { panic("leaf") }
 func (TableFreeScan) computeScope([]Scope) Scope       { panic("physical") }
@@ -221,6 +233,7 @@ func (MarkJoin) computeScope([]Scope) Scope            { panic("physical") }
 func (Aggregate) computeScope([]Scope) Scope           { panic("physical") }
 func (Limit) computeScope([]Scope) Scope               { panic("physical") }
 func (Sort) computeScope([]Scope) Scope                { panic("physical") }
+func (SetOperation) computeScope([]Scope) Scope        { panic("physical") }
 
 func (Leaf) hash(hash.Hash32)                { panic("leaf") }
 func (TableFreeScan) hash(hash.Hash32)       { panic("physical") }
@@ -236,6 +249,7 @@ func (MarkJoin) hash(hash.Hash32)            { panic("physical") }
 func (Aggregate) hash(hash.Hash32)           { panic("physical") }
 func (Limit) hash(hash.Hash32)               { panic("physical") }
 func (Sort) hash(hash.Hash32)                { panic("physical") }
+func (SetOperation) hash(hash.Hash32)        { panic("physical") }
 
 func (Leaf) equal(Operator) bool                { panic("leaf") }
 func (TableFreeScan) equal(Operator) bool       { panic("physical") }
@@ -251,6 +265,7 @@ func (MarkJoin) equal(Operator) bool            { panic("physical") }
 func (Aggregate) equal(Operator) bool           { panic("physical") }
 func (Limit) equal(Operator) bool               { panic("physical") }
 func (Sort) equal(Operator) bool                { panic("physical") }
+func (SetOperation) equal(Operator) bool        { panic("physical") }
 
 func (op Leaf) String() string {
 	return fmt.Sprintf("Leaf %d", op.gid)
@@ -320,6 +335,10 @@ func (op Aggregate) String() string {
 }
 func (op Limit) String() string { return fmt.Sprintf("Limit %s", argsOnly(op.LogicalLimit.String())) }
 func (op Sort) String() string  { return fmt.Sprintf("Sort %s", argsOnly(op.LogicalSort.String())) }
+func (op SetOperation) String() string {
+	return fmt.Sprintf("SetOperation %s", argsOnly(op.LogicalSetOperation.String()))
+}
+
 func argsOnly(s string) string {
 	i := strings.IndexRune(s, ' ')
 	if i == -1 {
@@ -333,8 +352,13 @@ func hashPredicates(ps []ScalarExpr, h hash.Hash32) {
 		p.hash(h)
 	}
 }
-func hashProjects(ps []Attr, h hash.Hash32) {
+func hashAttrs(ps []Attr, h hash.Hash32) {
 	for _, p := range ps {
 		p.hash(h)
+	}
+}
+func hashColumns(cs []*zetasql.ResolvedColumnProto, h hash.Hash32) {
+	for _, c := range cs {
+		binary.Write(h, binary.LittleEndian, *c.ColumnId)
 	}
 }

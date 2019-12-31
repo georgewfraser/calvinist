@@ -29,6 +29,7 @@ const (
 	ruleLogicalAggregateToAggregateType
 	ruleLogicalLimitToLimitType
 	ruleLogicalSortToSortType
+	ruleLogicalSetOperationToSetOperation
 )
 
 var allRulesList = []rule{
@@ -55,6 +56,7 @@ var allRulesList = []rule{
 	ruleLogicalAggregateToAggregateType,
 	ruleLogicalLimitToLimitType,
 	ruleLogicalSortToSortType,
+	ruleLogicalSetOperationToSetOperation,
 }
 
 func makeRuleMask(rs ...rule) ruleMask {
@@ -92,6 +94,7 @@ var implementationRules = makeRuleMask(
 	ruleLogicalAggregateToAggregateType,
 	ruleLogicalLimitToLimitType,
 	ruleLogicalSortToSortType,
+	ruleLogicalSetOperationToSetOperation,
 )
 
 var allRules = rewriteRules | implementationRules
@@ -147,6 +150,8 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalLimitType, makePattern(LeafType))
 	case ruleLogicalSortToSortType:
 		return makePattern(LogicalSortType, makePattern(LeafType))
+	case ruleLogicalSetOperationToSetOperation:
+		return makePattern(LogicalSetOperationType, makePattern(LeafType), makePattern(LeafType))
 	default:
 		panic(r)
 	}
@@ -243,6 +248,8 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return OperatorExpr{Limit{op.Op.(LogicalLimit)}, op.Scope, op.Inputs}, true
 	case ruleLogicalSortToSortType:
 		return OperatorExpr{Sort{op.Op.(LogicalSort)}, op.Scope, op.Inputs}, true
+	case ruleLogicalSetOperationToSetOperation:
+		return OperatorExpr{SetOperation{op.Op.(LogicalSetOperation)}, op.Scope, op.Inputs}, true
 	default:
 		panic(r)
 	}
@@ -519,6 +526,8 @@ func (r rule) String() string {
 		return "LogicalLimitToLimit"
 	case ruleLogicalSortToSortType:
 		return "LogicalSortToSort"
+	case ruleLogicalSetOperationToSetOperation:
+		return "LogicalSetOperationToSetOperation"
 	default:
 		panic(r)
 	}

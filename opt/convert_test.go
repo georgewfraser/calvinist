@@ -230,4 +230,25 @@ var convertTests = []struct{ query, expect string }{
 									LogicalGet customer
 							LogicalGet person`,
 	},
+	{
+		query: `select 1 as a, 2 as b union all select 4 as b, 3 as a union all select 5 as a, 6 as b`,
+		expect: `LogicalSetOperation Union All
+					LogicalProject 1:$union_all1.a 2:$union_all1.b
+						LogicalGet
+					LogicalSetOperation Union All
+						LogicalProject 4:$union_all2.b 3:$union_all2.a
+							LogicalGet
+						LogicalProject 5:$union_all3.a 6:$union_all3.b
+							LogicalGet`,
+	},
+	{
+		query: `select cast(customer_id as string) from customer`,
+		expect: `LogicalProject (Cast customer.customer_id string):$query.$col1
+					LogicalGet customer`,
+	},
+	{
+		query: `select cast(0 as numeric) as bignum`,
+		expect: `LogicalProject 0:$query.bignum
+					LogicalGet`,
+	},
 }

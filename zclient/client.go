@@ -225,14 +225,7 @@ func parentCatalog(name string, catalogs ...*zetasql.SimpleCatalogProto) *zetasq
 }
 
 func allFeatures() []zetasql.LanguageFeature {
-	// var features []zetasql.LanguageFeature
-	// for id := range zetasql.LanguageFeature_name {
-	// 	features = append(features, zetasql.LanguageFeature(id))
-	// }
-	// return features
 	return []zetasql.LanguageFeature{
-		zetasql.LanguageFeature_FEATURE_ANALYTIC_FUNCTIONS,
-		zetasql.LanguageFeature_FEATURE_TABLESAMPLE,
 		zetasql.LanguageFeature_FEATURE_DISALLOW_GROUP_BY_FLOAT,
 		zetasql.LanguageFeature_FEATURE_TIMESTAMP_NANOS,
 		zetasql.LanguageFeature_FEATURE_DML_UPDATE_WITH_JOIN,
@@ -273,7 +266,6 @@ func allFeatures() []zetasql.LanguageFeature {
 		zetasql.LanguageFeature_FEATURE_V_1_1_ARRAY_EQUALITY,
 		zetasql.LanguageFeature_FEATURE_V_1_1_LIMIT_IN_AGGREGATE,
 		zetasql.LanguageFeature_FEATURE_V_1_1_HAVING_IN_AGGREGATE,
-		zetasql.LanguageFeature_FEATURE_V_1_1_NULL_HANDLING_MODIFIER_IN_ANALYTIC,
 		zetasql.LanguageFeature_FEATURE_V_1_1_NULL_HANDLING_MODIFIER_IN_AGGREGATE,
 		zetasql.LanguageFeature_FEATURE_V_1_1_FOR_SYSTEM_TIME_AS_OF,
 		zetasql.LanguageFeature_FEATURE_V_1_2_CIVIL_TIME,

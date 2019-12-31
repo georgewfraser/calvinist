@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"hash"
+	"math"
 	"reflect"
 	"strings"
 
@@ -117,30 +118,58 @@ type LogicalSort struct {
 	Order []OrderBy
 }
 
+type LogicalSetOperation struct {
+	Operation SetOp
+	Distinct  bool
+}
+
+type SetOp int
+
+const (
+	UnionOperation SetOp = iota
+	IntersectOperation
+	ExceptOperation
+)
+
+func (op SetOp) String() string {
+	switch op {
+	case UnionOperation:
+		return "Union"
+	case IntersectOperation:
+		return "Intersect"
+	case ExceptOperation:
+		return "Except"
+	default:
+		panic(op)
+	}
+}
+
 type OrderBy struct {
 	Column *zetasql.ResolvedColumnProto
 	Desc   bool
 }
 
-func (LogicalGet) operatorNode()        {}
-func (LogicalFilter) operatorNode()     {}
-func (LogicalProject) operatorNode()    {}
-func (LogicalJoin) operatorNode()       {}
-func (LogicalSingleJoin) operatorNode() {}
-func (LogicalMarkJoin) operatorNode()   {}
-func (LogicalAggregate) operatorNode()  {}
-func (LogicalLimit) operatorNode()      {}
-func (LogicalSort) operatorNode()       {}
+func (LogicalGet) operatorNode()          {}
+func (LogicalFilter) operatorNode()       {}
+func (LogicalProject) operatorNode()      {}
+func (LogicalJoin) operatorNode()         {}
+func (LogicalSingleJoin) operatorNode()   {}
+func (LogicalMarkJoin) operatorNode()     {}
+func (LogicalAggregate) operatorNode()    {}
+func (LogicalLimit) operatorNode()        {}
+func (LogicalSort) operatorNode()         {}
+func (LogicalSetOperation) operatorNode() {}
 
-func (LogicalGet) Type() OperatorType        { return LogicalGetType }
-func (LogicalFilter) Type() OperatorType     { return LogicalFilterType }
-func (LogicalProject) Type() OperatorType    { return LogicalProjectType }
-func (LogicalJoin) Type() OperatorType       { return LogicalJoinType }
-func (LogicalSingleJoin) Type() OperatorType { return LogicalSingleJoinType }
-func (LogicalMarkJoin) Type() OperatorType   { return LogicalMarkJoinType }
-func (LogicalAggregate) Type() OperatorType  { return LogicalAggregateType }
-func (LogicalLimit) Type() OperatorType      { return LogicalLimitType }
-func (LogicalSort) Type() OperatorType       { return LogicalSortType }
+func (LogicalGet) Type() OperatorType          { return LogicalGetType }
+func (LogicalFilter) Type() OperatorType       { return LogicalFilterType }
+func (LogicalProject) Type() OperatorType      { return LogicalProjectType }
+func (LogicalJoin) Type() OperatorType         { return LogicalJoinType }
+func (LogicalSingleJoin) Type() OperatorType   { return LogicalSingleJoinType }
+func (LogicalMarkJoin) Type() OperatorType     { return LogicalMarkJoinType }
+func (LogicalAggregate) Type() OperatorType    { return LogicalAggregateType }
+func (LogicalLimit) Type() OperatorType        { return LogicalLimitType }
+func (LogicalSort) Type() OperatorType         { return LogicalSortType }
+func (LogicalSetOperation) Type() OperatorType { return LogicalSetOperationType }
 
 func (op LogicalGet) logicalProps(inputs []logicalProps) logicalProps {
 	if op.Table == nil {
@@ -206,6 +235,28 @@ func (op LogicalSort) logicalProps(inputs []logicalProps) logicalProps {
 	cardinality := inputs[0].cardinality
 	return logicalProps{cardinality}
 }
+func (op LogicalSetOperation) logicalProps(inputs []logicalProps) logicalProps {
+	switch op.Operation {
+	case UnionOperation:
+		var sum int64
+		for _, input := range inputs {
+			sum += input.cardinality
+		}
+		return logicalProps{sum}
+	case IntersectOperation:
+		var min int64 = math.MaxInt64
+		for _, input := range inputs {
+			if input.cardinality < min {
+				min = input.cardinality
+			}
+		}
+		return logicalProps{min}
+	case ExceptOperation:
+		return logicalProps{inputs[0].cardinality / 2} // TODO
+	default:
+		panic(op.Operation)
+	}
+}
 
 func (LogicalGet) physicalCost(output logicalProps, inputs []logicalProps) Cost     { panic("logical") }
 func (LogicalFilter) physicalCost(output logicalProps, inputs []logicalProps) Cost  { panic("logical") }
@@ -220,6 +271,9 @@ func (LogicalAggregate) physicalCost(output logicalProps, inputs []logicalProps)
 }
 func (LogicalLimit) physicalCost(output logicalProps, inputs []logicalProps) Cost { panic("logical") }
 func (LogicalSort) physicalCost(output logicalProps, inputs []logicalProps) Cost  { panic("logical") }
+func (LogicalSetOperation) physicalCost(output logicalProps, inputs []logicalProps) Cost {
+	panic("logical")
+}
 
 func (op LogicalGet) computeScope(inputs []Scope) Scope {
 	if op.Table == nil {
@@ -255,8 +309,9 @@ func (op LogicalAggregate) computeScope(inputs []Scope) Scope {
 	}
 	return makeScope(columns...)
 }
-func (op LogicalLimit) computeScope(inputs []Scope) Scope { return inputs[0] }
-func (op LogicalSort) computeScope(inputs []Scope) Scope  { return inputs[0] }
+func (op LogicalLimit) computeScope(inputs []Scope) Scope        { return inputs[0] }
+func (op LogicalSort) computeScope(inputs []Scope) Scope         { return inputs[0] }
+func (op LogicalSetOperation) computeScope(inputs []Scope) Scope { return inputs[0] }
 
 func (op LogicalGet) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
@@ -296,8 +351,8 @@ func (op LogicalMarkJoin) hash(h hash.Hash32) {
 }
 func (op LogicalAggregate) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
-	hashProjects(op.GroupBy, h)
-	hashProjects(op.Aggregate, h)
+	hashAttrs(op.GroupBy, h)
+	hashAttrs(op.Aggregate, h)
 }
 func (op LogicalLimit) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
@@ -309,6 +364,11 @@ func (op LogicalSort) hash(h hash.Hash32) {
 	for _, o := range op.Order {
 		o.hash(h)
 	}
+}
+func (op LogicalSetOperation) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+	binary.Write(h, binary.LittleEndian, op.Operation)
+	binary.Write(h, binary.LittleEndian, op.Distinct)
 }
 func (op OrderBy) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, *op.Column.ColumnId)
@@ -407,6 +467,18 @@ func (op LogicalSort) equal(that Operator) bool {
 	}
 	return false
 }
+func (op LogicalSetOperation) equal(that Operator) bool {
+	if that, ok := that.(LogicalSetOperation); ok {
+		if op.Operation != that.Operation {
+			return false
+		}
+		if op.Distinct != that.Distinct {
+			return false
+		}
+		return true
+	}
+	return false
+}
 func (op OrderBy) equal(that OrderBy) bool {
 	return *op.Column.ColumnId == *that.Column.ColumnId && op.Desc == that.Desc
 }
@@ -474,6 +546,18 @@ func (op LogicalSort) String() string {
 		s.WriteString(*o.Column.TableName)
 		s.WriteRune('.')
 		s.WriteString(*o.Column.Name)
+	}
+	return s.String()
+}
+func (op LogicalSetOperation) String() string {
+	var s strings.Builder
+	s.WriteString(reflect.TypeOf(op).Name())
+	s.WriteRune(' ')
+	s.WriteString(op.Operation.String())
+	if op.Distinct {
+		s.WriteString(" Distinct")
+	} else {
+		s.WriteString(" All")
 	}
 	return s.String()
 }

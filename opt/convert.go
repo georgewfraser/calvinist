@@ -1,6 +1,7 @@
 package opt
 
 import (
+	"math/big"
 	"reflect"
 	"time"
 
@@ -71,6 +72,7 @@ func (conv *Converter) convertAnyResolvedScan(q *zetasql.AnyResolvedScanProto) O
 	case *zetasql.AnyResolvedScanProto_ResolvedFilterScanNode:
 		return conv.convertFilter(node.ResolvedFilterScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedSetOperationScanNode:
+		return conv.convertSetOperation(node.ResolvedSetOperationScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedOrderByScanNode:
 		return conv.convertOrderBy(node.ResolvedOrderByScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedLimitOffsetScanNode:
@@ -156,6 +158,33 @@ func (conv *Converter) convertPredicate(predicate *zetasql.AnyResolvedExprProto,
 		and[i] = conv.convertExpr(e, outer)
 	}
 	return and
+}
+
+func (conv *Converter) convertSetOperation(q *zetasql.ResolvedSetOperationScanProto) OperatorExpr {
+	var operation SetOp
+	var distinct bool
+	switch *q.OpType {
+	case zetasql.ResolvedSetOperationScanEnums_UNION_ALL:
+		operation, distinct = UnionOperation, false
+	case zetasql.ResolvedSetOperationScanEnums_UNION_DISTINCT:
+		operation, distinct = UnionOperation, true
+	case zetasql.ResolvedSetOperationScanEnums_INTERSECT_ALL:
+		operation, distinct = IntersectOperation, false
+	case zetasql.ResolvedSetOperationScanEnums_INTERSECT_DISTINCT:
+		operation, distinct = IntersectOperation, true
+	case zetasql.ResolvedSetOperationScanEnums_EXCEPT_ALL:
+		operation, distinct = ExceptOperation, false
+	case zetasql.ResolvedSetOperationScanEnums_EXCEPT_DISTINCT:
+		operation, distinct = ExceptOperation, true
+	}
+	op := LogicalSetOperation{operation, distinct}
+	scope := makeScope(q.Parent.ColumnList...)
+	right := conv.convertAnyResolvedScan(q.InputItemList[len(q.InputItemList)-1].Scan)
+	for i := len(q.InputItemList) - 2; i >= 0; i-- {
+		left := conv.convertAnyResolvedScan(q.InputItemList[i].Scan)
+		right = makeExpr(op, scope, left, right)
+	}
+	return right
 }
 
 func (conv *Converter) convertOrderBy(q *zetasql.ResolvedOrderByScanProto) OperatorExpr {
@@ -263,6 +292,7 @@ func (conv *Converter) convertExpr(e *zetasql.AnyResolvedExprProto, outer *Opera
 	case *zetasql.AnyResolvedExprProto_ResolvedFunctionCallBaseNode:
 		return conv.convertFunctionCall(node.ResolvedFunctionCallBaseNode, outer)
 	case *zetasql.AnyResolvedExprProto_ResolvedCastNode:
+		return conv.convertCast(node.ResolvedCastNode, outer)
 	case *zetasql.AnyResolvedExprProto_ResolvedMakeStructNode:
 	case *zetasql.AnyResolvedExprProto_ResolvedMakeProtoNode:
 	case *zetasql.AnyResolvedExprProto_ResolvedGetStructFieldNode:
@@ -306,6 +336,7 @@ func goType(t *zetasql.TypeProto) reflect.Type {
 	case zetasql.TypeKind_TYPE_TIMESTAMP:
 		return reflect.TypeOf(time.Unix(0, 0))
 	case zetasql.TypeKind_TYPE_ENUM:
+		return reflect.TypeOf(int32(0))
 	case zetasql.TypeKind_TYPE_ARRAY:
 	case zetasql.TypeKind_TYPE_STRUCT:
 	case zetasql.TypeKind_TYPE_PROTO:
@@ -313,6 +344,7 @@ func goType(t *zetasql.TypeProto) reflect.Type {
 	case zetasql.TypeKind_TYPE_DATETIME:
 	case zetasql.TypeKind_TYPE_GEOGRAPHY:
 	case zetasql.TypeKind_TYPE_NUMERIC:
+		return reflect.TypeOf(big.NewFloat(0))
 	}
 	panic(t.TypeKind)
 }
@@ -342,6 +374,7 @@ func goValue(e *zetasql.ValueProto) interface{} {
 		return node.BytesValue
 	case *zetasql.ValueProto_DateValue:
 	case *zetasql.ValueProto_EnumValue:
+		return node.EnumValue
 	case *zetasql.ValueProto_ArrayValue:
 	case *zetasql.ValueProto_StructValue:
 	case *zetasql.ValueProto_ProtoValue:
@@ -352,6 +385,13 @@ func goValue(e *zetasql.ValueProto) interface{} {
 	case *zetasql.ValueProto_TimeValue:
 	case *zetasql.ValueProto_GeographyValue:
 	case *zetasql.ValueProto_NumericValue:
+		// TODO actually decode the value
+		// NUMERIC values are written as integers in two's complement form. The
+		// original numeric value is scaled by 10^9 to get the integer. The scaled
+		// integer is written in little endian mode with the repeating most
+		// significant bytes suppressed. The most significant bit of the most
+		// significant byte in the written sequence of bytes represents the sign.
+		return big.NewFloat(0)
 	}
 	panic(e.Value)
 }
@@ -382,6 +422,10 @@ func (conv *Converter) convertNonScalarFunctionCall(e *zetasql.AnyResolvedNonSca
 func (conv *Converter) convertAggregateFunctionCall(e *zetasql.ResolvedAggregateFunctionCallProto, outer *OperatorExpr) ScalarExpr {
 	// TODO distinct, having {max/min}, order by, limit
 	return CallAggregateFn{*e.Parent.Parent.Function.Name, conv.convertExprList(e.Parent.Parent.ArgumentList, outer)}
+}
+
+func (conv *Converter) convertCast(e *zetasql.ResolvedCastProto, outer *OperatorExpr) ScalarExpr {
+	return Cast{conv.convertExpr(e.Expr, outer), goType(e.Parent.Type)}
 }
 
 func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto, outer *OperatorExpr) ScalarExpr {
