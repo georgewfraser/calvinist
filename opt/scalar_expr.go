@@ -29,6 +29,7 @@ type ScalarExpr interface {
 
 type Literal struct {
 	Value interface{}
+	Type  reflect.Type
 }
 
 type Column struct {

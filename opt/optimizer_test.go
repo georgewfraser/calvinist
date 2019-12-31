@@ -16,6 +16,7 @@ func testOptimize(t *testing.T) {
 	for _, tt := range optTests {
 		var req zetasql.AnalyzeRequest
 		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
+		req.Options = zclient.DefaultAnalyzerOptions()
 		req.SimpleCatalog = schema
 		resp, err := sql.Analyze(context.Background(), &req)
 		if err != nil {

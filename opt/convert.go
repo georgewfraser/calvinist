@@ -2,6 +2,7 @@ package opt
 
 import (
 	"reflect"
+	"time"
 
 	"github.com/georgewfraser/calvinist/zetasql"
 )
@@ -50,7 +51,7 @@ func (conv *Converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) Oper
 	case *zetasql.AnyResolvedStatementProto_ResolvedExecuteImmediateStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedAssignmentStmtNode:
 	}
-	panic(reflect.TypeOf(q.Node))
+	panic(q.Node)
 }
 
 func (conv *Converter) convertQueryStmt(q *zetasql.ResolvedQueryStmtProto) OperatorExpr {
@@ -89,7 +90,7 @@ func (conv *Converter) convertAnyResolvedScan(q *zetasql.AnyResolvedScanProto) O
 		cast := pick.(*zetasql.AnyResolvedAggregateScanBaseProto_ResolvedAggregateScanNode)
 		return conv.convertAggregate(cast.ResolvedAggregateScanNode)
 	}
-	panic(reflect.TypeOf(q.Node))
+	panic(q.Node)
 }
 
 func (conv *Converter) convertSingleRow(q *zetasql.ResolvedSingleRowScanProto) OperatorExpr {
@@ -201,7 +202,7 @@ func (conv *Converter) convertLimitOffset(q *zetasql.ResolvedLimitOffsetScanProt
 	limit := conv.convertExpr(q.Limit, &input)
 	offset := conv.convertExpr(q.Offset, &input)
 	if offset == nil {
-		offset = Literal{0}
+		offset = Literal{0, reflect.TypeOf(int64(0))}
 	}
 	return makeExpr(LogicalLimit{limit, offset}, makeScope(q.Parent.ColumnList...), input)
 }
@@ -274,41 +275,85 @@ func (conv *Converter) convertExpr(e *zetasql.AnyResolvedExprProto, outer *Opera
 	case *zetasql.AnyResolvedExprProto_ResolvedReplaceFieldNode:
 	case *zetasql.AnyResolvedExprProto_ResolvedSystemVariableNode:
 	}
-	panic(reflect.TypeOf(e.Node))
+	panic(e.Node)
 }
 
 func (conv *Converter) convertLiteral(e *zetasql.ResolvedLiteralProto) ScalarExpr {
-	switch node := e.Value.Value.Value.(type) {
+	return Literal{goValue(e.Value.Value), goType(e.Value.Type)}
+}
+
+func goType(t *zetasql.TypeProto) reflect.Type {
+	switch *t.TypeKind {
+	case zetasql.TypeKind_TYPE_INT32:
+		return reflect.TypeOf(int32(0))
+	case zetasql.TypeKind_TYPE_INT64:
+		return reflect.TypeOf(int64(0))
+	case zetasql.TypeKind_TYPE_UINT32:
+		return reflect.TypeOf(uint32(0))
+	case zetasql.TypeKind_TYPE_UINT64:
+		return reflect.TypeOf(uint64(0))
+	case zetasql.TypeKind_TYPE_BOOL:
+		return reflect.TypeOf(false)
+	case zetasql.TypeKind_TYPE_FLOAT:
+		return reflect.TypeOf(float32(0))
+	case zetasql.TypeKind_TYPE_DOUBLE:
+		return reflect.TypeOf(float64(0))
+	case zetasql.TypeKind_TYPE_STRING:
+		return reflect.TypeOf("")
+	case zetasql.TypeKind_TYPE_BYTES:
+		return reflect.TypeOf([]byte(""))
+	case zetasql.TypeKind_TYPE_DATE:
+	case zetasql.TypeKind_TYPE_TIMESTAMP:
+		return reflect.TypeOf(time.Unix(0, 0))
+	case zetasql.TypeKind_TYPE_ENUM:
+	case zetasql.TypeKind_TYPE_ARRAY:
+	case zetasql.TypeKind_TYPE_STRUCT:
+	case zetasql.TypeKind_TYPE_PROTO:
+	case zetasql.TypeKind_TYPE_TIME:
+	case zetasql.TypeKind_TYPE_DATETIME:
+	case zetasql.TypeKind_TYPE_GEOGRAPHY:
+	case zetasql.TypeKind_TYPE_NUMERIC:
+	}
+	panic(t.TypeKind)
+}
+
+func goValue(e *zetasql.ValueProto) interface{} {
+	if e.Value == nil {
+		return nil
+	}
+	switch node := e.Value.(type) {
 	case *zetasql.ValueProto_Int32Value:
-		return Literal{node.Int32Value}
+		return node.Int32Value
 	case *zetasql.ValueProto_Int64Value:
-		return Literal{node.Int64Value}
+		return node.Int64Value
 	case *zetasql.ValueProto_Uint32Value:
-		return Literal{node.Uint32Value}
+		return node.Uint32Value
 	case *zetasql.ValueProto_Uint64Value:
-		return Literal{node.Uint64Value}
+		return node.Uint64Value
 	case *zetasql.ValueProto_BoolValue:
-		return Literal{node.BoolValue}
+		return node.BoolValue
 	case *zetasql.ValueProto_FloatValue:
-		return Literal{node.FloatValue}
+		return node.FloatValue
 	case *zetasql.ValueProto_DoubleValue:
-		return Literal{node.DoubleValue}
+		return node.DoubleValue
 	case *zetasql.ValueProto_StringValue:
-		return Literal{node.StringValue}
+		return node.StringValue
 	case *zetasql.ValueProto_BytesValue:
-		return Literal{node.BytesValue}
+		return node.BytesValue
 	case *zetasql.ValueProto_DateValue:
 	case *zetasql.ValueProto_EnumValue:
 	case *zetasql.ValueProto_ArrayValue:
 	case *zetasql.ValueProto_StructValue:
 	case *zetasql.ValueProto_ProtoValue:
 	case *zetasql.ValueProto_TimestampValue:
+		t := node.TimestampValue
+		return time.Unix(t.Seconds, int64(t.Nanos))
 	case *zetasql.ValueProto_DatetimeValue:
 	case *zetasql.ValueProto_TimeValue:
 	case *zetasql.ValueProto_GeographyValue:
 	case *zetasql.ValueProto_NumericValue:
 	}
-	panic(reflect.TypeOf(e.Value.Value.Value))
+	panic(e.Value)
 }
 
 func (conv *Converter) convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBaseProto, outer *OperatorExpr) ScalarExpr {
@@ -318,7 +363,7 @@ func (conv *Converter) convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBas
 	case *zetasql.AnyResolvedFunctionCallBaseProto_ResolvedNonScalarFunctionCallBaseNode:
 		return conv.convertNonScalarFunctionCall(node.ResolvedNonScalarFunctionCallBaseNode, outer)
 	}
-	panic(reflect.TypeOf(e.Node))
+	panic(e.Node)
 }
 
 func (conv *Converter) convertScalarFunctionCall(e *zetasql.ResolvedFunctionCallProto, outer *OperatorExpr) ScalarExpr {
@@ -331,7 +376,7 @@ func (conv *Converter) convertNonScalarFunctionCall(e *zetasql.AnyResolvedNonSca
 		return conv.convertAggregateFunctionCall(node.ResolvedAggregateFunctionCallNode, outer)
 	case *zetasql.AnyResolvedNonScalarFunctionCallBaseProto_ResolvedAnalyticFunctionCallNode:
 	}
-	panic(reflect.TypeOf(e.Node))
+	panic(e.Node)
 }
 
 func (conv *Converter) convertAggregateFunctionCall(e *zetasql.ResolvedAggregateFunctionCallProto, outer *OperatorExpr) ScalarExpr {
@@ -427,5 +472,5 @@ func singleColumn(q *zetasql.AnyResolvedScanProto) *zetasql.ResolvedColumnProto 
 		inner := node.ResolvedAggregateScanBaseNode.Node.(*zetasql.AnyResolvedAggregateScanBaseProto_ResolvedAggregateScanNode)
 		return inner.ResolvedAggregateScanNode.Parent.Parent.ColumnList[0]
 	}
-	panic(reflect.TypeOf(q.Node))
+	panic(q.Node)
 }
