@@ -47,7 +47,6 @@ type winner struct {
 }
 
 func (g *group) add(mexpr *multiExpr) {
-	mexpr.parent = g.id
 	if mexpr.op.Type().IsPhysical() {
 		g.physical = append(g.physical, mexpr)
 	} else {
@@ -85,14 +84,14 @@ func (m *multiExpr) winner(opt *Optimizer) OperatorExpr {
 	return OperatorExpr{m.op, scope, inputs}
 }
 
-func (m *multiExpr) hash(h hash.Hash32) {
+func (m *multiExpr) hashLogic(h hash.Hash32) {
 	m.op.hash(h)
 	for _, gid := range m.inputs {
 		binary.Write(h, binary.LittleEndian, gid)
 	}
 }
 
-func (m *multiExpr) equal(n *multiExpr) bool {
+func (m *multiExpr) equalLogic(n *multiExpr) bool {
 	if !m.op.equal(n.op) {
 		return false
 	}

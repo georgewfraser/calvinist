@@ -2,6 +2,7 @@ package opt
 
 import (
 	"math"
+	"strings"
 
 	"github.com/georgewfraser/calvinist/zetasql"
 )
@@ -34,6 +35,11 @@ func (opt *Optimizer) Optimize(expr OperatorExpr) (OperatorExpr, Cost) {
 		opt.rules = allRules
 	}
 	mexpr := opt.ss.newGroup(expr)
+	if verbose {
+		var s strings.Builder
+		opt.ss.explain(mexpr, 0, &s)
+		println(">", s.String())
+	}
 	opt.ss.root = mexpr.parent
 	opt.pushTask(&optimizeGroup{mexpr.parent})
 	steps := 0

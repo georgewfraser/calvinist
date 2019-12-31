@@ -12,8 +12,9 @@ import (
 // physical plans are not memoized, because they are always generated directly from logical plans.
 type sspace struct {
 	// logicalExprs stores a set of distinct logical multiExpr.
+	// Logically equivalent multiExpr's can appear multiple times in different groups.
 	// Every time we generate a new logical multiExpr,
-	// we check it against sspace to see if we've already seen it.
+	// we check to see if the same logic is already present in 1 or more groups.
 	logicalExprs [sspaceSize]*multiExpr
 	// groups holds every group we've created so far, indexed by groupID.
 	groups []*group
@@ -28,7 +29,7 @@ const sspaceSize = 1 << 15
 // If there is an existing equivalent logical expression, we return it instead of creating a new group.
 func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	mexpr := ss.makeMultiExpr(expr)
-	dup := ss.internLogicalExpr(mexpr)
+	dup := ss.internLogicalExpr(mexpr, true)
 	if dup != nil {
 		return dup
 	}
@@ -41,6 +42,7 @@ func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	g.lowerBound = computeLowerBoundCost(mexpr, g)
 	g.upperBound = Cost(math.MaxFloat64)
 	ss.groups = append(ss.groups, &g)
+	mexpr.parent = g.id
 	return mexpr
 }
 
@@ -75,7 +77,8 @@ func (ss *sspace) computeScope(mexpr *multiExpr) Scope {
 
 func (ss *sspace) addToGroup(expr OperatorExpr, parent groupID) *multiExpr {
 	mexpr := ss.makeMultiExpr(expr)
-	dup := ss.internLogicalExpr(mexpr)
+	mexpr.parent = parent
+	dup := ss.internLogicalExpr(mexpr, false)
 	if dup != nil {
 		return nil
 	}
@@ -98,16 +101,23 @@ func (ss *sspace) makeMultiExpr(expr OperatorExpr) *multiExpr {
 	return &mexpr
 }
 
-func (ss *sspace) internLogicalExpr(mexpr *multiExpr) *multiExpr {
+func (ss *sspace) internLogicalExpr(mexpr *multiExpr, newGroup bool) *multiExpr {
 	if mexpr.op.Type().IsPhysical() {
 		return nil
 	}
 	h := fnv.New32()
-	mexpr.hash(h)
+	mexpr.hashLogic(h)
 	i := h.Sum32() % sspaceSize
 	for ss.logicalExprs[i] != nil {
-		if ss.logicalExprs[i].equal(mexpr) {
-			return ss.logicalExprs[i]
+		if ss.logicalExprs[i].equalLogic(mexpr) {
+			// If we have seen this multiExpr before but in a different group,
+			// make a new copy of the multiExpr for the present context.
+			// I am pretty sure this is not the same as what's in the Columbia implementation,
+			// but without this, as soon as the optimizer discovers a multiExpr appears in two different groups,
+			// it effectively abandons the multiExpr in one of the groups.
+			if newGroup || ss.logicalExprs[i].parent == mexpr.parent {
+				return ss.logicalExprs[i]
+			}
 		}
 		i = (i + 1) % sspaceSize
 	}

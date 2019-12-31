@@ -259,4 +259,11 @@ var optTests = []struct {
 						Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date (ZetaSQL:rand):$subquery1.random
 							SeqScan (ZetaSQL:$not_equal customer.customer_id 0) customer`,
 	},
+	{
+		query: `select * from (select * from (select customer_id / 2 as id from customer) where id > 10) where id < 100`,
+		expect: `Project $subquery2.id
+					Filter (ZetaSQL:$greater $subquery2.id 10) (ZetaSQL:$less $subquery2.id 100)
+						Project (ZetaSQL:$divide (Cast customer.customer_id float64) 2):$subquery2.id
+							SeqScan customer`,
+	},
 }

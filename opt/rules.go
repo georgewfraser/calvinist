@@ -14,6 +14,8 @@ const (
 	rulePullFilterThroughProject
 	rulePullFilterThroughAggregate
 	rulePushFilterThroughProject
+	ruleCombineConsecutiveFilters
+	ruleCombineConsecutiveProjects
 	ruleLogicalInnerJoinCommutivity
 	ruleLogicalInnerJoinAssociativity
 	// Implementation rules
@@ -43,6 +45,8 @@ var allRulesList = []rule{
 	rulePullFilterThroughProject,
 	rulePullFilterThroughAggregate,
 	rulePushFilterThroughProject,
+	ruleCombineConsecutiveFilters,
+	ruleCombineConsecutiveProjects,
 	ruleLogicalInnerJoinCommutivity,
 	ruleLogicalInnerJoinAssociativity,
 	ruleLogicalGetToTableFreeScan,
@@ -79,6 +83,8 @@ var rewriteRules = makeRuleMask(
 	rulePullFilterThroughProject,
 	rulePullFilterThroughAggregate,
 	rulePushFilterThroughProject,
+	ruleCombineConsecutiveFilters,
+	ruleCombineConsecutiveProjects,
 	ruleLogicalInnerJoinCommutivity,
 	ruleLogicalInnerJoinAssociativity,
 )
@@ -127,6 +133,10 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalAggregateType, makePattern(LogicalFilterType, makePattern(LeafType)))
 	case rulePushFilterThroughProject:
 		return makePattern(LogicalFilterType, makePattern(LogicalProjectType, makePattern(LeafType)))
+	case ruleCombineConsecutiveFilters:
+		return makePattern(LogicalFilterType, makePattern(LogicalFilterType, makePattern(LeafType)))
+	case ruleCombineConsecutiveProjects:
+		return makePattern(LogicalProjectType, makePattern(LogicalProjectType, makePattern(LeafType)))
 	case ruleLogicalInnerJoinCommutivity:
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalInnerJoinAssociativity:
@@ -221,7 +231,11 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	case rulePullFilterThroughAggregate:
 		return pullFilterThroughAggregate(op.Op.(LogicalAggregate), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
 	case rulePushFilterThroughProject:
-		return pushFilterThroughProject(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalProject), op.Inputs[0].Inputs[0])
+		return pushFilterThroughProject(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalProject), op.Inputs[0].Scope, op.Inputs[0].Inputs[0])
+	case ruleCombineConsecutiveFilters:
+		return combineConsecutiveFilters(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0]), true
+	case ruleCombineConsecutiveProjects:
+		return combineConsecutiveProjects(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalProject), op.Inputs[0].Inputs[0])
 	case ruleLogicalInnerJoinCommutivity:
 		return logicalInnerJoinCommutivity(op.Op.(LogicalJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalInnerJoinAssociativity:
@@ -461,7 +475,7 @@ func splitCorrelatedPredicates(predicates []ScalarExpr, input OperatorExpr) (cor
 	return
 }
 
-func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, input OperatorExpr) (OperatorExpr, bool) {
+func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, projectScope Scope, input OperatorExpr) (OperatorExpr, bool) {
 	// Identify "stuck predicates" that depend on expressions in the projection.
 	// In principle, we could copy these expressions into the filter,
 	// but then we'd have to verify they are deterministic, have no effects, and account for their cost.
@@ -471,17 +485,16 @@ func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, inpu
 		return OperatorExpr{}, false
 	}
 	// Create a new filter operation
-	result := makeExpr(LogicalFilter{free}, input.Scope, input)
-	result = makeExpr(project, input.Scope.Union(added), result)
+	result := makeExpr(project, projectScope, makeExpr(LogicalFilter{free}, input.Scope, input))
 	// If there are stuck predicates, put them back on top
 	if len(stuck) > 0 {
-		result = makeExpr(LogicalFilter{stuck}, result.Scope, result)
+		result = makeExpr(LogicalFilter{stuck}, projectScope, result)
 	}
 	return result, true
 }
 
-func splitFreePredicates(predicates []ScalarExpr, added Scope) (free, stuck []ScalarExpr) {
-	for _, p := range predicates {
+func splitFreePredicates(exprs []ScalarExpr, added Scope) (free, stuck []ScalarExpr) {
+	for _, p := range exprs {
 		if p.scope().ContainsAny(added) {
 			stuck = append(stuck, p)
 		} else {
@@ -489,6 +502,41 @@ func splitFreePredicates(predicates []ScalarExpr, added Scope) (free, stuck []Sc
 		}
 	}
 	return
+}
+
+func combineConsecutiveFilters(top, bottom LogicalFilter, input OperatorExpr) OperatorExpr {
+	var both []ScalarExpr
+	both = append(both, bottom.Predicates...)
+	both = append(both, top.Predicates...)
+	return makeExpr(LogicalFilter{both}, input.Scope, input)
+}
+
+func combineConsecutiveProjects(top, bottom LogicalProject, input OperatorExpr) (OperatorExpr, bool) {
+	added := bottom.addedColumns()
+	// If we can't combine the projects, give up.
+	if containsStuckAttrs(top.Exprs, added) {
+		return OperatorExpr{}, false
+	}
+	// Merge expressions from the top projection into the bottom projection
+	var both []Attr
+	both = append(both, bottom.Exprs...)
+	for _, attr := range top.Exprs {
+		if attr.Expr != nil {
+			both = append(both, attr)
+		}
+	}
+	newBottom := LogicalProject{both}
+	newBottomScope := newBottom.computeScope([]Scope{input.Scope})
+	return makeExpr(newBottom, newBottomScope, input), true
+}
+
+func containsStuckAttrs(attrs []Attr, added Scope) bool {
+	for _, p := range attrs {
+		if p.Expr != nil && p.Expr.scope().ContainsAny(added) {
+			return true
+		}
+	}
+	return false
 }
 
 func logicalInnerJoinCommutivity(join LogicalJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
@@ -539,6 +587,10 @@ func (r rule) String() string {
 		return "PullFilterThroughAggregate"
 	case rulePushFilterThroughProject:
 		return "PushFilterThroughProject"
+	case ruleCombineConsecutiveFilters:
+		return "CombineConsecutiveFilters"
+	case ruleCombineConsecutiveProjects:
+		return "CombineConsecutiveProjects"
 	case ruleLogicalInnerJoinCommutivity:
 		return "ReorderJoin"
 	case ruleLogicalInnerJoinAssociativity:

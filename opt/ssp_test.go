@@ -1,6 +1,7 @@
 package opt
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/georgewfraser/calvinist/zetasql"
@@ -8,8 +9,12 @@ import (
 
 func fakeTable(id int64) *zetasql.ResolvedTableScanProto {
 	var t zetasql.ResolvedTableScanProto
+	name := fmt.Sprintf("fake%d", id)
+	globalStats[name] = 100
 	t.Parent = &zetasql.ResolvedScanProto{}
-	t.Table = &zetasql.TableRefProto{}
+	t.Table = &zetasql.TableRefProto{
+		Name: &name,
+	}
 	t.Table.SerializationId = &id
 	return &t
 }
