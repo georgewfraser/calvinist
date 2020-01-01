@@ -62,7 +62,7 @@ type HashJoin struct {
 // but we haven't yet implemented all the techniques in
 // http://www.btw-2015.de/res/proceedings/Hauptband/Wiss/Neumann-Unnesting_Arbitrary_Querie.pdf
 type RecursiveSingleJoin struct {
-	Parameters Scope
+	LogicalSingleJoin
 }
 
 // SingleJoin implements a decorrelated single-join.
@@ -76,8 +76,7 @@ type SingleJoin struct {
 // but we haven't yet implemented all the techniques in
 // http://www.btw-2015.de/res/proceedings/Hauptband/Wiss/Neumann-Unnesting_Arbitrary_Querie.pdf
 type RecursiveMarkJoin struct {
-	Parameters Scope
-	Mark       *zetasql.ResolvedColumnProto
+	LogicalMarkJoin
 }
 
 // MarkJoin implements a decorrelated mark-join.
@@ -285,10 +284,7 @@ func (op HashJoin) String() string {
 	return s.String()
 }
 func (op RecursiveSingleJoin) String() string {
-	var s strings.Builder
-	s.WriteString("RecursiveSingleJoin")
-	writeParameters(op.Parameters, &s)
-	return s.String()
+	return fmt.Sprintf("RecursiveSingleJoin %s", argsOnly(op.LogicalSingleJoin.String()))
 }
 func (op SingleJoin) String() string {
 	var s strings.Builder
@@ -297,22 +293,11 @@ func (op SingleJoin) String() string {
 	return s.String()
 }
 func (op RecursiveMarkJoin) String() string {
-	var s strings.Builder
-	s.WriteString("RecursiveMarkJoin")
-	s.WriteRune(' ')
-	s.WriteString(*op.Mark.TableName)
-	s.WriteRune('.')
-	s.WriteString(*op.Mark.Name)
-	writeParameters(op.Parameters, &s)
-	return s.String()
+	return fmt.Sprintf("RecursiveMarkJoin %s", argsOnly(op.LogicalMarkJoin.String()))
 }
 func (op MarkJoin) String() string {
 	var s strings.Builder
 	s.WriteString("MarkJoin")
-	s.WriteRune(' ')
-	s.WriteString(*op.Mark.TableName)
-	s.WriteRune('.')
-	s.WriteString(*op.Mark.Name)
 	writePredicates(op.Predicates, &s)
 	return s.String()
 }

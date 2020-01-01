@@ -143,6 +143,11 @@ func (t *applyRule) perform(opt *Optimizer) {
 		}
 		if verbose {
 			var s strings.Builder
+			s.WriteString("* transform ")
+			s.WriteString(t.rule.String())
+			s.WriteRune('\n')
+			opt.ss.explain(t.mexpr, 1, &s)
+			s.WriteString("\n")
 			opt.ss.explain(newMexpr, 1, &s)
 			println(s.String())
 		}
@@ -166,7 +171,7 @@ func (t *applyRule) format(ss *sspace) string {
 	s.WriteRune(' ')
 	s.WriteString(t.rule.String())
 	s.WriteString(fmt.Sprintf(" %d:", t.mexpr.parent))
-	s.WriteString(t.mexpr.op.String())
+	s.WriteString(t.mexpr.op.Type().String())
 	for _, i := range t.mexpr.inputs {
 		s.WriteString(fmt.Sprintf(" %d", i))
 	}

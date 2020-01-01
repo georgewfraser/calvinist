@@ -158,7 +158,7 @@ var optTests = []struct {
 		query: `select first_name from person where person_id in (select person_id from customer)`,
 		expect: `Project person.first_name
 					Filter $mark.$in
-						MarkJoin $mark.$in (ZetaSQL:$equal person.person_id customer.person_id)
+						MarkJoin (ZetaSQL:$equal person.person_id customer.person_id)
 							Project customer.person_id
 								SeqScan customer
 							SeqScan person`,
@@ -175,11 +175,10 @@ var optTests = []struct {
 	{
 		query: `select first_name from person where person_id in (select person_id from customer) or person_id = 1`,
 		expect: `Project person.first_name
-					Filter (ZetaSQL:$or $mark.$in (ZetaSQL:$equal person.person_id 1))
-						MarkJoin $mark.$in (ZetaSQL:$equal person.person_id customer.person_id)
-							Project customer.person_id
-								SeqScan customer
-							SeqScan person`,
+					MarkJoin (ZetaSQL:$or $mark.$in (ZetaSQL:$equal person.person_id 1)) (ZetaSQL:$equal person.person_id customer.person_id)
+						Project customer.person_id
+							SeqScan customer
+						SeqScan person`,
 	},
 	{
 		query: `select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store`,
@@ -266,17 +265,14 @@ var optTests = []struct {
 							SeqScan customer`,
 	},
 	{
-		query:  `select 1 from person, store where person.person_id in (select person_id from customer where customer.store_id = store.store_id)`,
-		expect: `TODO need to push predicate through decorrelated mark join into input join`,
+		query: `select 1 from person, store where person.person_id in (select person_id from customer where customer.store_id = store.store_id)`,
+		// TODO I think it's possible to eliminate the NestedLoop but I need some kind of commutivity involving inner joins and semi joins
+		expect: `Project 1:$query.$col1
+					HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id) (ZetaSQL:$equal customer.store_id store.store_id)
+						Project customer.person_id customer.store_id
+							SeqScan customer
+						NestedLoop InnerJoinType
+							SeqScan person
+							SeqScan store`,
 	},
-}
-
-func TestOpt(t *testing.T) {
-	var cleanup func()
-	sql, cleanup = zclient.MockZetaSql()
-	defer cleanup()
-	// verbose = true
-	// t.Run("convert", testConvert)
-	t.Run("optimize", testOptimize)
-	// t.Run("calcite", testCalcite)
 }
