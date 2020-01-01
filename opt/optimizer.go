@@ -56,7 +56,7 @@ func (opt *Optimizer) Optimize(expr OperatorExpr) (OperatorExpr, Cost) {
 	}
 	winner := opt.ss.groups[opt.ss.root].winner
 	if winner == nil {
-		return OperatorExpr{Leaf{}, makeScope(), nil}, Cost(math.MaxFloat64)
+		return OperatorExpr{Leaf{}, nil, nil}, Cost(math.MaxFloat64)
 	}
 	return winner.plan.winner(opt), winner.cost
 }

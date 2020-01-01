@@ -16,6 +16,7 @@ import (
 // TODO: it is somewhat vague right now whether correlated columns belong in Scope.
 // convert.go places them in Scope, but the transformations in rules.go may eliminate
 // correlated columns while manipulating the plan. Ideally we would be consistent.
+// TODO this should be merged into logicalProps, that's how it is in Columbia and it just makes sense
 type Scope map[int64]*zetasql.ResolvedColumnProto
 
 func (s Scope) Size() int {
@@ -50,12 +51,18 @@ func (s Scope) Union(that Scope) Scope {
 	for _, c := range s {
 		either[*c.ColumnId] = c
 	}
-	either.AddAll(that)
+	either.Merge(that)
 	return either
 }
 
-func (s Scope) AddAll(that Scope) {
+func (s Scope) Merge(that Scope) {
 	for _, c := range that {
+		s.Add(c)
+	}
+}
+
+func (s Scope) AddAll(cs ...*zetasql.ResolvedColumnProto) {
+	for _, c := range cs {
 		s.Add(c)
 	}
 }

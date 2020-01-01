@@ -22,8 +22,8 @@ func fakeTable(id int64) *zetasql.ResolvedTableScanProto {
 func TestCopyInSame(t *testing.T) {
 	var ssp sspace
 	// (LogicalGet)
-	a := ssp.newGroup(makeExpr(LogicalGet{}, emptyScope))
-	b := ssp.newGroup(makeExpr(LogicalGet{}, emptyScope))
+	a := ssp.newGroup(makeExpr(LogicalGet{}))
+	b := ssp.newGroup(makeExpr(LogicalGet{}))
 	if a.parent != b.parent {
 		t.Error(a.parent, b.parent)
 	}
@@ -32,8 +32,8 @@ func TestCopyInSame(t *testing.T) {
 	}
 	// (LogicalGet 1)
 	t1, t2 := fakeTable(1), fakeTable(1)
-	a = ssp.newGroup(makeExpr(LogicalGet{t1, nil}, emptyScope))
-	b = ssp.newGroup(makeExpr(LogicalGet{t2, nil}, emptyScope))
+	a = ssp.newGroup(makeExpr(LogicalGet{t1, nil}))
+	b = ssp.newGroup(makeExpr(LogicalGet{t2, nil}))
 	if a.parent != b.parent {
 		t.Error(a.parent, b.parent)
 	}
@@ -41,8 +41,8 @@ func TestCopyInSame(t *testing.T) {
 		t.Error(len(ssp.groups))
 	}
 	// (LogicalProject (LogicalGet 1))
-	a = ssp.newGroup(makeExpr(LogicalProject{}, emptyScope, makeExpr(LogicalGet{t1, nil}, emptyScope)))
-	b = ssp.newGroup(makeExpr(LogicalProject{}, emptyScope, makeExpr(LogicalGet{t2, nil}, emptyScope)))
+	a = ssp.newGroup(makeExpr(LogicalProject{}, makeExpr(LogicalGet{t1, nil})))
+	b = ssp.newGroup(makeExpr(LogicalProject{}, makeExpr(LogicalGet{t2, nil})))
 	if a.parent != b.parent {
 		t.Error(a.parent, b.parent)
 	}
@@ -55,8 +55,8 @@ func TestCopyInDifferent(t *testing.T) {
 	var ssp sspace
 	// (LogicalProject (LogicalGet 1)) <> (LogicalProject (LogicalGet 2))
 	t1, t2 := fakeTable(1), fakeTable(2)
-	a := ssp.newGroup(makeExpr(LogicalGet{t1, nil}, emptyScope))
-	b := ssp.newGroup(makeExpr(LogicalGet{t2, nil}, emptyScope))
+	a := ssp.newGroup(makeExpr(LogicalGet{t1, nil}))
+	b := ssp.newGroup(makeExpr(LogicalGet{t2, nil}))
 	if a.parent == b.parent {
 		t.Error(a.parent, b.parent)
 	}

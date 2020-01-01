@@ -38,7 +38,6 @@ func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	g.id = groupID(len(ss.groups))
 	g.add(mexpr)
 	g.props = ss.computeLogicalProps(mexpr)
-	g.scope = ss.computeScope(mexpr)
 	g.lowerBound = computeLowerBoundCost(mexpr, g)
 	g.upperBound = Cost(math.MaxFloat64)
 	ss.groups = append(ss.groups, &g)
@@ -53,9 +52,9 @@ func computeLowerBoundCost(mexpr *multiExpr, g group) Cost {
 	var total Cost
 	// GET operator does not have a CopyOut cost
 	if mexpr.op.Type() != LogicalGetType {
-		total += touchCopyCost(g.props, g.scope)
+		total += touchCopyCost(g.props)
 	}
-	total += fetchingCost(g.props, g.scope)
+	total += fetchingCost(g.props)
 	return total
 }
 
@@ -65,14 +64,6 @@ func (ss *sspace) computeLogicalProps(mexpr *multiExpr) logicalProps {
 		inputs[i] = ss.groups[gid].props
 	}
 	return mexpr.op.logicalProps(inputs)
-}
-
-func (ss *sspace) computeScope(mexpr *multiExpr) Scope {
-	inputs := make([]Scope, len(mexpr.inputs))
-	for i, gid := range mexpr.inputs {
-		inputs[i] = ss.groups[gid].scope
-	}
-	return mexpr.op.computeScope(inputs)
 }
 
 func (ss *sspace) addToGroup(expr OperatorExpr, parent groupID) *multiExpr {

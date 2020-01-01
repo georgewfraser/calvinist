@@ -180,6 +180,9 @@ func (r rule) promise(opt *Optimizer) int {
 	}
 	return 1
 }
+
+// TODO we could use an even earlier condition for some of these predicates,
+// where we only require the information available at the top of the expression
 func (r rule) condition(op OperatorExpr) bool {
 	switch r {
 	case rulePushImplicitFilterThroughJoin:
@@ -215,95 +218,95 @@ func (r rule) condition(op OperatorExpr) bool {
 func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	switch r {
 	case rulePushExplicitFilterThroughJoin:
-		return pushExplicitFilterThroughJoin(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalJoin), op.Scope, op.Inputs[0].Inputs), true
+		return pushExplicitFilterThroughJoin(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalJoin), op.Inputs[0].Inputs), true
 	case rulePushImplicitFilterThroughJoin:
-		return pushImplicitFilterThroughJoin(op.Op.(LogicalJoin), op.Scope, op.Inputs)
+		return pushImplicitFilterThroughJoin(op.Op.(LogicalJoin), op.Inputs)
 	case ruleEmbedFilterIntoGet:
-		return embedFilterIntoGet(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalGet), op.Scope), true
+		return embedFilterIntoGet(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalGet)), true
 	case rulePullFilterThroughMarkJoin:
 		return pullFilterThroughMarkJoin(op.Op.(LogicalMarkJoin), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1]), true
 	case ruleMarkJoinToSemiJoin:
 		return markJoinToSemiJoin(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalMarkJoin), op.Inputs[0].Inputs[0], op.Inputs[0].Inputs[1]), true
 	case rulePullFilterThroughSingleJoin:
-		return pullFilterThroughSingleJoin(op.Op.(LogicalSingleJoin), op.Scope, op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1]), true
+		return pullFilterThroughSingleJoin(op.Op.(LogicalSingleJoin), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1]), true
 	case rulePullFilterThroughProject:
 		return pullFilterThroughProject(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
 	case rulePullFilterThroughAggregate:
 		return pullFilterThroughAggregate(op.Op.(LogicalAggregate), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
 	case rulePushFilterThroughProject:
-		return pushFilterThroughProject(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalProject), op.Inputs[0].Scope, op.Inputs[0].Inputs[0])
+		return pushFilterThroughProject(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalProject), op.Inputs[0].Inputs[0])
 	case ruleCombineConsecutiveFilters:
 		return combineConsecutiveFilters(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0]), true
 	case ruleCombineConsecutiveProjects:
 		return combineConsecutiveProjects(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalProject), op.Inputs[0].Inputs[0])
 	case ruleLogicalInnerJoinCommutivity:
-		return logicalInnerJoinCommutivity(op.Op.(LogicalJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
+		return logicalInnerJoinCommutivity(op.Op.(LogicalJoin), op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalInnerJoinAssociativity:
 		left, middle, right := op.Inputs[0].Inputs[0], op.Inputs[0].Inputs[1], op.Inputs[1]
 		leftChildJoin, parentJoin := op.Inputs[0].Op.(LogicalJoin), op.Op.(LogicalJoin)
 		return logicalInnerJoinAssociativity(left, leftChildJoin, middle, parentJoin, right), true
 	case ruleLogicalGetToTableFreeScan:
-		return OperatorExpr{TableFreeScan{}, op.Scope, op.Inputs}, true
+		return OperatorExpr{TableFreeScan{}, op.Inputs, nil}, true
 	case ruleLogicalGetToSeqScan:
-		return OperatorExpr{SeqScan{op.Op.(LogicalGet)}, op.Scope, op.Inputs}, true
+		return OperatorExpr{SeqScan{op.Op.(LogicalGet)}, op.Inputs, nil}, true
 	case ruleLogicalFilterToFilter:
-		return OperatorExpr{Filter{op.Op.(LogicalFilter)}, op.Scope, op.Inputs}, true
+		return OperatorExpr{Filter{op.Op.(LogicalFilter)}, op.Inputs, nil}, true
 	case ruleLogicalProjectToProject:
-		return OperatorExpr{Project{op.Op.(LogicalProject)}, op.Scope, op.Inputs}, true
+		return OperatorExpr{Project{op.Op.(LogicalProject)}, op.Inputs, nil}, true
 	case ruleLogicalJoinToNestedLoop:
 		join := op.Op.(LogicalJoin)
-		return OperatorExpr{NestedLoop{join}, op.Scope, op.Inputs}, true
+		return OperatorExpr{NestedLoop{join}, op.Inputs, nil}, true
 	case ruleLogicalJoinToHashJoin:
-		return logicalJoinToHashJoin(op.Op.(LogicalJoin), op.Scope, op.Inputs[0], op.Inputs[1])
+		return logicalJoinToHashJoin(op.Op.(LogicalJoin), op.Inputs[0], op.Inputs[1])
 	case ruleLogicalSingleJoinToRecursive:
-		return logicalSingleJoinToRecursive(op.Op.(LogicalSingleJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
+		return logicalSingleJoinToRecursive(op.Op.(LogicalSingleJoin), op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalSingleJoinToSingleJoin:
-		return logicalSingleJoinToSingleJoin(op.Op.(LogicalSingleJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
+		return logicalSingleJoinToSingleJoin(op.Op.(LogicalSingleJoin), op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalMarkJoinToRecursive:
-		return logicalMarkJoinToRecursive(op.Op.(LogicalMarkJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
+		return logicalMarkJoinToRecursive(op.Op.(LogicalMarkJoin), op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalMarkJoinToMarkJoin:
-		return logicalMarkJoinToMarkJoin(op.Op.(LogicalMarkJoin), op.Scope, op.Inputs[0], op.Inputs[1]), true
+		return logicalMarkJoinToMarkJoin(op.Op.(LogicalMarkJoin), op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalAggregateToAggregateType:
-		return OperatorExpr{Aggregate{op.Op.(LogicalAggregate)}, op.Scope, op.Inputs}, true
+		return OperatorExpr{Aggregate{op.Op.(LogicalAggregate)}, op.Inputs, nil}, true
 	case ruleLogicalLimitToLimitType:
-		return OperatorExpr{Limit{op.Op.(LogicalLimit)}, op.Scope, op.Inputs}, true
+		return OperatorExpr{Limit{op.Op.(LogicalLimit)}, op.Inputs, nil}, true
 	case ruleLogicalSortToSortType:
-		return OperatorExpr{Sort{op.Op.(LogicalSort)}, op.Scope, op.Inputs}, true
+		return OperatorExpr{Sort{op.Op.(LogicalSort)}, op.Inputs, nil}, true
 	case ruleLogicalSetOperationToSetOperation:
-		return OperatorExpr{SetOperation{op.Op.(LogicalSetOperation)}, op.Scope, op.Inputs}, true
+		return OperatorExpr{SetOperation{op.Op.(LogicalSetOperation)}, op.Inputs, nil}, true
 	default:
 		panic(r)
 	}
 }
 
-func logicalJoinToHashJoin(join LogicalJoin, scope Scope, left, right OperatorExpr) (OperatorExpr, bool) {
+func logicalJoinToHashJoin(join LogicalJoin, left, right OperatorExpr) (OperatorExpr, bool) {
 	var equi, other []ScalarExpr
 	for _, p := range join.Predicates {
-		if isEquiPredicate(p, left.Scope, right.Scope) {
+		if isEquiPredicate(p, left.props.schema, right.props.schema) {
 			equi = append(equi, p)
 		} else {
 			other = append(other, p)
 		}
 	}
-	newJoin := makeExpr(HashJoin{join.JoinType, equi, other}, scope, left, right)
+	newJoin := makeExpr(HashJoin{join.JoinType, equi, other}, left, right)
 	isHashable := len(equi) > 0
 	return newJoin, isHashable
 }
 
-func logicalSingleJoinToRecursive(join LogicalSingleJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
-	return makeExpr(RecursiveSingleJoin{join.Parameters}, scope, left, right)
+func logicalSingleJoinToRecursive(join LogicalSingleJoin, left, right OperatorExpr) OperatorExpr {
+	return makeExpr(RecursiveSingleJoin{join.Parameters}, left, right)
 }
 
-func logicalSingleJoinToSingleJoin(join LogicalSingleJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
-	return makeExpr(SingleJoin{join.Predicates}, scope, left, right)
+func logicalSingleJoinToSingleJoin(join LogicalSingleJoin, left, right OperatorExpr) OperatorExpr {
+	return makeExpr(SingleJoin{join.Predicates}, left, right)
 }
 
-func logicalMarkJoinToRecursive(join LogicalMarkJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
-	return makeExpr(RecursiveMarkJoin{join.Parameters, join.Mark}, scope, left, right)
+func logicalMarkJoinToRecursive(join LogicalMarkJoin, left, right OperatorExpr) OperatorExpr {
+	return makeExpr(RecursiveMarkJoin{join.Parameters, join.Mark}, left, right)
 }
 
-func logicalMarkJoinToMarkJoin(join LogicalMarkJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
-	return makeExpr(MarkJoin{join.Mark, join.Predicates}, scope, left, right)
+func logicalMarkJoinToMarkJoin(join LogicalMarkJoin, left, right OperatorExpr) OperatorExpr {
+	return makeExpr(MarkJoin{join.Mark, join.Predicates}, left, right)
 }
 
 func isEquiPredicate(p ScalarExpr, leftTable, rightTable Scope) bool {
@@ -314,7 +317,7 @@ func isEquiPredicate(p ScalarExpr, leftTable, rightTable Scope) bool {
 	if call.Fn != "ZetaSQL:$equal" {
 		return false
 	}
-	leftColumn, rightColumn := call.Args[0].scope(), call.Args[1].scope()
+	leftColumn, rightColumn := call.Args[0].used(), call.Args[1].used()
 	if leftColumn.Size() == 0 || rightColumn.Size() == 0 {
 		return false
 	}
@@ -322,17 +325,17 @@ func isEquiPredicate(p ScalarExpr, leftTable, rightTable Scope) bool {
 		leftTable.ContainsAll(rightColumn) && rightTable.ContainsAll(leftColumn)
 }
 
-func pushExplicitFilterThroughJoin(filter LogicalFilter, join LogicalJoin, scope Scope, inputs []OperatorExpr) OperatorExpr {
+func pushExplicitFilterThroughJoin(filter LogicalFilter, join LogicalJoin, inputs []OperatorExpr) OperatorExpr {
 	var predicates []ScalarExpr
 	predicates = append(predicates, join.Predicates...)
 	predicates = append(predicates, filter.Predicates...)
-	return OperatorExpr{LogicalJoin{join.JoinType, predicates}, scope, inputs}
+	return OperatorExpr{LogicalJoin{join.JoinType, predicates}, inputs, nil}
 }
 
-func pushImplicitFilterThroughJoin(join LogicalJoin, scope Scope, inputs []OperatorExpr) (OperatorExpr, bool) {
+func pushImplicitFilterThroughJoin(join LogicalJoin, inputs []OperatorExpr) (OperatorExpr, bool) {
 	remaining, left := usePredicatesInFilter(join.Predicates, inputs[0])
 	remaining, right := usePredicatesInFilter(remaining, inputs[1])
-	newJoin := makeExpr(LogicalJoin{join.JoinType, remaining}, scope, left, right)
+	newJoin := makeExpr(LogicalJoin{join.JoinType, remaining}, left, right)
 	pushedDown := len(remaining) < len(join.Predicates)
 	return newJoin, pushedDown
 }
@@ -340,7 +343,7 @@ func pushImplicitFilterThroughJoin(join LogicalJoin, scope Scope, inputs []Opera
 func usePredicatesInFilter(predicates []ScalarExpr, expr OperatorExpr) (remaining []ScalarExpr, filter OperatorExpr) {
 	var used []ScalarExpr
 	for _, p := range predicates {
-		if expr.Scope.ContainsAll(p.scope()) {
+		if expr.props.schema.ContainsAll(p.used()) {
 			used = append(used, p)
 		} else {
 			remaining = append(remaining, p)
@@ -349,28 +352,27 @@ func usePredicatesInFilter(predicates []ScalarExpr, expr OperatorExpr) (remainin
 	if len(used) == 0 {
 		return predicates, expr
 	}
-	return remaining, makeExpr(LogicalFilter{used}, expr.Scope, expr)
+	return remaining, makeExpr(LogicalFilter{used}, expr)
 }
 
-func embedFilterIntoGet(filter LogicalFilter, get LogicalGet, scope Scope) OperatorExpr {
+func embedFilterIntoGet(filter LogicalFilter, get LogicalGet) OperatorExpr {
 	var predicates []ScalarExpr
 	predicates = append(predicates, get.Predicates...)
 	predicates = append(predicates, filter.Predicates...)
-	return makeExpr(LogicalGet{Table: get.Table, Predicates: predicates}, scope)
+	return makeExpr(LogicalGet{Table: get.Table, Predicates: predicates})
 }
 
 func pullFilterThroughMarkJoin(join LogicalMarkJoin, filter LogicalFilter, left, right OperatorExpr) OperatorExpr {
-	parameters := left.Scope.Intersection(join.Parameters)
-	scope := right.Scope.Union(makeScope(join.Mark))
-	return makeExpr(LogicalMarkJoin{join.Mark, filter.Predicates, parameters}, scope, left, right)
+	parameters := left.props.schema.Intersection(join.Parameters)
+	return makeExpr(LogicalMarkJoin{join.Mark, filter.Predicates, parameters}, left, right)
 }
 
 func markJoinToSemiJoin(filter LogicalFilter, join LogicalMarkJoin, left, right OperatorExpr) OperatorExpr {
 	if isMark(filter, join) {
-		return makeExpr(LogicalJoin{SemiJoinType, join.Predicates}, right.Scope, left, right)
+		return makeExpr(LogicalJoin{SemiJoinType, join.Predicates}, left, right)
 	}
 	if isNotMark(filter, join) {
-		return makeExpr(LogicalJoin{AntiJoinType, join.Predicates}, right.Scope, left, right)
+		return makeExpr(LogicalJoin{AntiJoinType, join.Predicates}, left, right)
 	}
 	panic("should have failed condition")
 }
@@ -388,9 +390,9 @@ func isNotMark(filter LogicalFilter, join LogicalMarkJoin) bool {
 	return isCall && call.Fn == "ZetaSQL:$not" && call.Args[0].equal(Column{join.Mark})
 }
 
-func pullFilterThroughSingleJoin(join LogicalSingleJoin, scope Scope, filter LogicalFilter, left, right OperatorExpr) OperatorExpr {
-	parameters := left.Scope.Intersection(join.Parameters)
-	return makeExpr(LogicalSingleJoin{filter.Predicates, parameters}, scope, left, right)
+func pullFilterThroughSingleJoin(join LogicalSingleJoin, filter LogicalFilter, left, right OperatorExpr) OperatorExpr {
+	parameters := left.props.schema.Intersection(join.Parameters)
+	return makeExpr(LogicalSingleJoin{filter.Predicates, parameters}, left, right)
 }
 
 func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, input OperatorExpr) (OperatorExpr, bool) {
@@ -411,8 +413,8 @@ func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, inpu
 	}
 	// We may need to project some additional attributes used by filter
 	for _, predicate := range corr {
-		for _, c := range predicate.scope() {
-			if input.Scope.Contains(c) && !newScope.Contains(c) {
+		for _, c := range predicate.used() {
+			if input.props.schema.Contains(c) && !newScope.Contains(c) {
 				newProject.Exprs = append(newProject.Exprs, Attr{nil, c})
 				newScope.Add(c)
 			}
@@ -420,10 +422,10 @@ func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, inpu
 	}
 	// If there are uncorrelated predicates, put them back onto the input
 	if len(uncorr) > 0 {
-		input = makeExpr(LogicalFilter{uncorr}, input.Scope, input)
+		input = makeExpr(LogicalFilter{uncorr}, input)
 	}
 	// Construct a new outer filter using the correlated predicates
-	return makeExpr(LogicalFilter{corr}, newScope, makeExpr(newProject, newScope, input)), true
+	return makeExpr(LogicalFilter{corr}, makeExpr(newProject, input)), true
 }
 
 func pullFilterThroughAggregate(agg LogicalAggregate, filter LogicalFilter, input OperatorExpr) (OperatorExpr, bool) {
@@ -450,8 +452,8 @@ func pullFilterThroughAggregate(agg LogicalAggregate, filter LogicalFilter, inpu
 	// We may need to project some additional attributes used by filter
 	// TODO need to verify that predicates are simple enough that this won't mess up group-by
 	for _, predicate := range corr {
-		for _, c := range predicate.scope() {
-			if input.Scope.Contains(c) && !newScope.Contains(c) {
+		for _, c := range predicate.used() {
+			if input.props.schema.Contains(c) && !newScope.Contains(c) {
 				newAgg.GroupBy = append(newAgg.GroupBy, Attr{nil, c})
 				newScope.Add(c)
 			}
@@ -459,14 +461,14 @@ func pullFilterThroughAggregate(agg LogicalAggregate, filter LogicalFilter, inpu
 	}
 	// If there are uncorrelated predicates, put them back onto the input
 	if len(uncorr) > 0 {
-		input = makeExpr(LogicalFilter{uncorr}, input.Scope, input)
+		input = makeExpr(LogicalFilter{uncorr}, input)
 	}
-	return makeExpr(LogicalFilter{corr}, newScope, makeExpr(newAgg, newScope, input)), true
+	return makeExpr(LogicalFilter{corr}, makeExpr(newAgg, input)), true
 }
 
 func splitCorrelatedPredicates(predicates []ScalarExpr, input OperatorExpr) (corr, uncorr []ScalarExpr) {
 	for _, predicate := range predicates {
-		if input.Scope.ContainsAll(predicate.scope()) {
+		if input.props.schema.ContainsAll(predicate.used()) {
 			uncorr = append(uncorr, predicate)
 		} else {
 			corr = append(corr, predicate)
@@ -475,7 +477,7 @@ func splitCorrelatedPredicates(predicates []ScalarExpr, input OperatorExpr) (cor
 	return
 }
 
-func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, projectScope Scope, input OperatorExpr) (OperatorExpr, bool) {
+func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, input OperatorExpr) (OperatorExpr, bool) {
 	// Identify "stuck predicates" that depend on expressions in the projection.
 	// In principle, we could copy these expressions into the filter,
 	// but then we'd have to verify they are deterministic, have no effects, and account for their cost.
@@ -485,17 +487,17 @@ func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, proj
 		return OperatorExpr{}, false
 	}
 	// Create a new filter operation
-	result := makeExpr(project, projectScope, makeExpr(LogicalFilter{free}, input.Scope, input))
+	result := makeExpr(project, makeExpr(LogicalFilter{free}, input))
 	// If there are stuck predicates, put them back on top
 	if len(stuck) > 0 {
-		result = makeExpr(LogicalFilter{stuck}, projectScope, result)
+		result = makeExpr(LogicalFilter{stuck}, result)
 	}
 	return result, true
 }
 
 func splitFreePredicates(exprs []ScalarExpr, added Scope) (free, stuck []ScalarExpr) {
 	for _, p := range exprs {
-		if p.scope().ContainsAny(added) {
+		if p.used().ContainsAny(added) {
 			stuck = append(stuck, p)
 		} else {
 			free = append(free, p)
@@ -508,7 +510,7 @@ func combineConsecutiveFilters(top, bottom LogicalFilter, input OperatorExpr) Op
 	var both []ScalarExpr
 	both = append(both, bottom.Predicates...)
 	both = append(both, top.Predicates...)
-	return makeExpr(LogicalFilter{both}, input.Scope, input)
+	return makeExpr(LogicalFilter{both}, input)
 }
 
 func combineConsecutiveProjects(top, bottom LogicalProject, input OperatorExpr) (OperatorExpr, bool) {
@@ -526,45 +528,43 @@ func combineConsecutiveProjects(top, bottom LogicalProject, input OperatorExpr) 
 		}
 	}
 	newBottom := LogicalProject{both}
-	newBottomScope := newBottom.computeScope([]Scope{input.Scope})
-	return makeExpr(newBottom, newBottomScope, input), true
+	return makeExpr(newBottom, input), true
 }
 
 func containsStuckAttrs(attrs []Attr, added Scope) bool {
 	for _, p := range attrs {
-		if p.Expr != nil && p.Expr.scope().ContainsAny(added) {
+		if p.Expr != nil && p.Expr.used().ContainsAny(added) {
 			return true
 		}
 	}
 	return false
 }
 
-func logicalInnerJoinCommutivity(join LogicalJoin, scope Scope, left, right OperatorExpr) OperatorExpr {
-	return makeExpr(join, scope, right, left)
+func logicalInnerJoinCommutivity(join LogicalJoin, left, right OperatorExpr) OperatorExpr {
+	return makeExpr(join, right, left)
 }
 
 func logicalInnerJoinAssociativity(left OperatorExpr, leftChildJoin LogicalJoin, middle OperatorExpr, parentJoin LogicalJoin, right OperatorExpr) OperatorExpr {
 	// Redistribute predicates
 	var parentJoinPredicates, rightChildJoinPredicates []ScalarExpr
-	rightScope := middle.Scope.Union(right.Scope)
+	rightScope := middle.props.schema.Union(right.props.schema)
 	for _, p := range leftChildJoin.Predicates {
-		if rightScope.ContainsAll(p.scope()) {
+		if rightScope.ContainsAll(p.used()) {
 			rightChildJoinPredicates = append(rightChildJoinPredicates, p)
 		} else {
 			parentJoinPredicates = append(parentJoinPredicates, p)
 		}
 	}
 	for _, p := range parentJoin.Predicates {
-		if rightScope.ContainsAll(p.scope()) {
+		if rightScope.ContainsAll(p.used()) {
 			rightChildJoinPredicates = append(rightChildJoinPredicates, p)
 		} else {
 			parentJoinPredicates = append(parentJoinPredicates, p)
 		}
 	}
 	// Create new joins
-	parentScope := left.Scope.Union(rightScope)
-	newRight := makeExpr(LogicalJoin{InnerJoinType, rightChildJoinPredicates}, rightScope, middle, right)
-	return makeExpr(LogicalJoin{InnerJoinType, parentJoinPredicates}, parentScope, left, newRight)
+	newRight := makeExpr(LogicalJoin{InnerJoinType, rightChildJoinPredicates}, middle, right)
+	return makeExpr(LogicalJoin{InnerJoinType, parentJoinPredicates}, left, newRight)
 }
 
 func (r rule) String() string {

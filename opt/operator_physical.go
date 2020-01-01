@@ -219,22 +219,6 @@ func (op SetOperation) physicalCost(output logicalProps, inputs []logicalProps) 
 	return Cost(output.cardinality) * costTouchCopy
 }
 
-func (Leaf) computeScope([]Scope) Scope                { panic("leaf") }
-func (TableFreeScan) computeScope([]Scope) Scope       { panic("physical") }
-func (SeqScan) computeScope([]Scope) Scope             { panic("physical") }
-func (Filter) computeScope([]Scope) Scope              { panic("physical") }
-func (Project) computeScope([]Scope) Scope             { panic("physical") }
-func (NestedLoop) computeScope([]Scope) Scope          { panic("physical") }
-func (HashJoin) computeScope([]Scope) Scope            { panic("physical") }
-func (RecursiveSingleJoin) computeScope([]Scope) Scope { panic("physical") }
-func (SingleJoin) computeScope([]Scope) Scope          { panic("physical") }
-func (RecursiveMarkJoin) computeScope([]Scope) Scope   { panic("physical") }
-func (MarkJoin) computeScope([]Scope) Scope            { panic("physical") }
-func (Aggregate) computeScope([]Scope) Scope           { panic("physical") }
-func (Limit) computeScope([]Scope) Scope               { panic("physical") }
-func (Sort) computeScope([]Scope) Scope                { panic("physical") }
-func (SetOperation) computeScope([]Scope) Scope        { panic("physical") }
-
 func (Leaf) hash(hash.Hash32)                { panic("leaf") }
 func (TableFreeScan) hash(hash.Hash32)       { panic("physical") }
 func (SeqScan) hash(hash.Hash32)             { panic("physical") }
@@ -276,7 +260,9 @@ func (op TableFreeScan) String() string {
 func (op SeqScan) String() string {
 	return fmt.Sprintf("SeqScan %s", argsOnly(op.LogicalGet.String()))
 }
-func (op Filter) String() string { return fmt.Sprintf("Filter %s", argsOnly(op.LogicalFilter.String())) }
+func (op Filter) String() string {
+	return fmt.Sprintf("Filter %s", argsOnly(op.LogicalFilter.String()))
+}
 func (op Project) String() string {
 	return fmt.Sprintf("Project %s", argsOnly(op.LogicalProject.String()))
 }
@@ -333,8 +319,12 @@ func (op MarkJoin) String() string {
 func (op Aggregate) String() string {
 	return fmt.Sprintf("Aggregate %s", argsOnly(op.LogicalAggregate.String()))
 }
-func (op Limit) String() string { return fmt.Sprintf("Limit %s", argsOnly(op.LogicalLimit.String())) }
-func (op Sort) String() string  { return fmt.Sprintf("Sort %s", argsOnly(op.LogicalSort.String())) }
+func (op Limit) String() string {
+	return fmt.Sprintf("Limit %s", argsOnly(op.LogicalLimit.String()))
+}
+func (op Sort) String() string {
+	return fmt.Sprintf("Sort %s", argsOnly(op.LogicalSort.String()))
+}
 func (op SetOperation) String() string {
 	return fmt.Sprintf("SetOperation %s", argsOnly(op.LogicalSetOperation.String()))
 }

@@ -16,8 +16,6 @@ type group struct {
 	// No matter how we implement this group using physical operators,
 	// these logical characteristics will not change.
 	props logicalProps
-	// scope is the set of all columns logically visible in the current query plan.
-	scope Scope
 	// lowerBound is a crude estimate of the lowest-cost plan we could possibly discover.
 	// We calculated it by looking at the logical scope of the current group
 	// and considering the minimal cost of joins operator overhead to create it.
@@ -37,6 +35,13 @@ type group struct {
 
 type logicalProps struct {
 	cardinality int64
+	// schema contains all attributes that are defined within this expression
+	// and available in the output of this operator.
+	schema Scope
+	// free contains attributes that are used within this expression,
+	// but defined outside and passed in as part of a correlated subquery.
+	// TODO delete this, it's not accurate during transformations
+	free Scope
 }
 
 type groupID int
@@ -80,8 +85,7 @@ func (m *multiExpr) winner(opt *Optimizer) OperatorExpr {
 	for i, gid := range m.inputs {
 		inputs[i] = opt.ss.groups[gid].winner.plan.winner(opt)
 	}
-	scope := opt.ss.groups[m.parent].scope
-	return OperatorExpr{m.op, scope, inputs}
+	return OperatorExpr{m.op, inputs, nil}
 }
 
 func (m *multiExpr) hashLogic(h hash.Hash32) {

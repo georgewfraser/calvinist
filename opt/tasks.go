@@ -158,10 +158,19 @@ func (t *applyRule) perform(opt *Optimizer) {
 }
 
 func (t *applyRule) format(ss *sspace) string {
+	var s strings.Builder
+	s.WriteString("applyRule")
 	if t.explore {
-		return fmt.Sprintf("applyRule (explore) %s %d", t.rule.String(), t.mexpr.parent)
+		s.WriteString(" (explore)")
 	}
-	return fmt.Sprintf("applyRule %s %d", t.rule.String(), t.mexpr.parent)
+	s.WriteRune(' ')
+	s.WriteString(t.rule.String())
+	s.WriteString(fmt.Sprintf(" %d:", t.mexpr.parent))
+	s.WriteString(t.mexpr.op.String())
+	for _, i := range t.mexpr.inputs {
+		s.WriteString(fmt.Sprintf(" %d", i))
+	}
+	return s.String()
 }
 
 func (t *applyRule) explain(ss *sspace) string {

@@ -158,10 +158,9 @@ var optTests = []struct {
 		query: `select first_name from person where person_id in (select person_id from customer)`,
 		expect: `Project person.first_name
 					Filter $mark.$in
-						RecursiveMarkJoin $mark.$in [person.person_id]
-							Filter (ZetaSQL:$equal person.person_id customer.person_id)
-								Project customer.person_id
-									SeqScan customer
+						MarkJoin $mark.$in (ZetaSQL:$equal person.person_id customer.person_id)
+							Project customer.person_id
+								SeqScan customer
 							SeqScan person`,
 		rules: implementationRules,
 	},
@@ -266,4 +265,18 @@ var optTests = []struct {
 						Project (ZetaSQL:$divide (Cast customer.customer_id float64) 2):$subquery2.id
 							SeqScan customer`,
 	},
+	{
+		query:  `select 1 from person, store where person.person_id in (select person_id from customer where customer.store_id = store.store_id)`,
+		expect: `TODO need to push predicate through decorrelated mark join into input join`,
+	},
+}
+
+func TestOpt(t *testing.T) {
+	var cleanup func()
+	sql, cleanup = zclient.MockZetaSql()
+	defer cleanup()
+	// verbose = true
+	// t.Run("convert", testConvert)
+	t.Run("optimize", testOptimize)
+	// t.Run("calcite", testCalcite)
 }

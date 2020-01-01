@@ -118,7 +118,6 @@ type Operator interface {
 	Type() OperatorType
 	logicalProps(inputs []logicalProps) logicalProps
 	physicalCost(output logicalProps, inputs []logicalProps) Cost
-	computeScope(inputs []Scope) Scope
 	hash(hash.Hash32)
 	equal(Operator) bool
 	String() string
@@ -128,42 +127,9 @@ type Operator interface {
 // with an Operator at the top of the tree and 0 or more inputs to that operator.
 type OperatorExpr struct {
 	Op     Operator
-	Scope  Scope
 	Inputs []OperatorExpr
-}
-
-func (op OperatorExpr) hash(h hash.Hash32) {
-	op.Op.hash(h)
-	for _, in := range op.Inputs {
-		in.hash(h)
-	}
-}
-
-func (op OperatorExpr) equal(that OperatorExpr) bool {
-	if !op.Op.equal(that.Op) {
-		return false
-	}
-	if len(op.Inputs) != len(that.Inputs) {
-		return false
-	}
-	for i := range op.Inputs {
-		if !op.Inputs[i].equal(that.Inputs[i]) {
-			return false
-		}
-	}
-	return true
-}
-
-func (op OperatorExpr) String() string {
-	var s strings.Builder
-	s.WriteRune('(')
-	s.WriteString(op.Op.String())
-	for _, c := range op.Inputs {
-		s.WriteRune(' ')
-		s.WriteString(c.String())
-	}
-	s.WriteRune(')')
-	return s.String()
+	// props is only set during pattern-matching
+	props *logicalProps
 }
 
 func (op OperatorExpr) explain(ss *sspace, indent int, s *strings.Builder) {
@@ -178,7 +144,6 @@ func (op OperatorExpr) explain(ss *sspace, indent int, s *strings.Builder) {
 	}
 }
 
-// TODO instead of explicitly passing in scope, using computeScope
-func makeExpr(op Operator, scope Scope, children ...OperatorExpr) OperatorExpr {
-	return OperatorExpr{op, scope, children}
+func makeExpr(op Operator, children ...OperatorExpr) OperatorExpr {
+	return OperatorExpr{op, children, nil}
 }

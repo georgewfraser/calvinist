@@ -48,9 +48,9 @@ func columnUniqueCardinality(column *zetasql.ResolvedColumnProto) int64 {
 	return globalStats[*column.TableName]
 }
 
-func touchCopyCost(cost logicalProps, scope Scope) Cost {
+func touchCopyCost(cost logicalProps) Cost {
 	var total, min, max int64 = cost.cardinality, math.MaxInt64, 0
-	tableMaxCuCard := tableMaxCuCards(scope)
+	tableMaxCuCard := tableMaxCuCards(cost.schema)
 	for _, card := range tableMaxCuCard {
 		if card < min {
 			min = card
@@ -65,10 +65,10 @@ func touchCopyCost(cost logicalProps, scope Scope) Cost {
 	return Cost(total) * costTouchCopy
 }
 
-func fetchingCost(cost logicalProps, scope Scope) Cost {
+func fetchingCost(cost logicalProps) Cost {
 	var total Cost
-	tableMaxCuCard := tableMaxCuCards(scope)
-	tableWidth := tableWidths(scope)
+	tableMaxCuCard := tableMaxCuCards(cost.schema)
+	tableWidth := tableWidths(cost.schema)
 	for table := range tableMaxCuCard {
 		total += Cost(tableMaxCuCard[table]*tableWidth[table]) * (costCPURead + costIO)
 	}

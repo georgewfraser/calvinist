@@ -96,11 +96,11 @@ func (conv *Converter) convertAnyResolvedScan(q *zetasql.AnyResolvedScanProto) O
 }
 
 func (conv *Converter) convertSingleRow(q *zetasql.ResolvedSingleRowScanProto) OperatorExpr {
-	return makeExpr(LogicalGet{}, emptyScope)
+	return makeExpr(LogicalGet{})
 }
 
 func (conv *Converter) convertTableScan(q *zetasql.ResolvedTableScanProto) OperatorExpr {
-	return makeExpr(LogicalGet{q, nil}, makeScope(q.Parent.ColumnList...))
+	return makeExpr(LogicalGet{q, nil})
 }
 
 func (conv *Converter) convertJoin(q *zetasql.ResolvedJoinScanProto) OperatorExpr {
@@ -109,23 +109,22 @@ func (conv *Converter) convertJoin(q *zetasql.ResolvedJoinScanProto) OperatorExp
 	input := asJoin(q, left, right)
 	if q.JoinExpr != nil {
 		predicates := conv.convertPredicate(q.JoinExpr, &input)
-		input = makeExpr(LogicalFilter{predicates}, input.Scope, input)
+		input = makeExpr(LogicalFilter{predicates}, input)
 	}
 	return input
 }
 
 func asJoin(q *zetasql.ResolvedJoinScanProto, left, right OperatorExpr) OperatorExpr {
-	scope := makeScope(q.Parent.ColumnList...)
 	switch *q.JoinType {
 	case zetasql.ResolvedJoinScanEnums_INNER:
-		return makeExpr(LogicalJoin{InnerJoinType, nil}, scope, left, right)
+		return makeExpr(LogicalJoin{InnerJoinType, nil}, left, right)
 	case zetasql.ResolvedJoinScanEnums_LEFT:
 		// Note how right and left are reversed, so the build side is always on the left
-		return makeExpr(LogicalJoin{LeftJoinType, nil}, scope, right, left)
+		return makeExpr(LogicalJoin{LeftJoinType, nil}, right, left)
 	case zetasql.ResolvedJoinScanEnums_RIGHT:
-		return makeExpr(LogicalJoin{RightJoinType, nil}, scope, left, right)
+		return makeExpr(LogicalJoin{RightJoinType, nil}, left, right)
 	case zetasql.ResolvedJoinScanEnums_FULL:
-		return makeExpr(LogicalJoin{OuterJoinType, nil}, scope, left, right)
+		return makeExpr(LogicalJoin{OuterJoinType, nil}, left, right)
 	default:
 		panic(*q.JoinType)
 	}
@@ -134,7 +133,7 @@ func asJoin(q *zetasql.ResolvedJoinScanProto, left, right OperatorExpr) Operator
 func (conv *Converter) convertFilter(q *zetasql.ResolvedFilterScanProto) OperatorExpr {
 	input := conv.convertAnyResolvedScan(q.InputScan)
 	filter := conv.convertPredicate(q.FilterExpr, &input)
-	return makeExpr(LogicalFilter{filter}, makeScope(q.Parent.ColumnList...), input)
+	return makeExpr(LogicalFilter{filter}, input)
 }
 
 func (conv *Converter) convertPredicate(predicate *zetasql.AnyResolvedExprProto, outer *OperatorExpr) []ScalarExpr {
@@ -178,11 +177,10 @@ func (conv *Converter) convertSetOperation(q *zetasql.ResolvedSetOperationScanPr
 		operation, distinct = ExceptOperation, true
 	}
 	op := LogicalSetOperation{operation, distinct}
-	scope := makeScope(q.Parent.ColumnList...)
 	right := conv.convertAnyResolvedScan(q.InputItemList[len(q.InputItemList)-1].Scan)
 	for i := len(q.InputItemList) - 2; i >= 0; i-- {
 		left := conv.convertAnyResolvedScan(q.InputItemList[i].Scan)
-		right = makeExpr(op, scope, left, right)
+		right = makeExpr(op, left, right)
 	}
 	return right
 }
@@ -190,9 +188,9 @@ func (conv *Converter) convertSetOperation(q *zetasql.ResolvedSetOperationScanPr
 func (conv *Converter) convertOrderBy(q *zetasql.ResolvedOrderByScanProto) OperatorExpr {
 	order := conv.convertOrderByList(q.OrderByItemList)
 	input := conv.convertAnyResolvedScan(q.InputScan)
-	sort := makeExpr(LogicalSort{order}, makeScope(q.Parent.ColumnList...), input)
+	sort := makeExpr(LogicalSort{order}, input)
 	outputs := conv.convertColumnList(q.Parent.ColumnList)
-	return makeExpr(LogicalProject{outputs}, makeScope(q.Parent.ColumnList...), sort)
+	return makeExpr(LogicalProject{outputs}, sort)
 }
 
 func (conv *Converter) convertOrderByList(os []*zetasql.ResolvedOrderByItemProto) []OrderBy {
@@ -233,7 +231,7 @@ func (conv *Converter) convertLimitOffset(q *zetasql.ResolvedLimitOffsetScanProt
 	if offset == nil {
 		offset = Literal{0, reflect.TypeOf(int64(0))}
 	}
-	return makeExpr(LogicalLimit{limit, offset}, makeScope(q.Parent.ColumnList...), input)
+	return makeExpr(LogicalLimit{limit, offset}, input)
 }
 
 func (conv *Converter) convertProject(q *zetasql.ResolvedProjectScanProto) OperatorExpr {
@@ -246,7 +244,7 @@ func (conv *Converter) convertProject(q *zetasql.ResolvedProjectScanProto) Opera
 	for i, c := range q.Parent.ColumnList {
 		outputs[i] = Attr{computed[*c.ColumnId], c}
 	}
-	return makeExpr(LogicalProject{outputs}, makeScope(q.Parent.ColumnList...), input)
+	return makeExpr(LogicalProject{outputs}, input)
 }
 
 func (conv *Converter) convertWith(q *zetasql.ResolvedWithScanProto) OperatorExpr {
@@ -267,7 +265,7 @@ func (conv *Converter) convertAggregate(q *zetasql.ResolvedAggregateScanProto) O
 	input := conv.convertAnyResolvedScan(q.Parent.InputScan)
 	groupBy := conv.convertComputedColumnList(q.Parent.GroupByList, &input)
 	aggregate := conv.convertComputedColumnList(q.Parent.AggregateList, &input)
-	return makeExpr(LogicalAggregate{groupBy, aggregate}, makeScope(q.Parent.Parent.ColumnList...), input)
+	return makeExpr(LogicalAggregate{groupBy, aggregate}, input)
 }
 
 func (conv *Converter) convertExprList(es []*zetasql.AnyResolvedExprProto, outer *OperatorExpr) []ScalarExpr {
@@ -433,16 +431,14 @@ func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 	switch *e.SubqueryType {
 	case zetasql.ResolvedSubqueryExprEnums_SCALAR:
 		corr := conv.convertAnyResolvedScan(e.Subquery)
-		scope := outer.Scope.Union(makeScope(singleColumn(e.Subquery)))
-		*outer = makeExpr(LogicalSingleJoin{nil, parameters}, scope, corr, *outer)
+		*outer = makeExpr(LogicalSingleJoin{nil, parameters}, corr, *outer)
 		return Column{singleColumn(e.Subquery)}
 	case zetasql.ResolvedSubqueryExprEnums_ARRAY:
 		panic("TODO")
 	case zetasql.ResolvedSubqueryExprEnums_EXISTS:
 		mark := conv.createColumn("$mark", "$exists")
 		corr := conv.convertAnyResolvedScan(e.Subquery)
-		scope := outer.Scope.Union(makeScope(mark))
-		*outer = makeExpr(LogicalMarkJoin{mark, nil, parameters}, scope, corr, *outer)
+		*outer = makeExpr(LogicalMarkJoin{mark, nil, parameters}, corr, *outer)
 		return Column{mark}
 	case zetasql.ResolvedSubqueryExprEnums_IN:
 		mark := conv.createColumn("$mark", "$in")
@@ -452,10 +448,7 @@ func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 		args := []ScalarExpr{in, sel}
 		equals := CallFn{"ZetaSQL:$equal", args}
 		predicates := []ScalarExpr{equals}
-		corr = makeExpr(LogicalFilter{predicates}, corr.Scope, corr)
-		scope := outer.Scope.Union(makeScope(mark))
-		parameters = parameters.Union(in.scope())
-		*outer = makeExpr(LogicalMarkJoin{mark, nil, parameters}, scope, corr, *outer)
+		*outer = makeExpr(LogicalMarkJoin{mark, predicates, parameters}, corr, *outer)
 		return Column{mark}
 	default:
 		panic(*e.SubqueryType)

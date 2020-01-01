@@ -52,7 +52,6 @@ type LogicalJoin struct {
 }
 
 // JoinType differentiates the various types of join in LogicalJoin.
-// It doesn't include exotic joins like MarkJoin or SingleJoin.
 type JoinType int
 
 const (
@@ -173,22 +172,99 @@ func (LogicalSort) Type() OperatorType         { return LogicalSortType }
 func (LogicalSetOperation) Type() OperatorType { return LogicalSetOperationType }
 
 func (op LogicalGet) logicalProps(inputs []logicalProps) logicalProps {
+	var props logicalProps
 	if op.Table == nil {
-		return logicalProps{1} // TODO
+		props.cardinality = 1
+		props.schema = emptyScope
+		props.free = emptyScope
+		return props
 	}
-	if len(op.Predicates) != 0 {
-		return logicalProps{cardinality(op.Table.Table) / 2} // TODO
+	props.cardinality = cardinality(op.Table.Table)
+	if len(op.Predicates) > 0 {
+		props.cardinality /= 2
 	}
-	return logicalProps{cardinality(op.Table.Table)}
+	props.schema = makeScope(op.Table.Parent.ColumnList...)
+	props.free = emptyScope
+	props.free = addFreePredicates(props, op.Predicates)
+	return props
 }
 func (op LogicalFilter) logicalProps(inputs []logicalProps) logicalProps {
-	return logicalProps{inputs[0].cardinality / 2} // TODO
+	var props logicalProps
+	props.cardinality = inputs[0].cardinality
+	if len(op.Predicates) > 0 {
+		props.cardinality /= 2
+	}
+	props.schema = inputs[0].schema
+	props.free = addFreePredicates(inputs[0], op.Predicates)
+	return props
+}
+func addFreePredicates(input logicalProps, predicates []ScalarExpr) Scope {
+	var copyOnWrite Scope
+	for _, p := range predicates {
+		for _, c := range p.used() {
+			if !input.schema.Contains(c) {
+				if copyOnWrite == nil {
+					copyOnWrite = make(Scope)
+				}
+				copyOnWrite.Add(c)
+			}
+		}
+	}
+	if copyOnWrite == nil {
+		return input.free
+	}
+	copyOnWrite.Merge(input.free)
+	return copyOnWrite
 }
 func (op LogicalProject) logicalProps(inputs []logicalProps) logicalProps {
-	return logicalProps{inputs[0].cardinality}
+	var props logicalProps
+	props.cardinality = inputs[0].cardinality
+	props.schema = schemaFromAttrs(op.Exprs)
+	props.free = addFreeAttrs(inputs[0], op.Exprs)
+	return props
+}
+func schemaFromAttrs(attrs []Attr) Scope {
+	schema := make(Scope)
+	for _, a := range attrs {
+		schema.Add(a.Column)
+	}
+	return schema
+}
+func addFreeAttrs(input logicalProps, attrs []Attr) Scope {
+	var copyOnWrite Scope
+	for _, a := range attrs {
+		if a.Expr == nil {
+			continue
+		}
+		for _, c := range a.Expr.used() {
+			if !input.schema.Contains(c) {
+				if copyOnWrite == nil {
+					copyOnWrite = make(Scope)
+				}
+				copyOnWrite.Add(c)
+			}
+		}
+	}
+	if copyOnWrite == nil {
+		return input.free
+	}
+	copyOnWrite.Merge(input.free)
+	return copyOnWrite
+}
+func (op LogicalProject) addedColumns() Scope {
+	scope := make(Scope)
+	for _, attr := range op.Exprs {
+		if attr.Expr != nil {
+			scope.Add(attr.Column)
+		}
+	}
+	return scope
 }
 func (op LogicalJoin) logicalProps(inputs []logicalProps) logicalProps {
-	return logicalProps{op.cardinality(inputs)}
+	var props logicalProps
+	props.cardinality = op.cardinality(inputs)
+	props.schema, props.free = joinLogicalProps(inputs[0], inputs[1], op.Predicates)
+	return props
 }
 func (op LogicalJoin) cardinality(inputs []logicalProps) int64 {
 	left, right := inputs[0].cardinality, inputs[1].cardinality
@@ -218,32 +294,82 @@ func min(i, j int64) int64 {
 	}
 	return j
 }
+func joinLogicalProps(left, right logicalProps, predicates []ScalarExpr) (schema, free Scope) {
+	schema = left.schema.Union(right.schema)
+	free = left.free.Union(right.free)
+	for _, p := range predicates {
+		for _, c := range p.used() {
+			if !schema.Contains(c) {
+				free.Add(c)
+			}
+		}
+	}
+	return
+}
 func (op LogicalSingleJoin) logicalProps(inputs []logicalProps) logicalProps {
-	return logicalProps{inputs[1].cardinality}
+	var props logicalProps
+	props.cardinality = inputs[1].cardinality
+	props.schema, props.free = joinLogicalProps(inputs[0], inputs[1], op.Predicates)
+	return props
 }
 func (op LogicalMarkJoin) logicalProps(inputs []logicalProps) logicalProps {
-	return logicalProps{inputs[1].cardinality}
+	var props logicalProps
+	props.cardinality = inputs[1].cardinality
+	props.schema = inputs[1].schema.Union(makeScope(op.Mark))
+	props.free = inputs[0].free.Union(inputs[1].free) // TODO this is missing IN / parameters but I think I'm going to delete it anyway
+	return props
 }
 func (op LogicalAggregate) logicalProps(inputs []logicalProps) logicalProps {
-	cardinality := inputs[0].cardinality / 2 // TODO
-	return logicalProps{cardinality}
+	var props logicalProps
+	props.cardinality = inputs[0].cardinality / 2
+	props.schema = make(Scope)
+	props.free = make(Scope)
+	addFromAttrs(inputs[0], op.GroupBy, props.schema, props.free)
+	addFromAttrs(inputs[0], op.Aggregate, props.schema, props.free)
+	return props
+}
+func addFromAttrs(input logicalProps, attrs []Attr, schema, free Scope) {
+	for _, attr := range attrs {
+		schema.Add(attr.Column)
+		if attr.Expr == nil {
+			continue
+		}
+		for _, c := range attr.Expr.used() {
+			if !input.schema.Contains(c) {
+				free.Add(c)
+			}
+		}
+	}
 }
 func (op LogicalLimit) logicalProps(inputs []logicalProps) logicalProps {
-	cardinality := inputs[0].cardinality / 2 // TODO
-	return logicalProps{cardinality}
+	var props logicalProps
+	props.cardinality = inputs[0].cardinality / 2
+	props.schema = inputs[0].schema
+	props.free = addFreePredicates(inputs[0], []ScalarExpr{op.Limit, op.Offset})
+	return props
 }
 func (op LogicalSort) logicalProps(inputs []logicalProps) logicalProps {
-	cardinality := inputs[0].cardinality
-	return logicalProps{cardinality}
+	var props logicalProps
+	props.cardinality = inputs[0].cardinality
+	props.schema = inputs[0].schema
+	props.free = inputs[0].free
+	return props
 }
 func (op LogicalSetOperation) logicalProps(inputs []logicalProps) logicalProps {
+	var props logicalProps
+	props.cardinality = op.cardinality(inputs)
+	props.schema = inputs[0].schema
+	props.free = inputs[0].schema.Union(inputs[1].schema)
+	return props
+}
+func (op LogicalSetOperation) cardinality(inputs []logicalProps) int64 {
 	switch op.Operation {
 	case UnionOperation:
 		var sum int64
 		for _, input := range inputs {
 			sum += input.cardinality
 		}
-		return logicalProps{sum}
+		return sum
 	case IntersectOperation:
 		var min int64 = math.MaxInt64
 		for _, input := range inputs {
@@ -251,9 +377,9 @@ func (op LogicalSetOperation) logicalProps(inputs []logicalProps) logicalProps {
 				min = input.cardinality
 			}
 		}
-		return logicalProps{min}
+		return min
 	case ExceptOperation:
-		return logicalProps{inputs[0].cardinality / 2} // TODO
+		return inputs[0].cardinality / 2 // TODO
 	default:
 		panic(op.Operation)
 	}
@@ -275,53 +401,6 @@ func (LogicalSort) physicalCost(output logicalProps, inputs []logicalProps) Cost
 func (LogicalSetOperation) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	panic("logical")
 }
-
-func (op LogicalGet) computeScope(inputs []Scope) Scope {
-	if op.Table == nil {
-		return emptyScope
-	}
-	return makeScope(op.Table.Parent.ColumnList...)
-}
-func (op LogicalFilter) computeScope(inputs []Scope) Scope { return inputs[0] }
-func (op LogicalProject) computeScope(inputs []Scope) Scope {
-	columns := make([]*zetasql.ResolvedColumnProto, len(op.Exprs))
-	for i, attr := range op.Exprs {
-		columns[i] = attr.Column
-	}
-	return makeScope(columns...)
-}
-func (op LogicalProject) addedColumns() Scope {
-	scope := make(Scope)
-	for _, attr := range op.Exprs {
-		if attr.Expr != nil {
-			scope.Add(attr.Column)
-		}
-	}
-	return scope
-}
-func (op LogicalJoin) computeScope(inputs []Scope) Scope {
-	return inputs[0].Union(inputs[1])
-}
-func (op LogicalSingleJoin) computeScope(inputs []Scope) Scope {
-	return inputs[0].Union(inputs[1])
-}
-func (op LogicalMarkJoin) computeScope(inputs []Scope) Scope {
-	// inputs[1] produces only op.Mark
-	return inputs[1].Union(makeScope(op.Mark))
-}
-func (op LogicalAggregate) computeScope(inputs []Scope) Scope {
-	var columns []*zetasql.ResolvedColumnProto
-	for _, sel := range op.GroupBy {
-		columns = append(columns, sel.Column)
-	}
-	for _, sel := range op.Aggregate {
-		columns = append(columns, sel.Column)
-	}
-	return makeScope(columns...)
-}
-func (op LogicalLimit) computeScope(inputs []Scope) Scope        { return inputs[0] }
-func (op LogicalSort) computeScope(inputs []Scope) Scope         { return inputs[0] }
-func (op LogicalSetOperation) computeScope(inputs []Scope) Scope { return inputs[0] }
 
 func (op LogicalGet) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
@@ -544,7 +623,9 @@ func (op LogicalAggregate) String() string {
 	writeProjects(op.Aggregate, &s)
 	return s.String()
 }
-func (op LogicalLimit) String() string { return fmt.Sprintf("LogicalLimit %s %s", op.Limit, op.Offset) }
+func (op LogicalLimit) String() string {
+	return fmt.Sprintf("LogicalLimit %s %s", op.Limit, op.Offset)
+}
 func (op LogicalSort) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())

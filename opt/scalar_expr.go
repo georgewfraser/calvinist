@@ -22,7 +22,7 @@ const (
 
 type ScalarExpr interface {
 	exprNode()
-	scope() Scope
+	used() Scope
 	hash(hash.Hash32)
 	equal(ScalarExpr) bool
 	String() string
@@ -59,20 +59,20 @@ func (CallFn) exprNode()          {}
 func (CallAggregateFn) exprNode() {}
 func (Cast) exprNode()            {}
 
-func (e Literal) scope() Scope {
+func (e Literal) used() Scope {
 	return emptyScope
 }
-func (e Column) scope() Scope {
+func (e Column) used() Scope {
 	return makeScope(e.Column)
 }
-func (e CallFn) scope() Scope {
+func (e CallFn) used() Scope {
 	return unionScope(e.Args)
 }
-func (e CallAggregateFn) scope() Scope {
+func (e CallAggregateFn) used() Scope {
 	return unionScope(e.Args)
 }
-func (e Cast) scope() Scope {
-	return e.Value.scope()
+func (e Cast) used() Scope {
+	return e.Value.used()
 }
 
 func (e Literal) hash(h hash.Hash32) {
@@ -187,9 +187,9 @@ func (e Cast) String() string {
 }
 
 func unionScope(exprs []ScalarExpr) Scope {
-	union := makeScope()
+	union := make(Scope)
 	for _, e := range exprs {
-		union = union.Union(e.scope())
+		union.Merge(e.used())
 	}
 	return union
 }

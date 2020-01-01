@@ -4,7 +4,7 @@ import "testing"
 
 func TestBindSimple(t *testing.T) {
 	var ssp sspace
-	expr := makeExpr(LogicalGet{}, emptyScope)
+	expr := makeExpr(LogicalGet{})
 	mexpr := ssp.newGroup(expr)
 	pat := makePattern(LogicalGetType)
 	binds := pat.bind(mexpr, &ssp)
@@ -15,7 +15,7 @@ func TestBindSimple(t *testing.T) {
 
 func TestBindNested(t *testing.T) {
 	var ssp sspace
-	expr := makeExpr(LogicalProject{}, emptyScope, makeExpr(LogicalGet{}, emptyScope))
+	expr := makeExpr(LogicalProject{}, makeExpr(LogicalGet{}))
 	mexpr := ssp.newGroup(expr)
 	pat := makePattern(LogicalProjectType, makePattern(LeafType))
 	binds := pat.bind(mexpr, &ssp)
@@ -26,7 +26,7 @@ func TestBindNested(t *testing.T) {
 
 func TestBindLeaf(t *testing.T) {
 	var ssp sspace
-	expr := makeExpr(LogicalGet{}, emptyScope)
+	expr := makeExpr(LogicalGet{})
 	mexpr := ssp.newGroup(expr)
 	pat := makePattern(LeafType)
 	binds := pat.bind(mexpr, &ssp)
