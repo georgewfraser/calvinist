@@ -192,12 +192,18 @@ func (op SingleJoin) physicalCost(output logicalProps, inputs []logicalProps) Co
 func (op RecursiveMarkJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	// TODO this is actually worse than nested loop because of the overhead of running a query
 	left, right := inputs[0].cardinality, inputs[1].cardinality
-	return Cost(left*right)*costCPUPred + Cost(output.cardinality)*costTouchCopy
+	// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)
+	// If we ever allow pushing predicates into joins, filters, and table scans, we will want to eliminate this
+	outputAndProjectMark := Cost(output.cardinality) * costTouchCopy * 2
+	return Cost(left*right)*costCPUPred + outputAndProjectMark
 }
 func (op MarkJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	// TODO this is not quite the same as a hash join
 	left, right := inputs[0].cardinality, inputs[1].cardinality
-	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
+	// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)
+	// If we ever allow pushing predicates into joins, filters, and table scans, we will want to eliminate this
+	outputAndProjectMark := Cost(output.cardinality) * costTouchCopy * 2
+	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + outputAndProjectMark
 }
 func (op Aggregate) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	costPerRow := costHashBuild + Cost(len(op.Aggregate))*costCPUApply
