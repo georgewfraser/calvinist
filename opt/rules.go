@@ -1,5 +1,7 @@
 package opt
 
+import "reflect"
+
 type ruleMask uint32
 type rule uint32
 
@@ -144,7 +146,7 @@ func (r rule) pattern() pattern {
 	case rulePullFilterThroughMarkJoin:
 		return makePattern(LogicalMarkJoinType, makePattern(LogicalFilterType, makePattern(LeafType)), makePattern(LeafType))
 	case ruleMarkJoinToSemiJoin:
-		return makePattern(LogicalFilterType, makePattern(LogicalMarkJoinType, makePattern(LeafType), makePattern(LeafType)))
+		return makePattern(LogicalMarkJoinType, makePattern(LeafType), makePattern(LeafType))
 	case rulePullFilterThroughSingleJoin:
 		return makePattern(LogicalSingleJoinType, makePattern(LogicalFilterType, makePattern(LeafType)), makePattern(LeafType))
 	case rulePullFilterThroughProject:
@@ -212,12 +214,8 @@ func (r rule) condition(op OperatorExpr) bool {
 	case rulePushImplicitFilterThroughSingleJoin:
 		return len(op.Op.(LogicalSingleJoin).Predicates) > 0
 	case ruleMarkJoinToSemiJoin:
-		filter := op.Op.(LogicalFilter)
-		join := op.Inputs[0].Op.(LogicalMarkJoin)
-		if join.Parameters.Size() > 0 {
-			return false
-		}
-		return isMark(filter, join) || isNotMark(filter, join)
+		join := op.Op.(LogicalMarkJoin)
+		return join.Parameters.Size() == 0 && (isSemiJoin(join) || isAntiJoin(join))
 	case ruleLogicalGetToTableFreeScan:
 		return op.Op.(LogicalGet).Table == nil
 	case ruleLogicalGetToSeqScan:
@@ -229,7 +227,8 @@ func (r rule) condition(op OperatorExpr) bool {
 	case ruleLogicalMarkJoinToRecursive:
 		return op.Op.(LogicalMarkJoin).Parameters.Size() > 0
 	case ruleLogicalMarkJoinToMarkJoin:
-		return op.Op.(LogicalMarkJoin).Parameters.Size() == 0
+		join := op.Op.(LogicalMarkJoin)
+		return join.Parameters.Size() == 0 && !isSemiJoin(join) && !isAntiJoin(join)
 	case ruleLogicalInnerJoinCommutivity:
 		return op.Op.(LogicalJoin).JoinType == InnerJoinType
 	case ruleLogicalInnerJoinAssociativity:
@@ -258,7 +257,7 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	case rulePullFilterThroughMarkJoin:
 		return pullFilterThroughMarkJoin(op.Op.(LogicalMarkJoin), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1]), true
 	case ruleMarkJoinToSemiJoin:
-		return markJoinToSemiJoin(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalMarkJoin), op.Inputs[0].Inputs[0], op.Inputs[0].Inputs[1]), true
+		return markJoinToSemiJoin(op.Op.(LogicalMarkJoin), op.Inputs[0], op.Inputs[1]), true
 	case rulePullFilterThroughSingleJoin:
 		return pullFilterThroughSingleJoin(op.Op.(LogicalSingleJoin), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1]), true
 	case rulePullFilterThroughProject:
@@ -432,27 +431,46 @@ func pullFilterThroughMarkJoin(join LogicalMarkJoin, filter LogicalFilter, left,
 	return makeExpr(LogicalMarkJoin{join.Mark, predicates, parameters}, left, right)
 }
 
-func markJoinToSemiJoin(filter LogicalFilter, join LogicalMarkJoin, left, right OperatorExpr) OperatorExpr {
-	if isMark(filter, join) {
-		return makeExpr(LogicalJoin{SemiJoinType, join.Predicates}, left, right)
+func markJoinToSemiJoin(join LogicalMarkJoin, left, right OperatorExpr) OperatorExpr {
+	projectMark := Attr{Literal{true, reflect.TypeOf(true)}, join.Mark}
+	if isSemiJoin(join) {
+		semi := makeExpr(LogicalJoin{SemiJoinType, removeMarkPredicate(join)}, left, right)
+		return makeExpr(LogicalProject{[]Attr{projectMark}}, semi)
 	}
-	if isNotMark(filter, join) {
-		return makeExpr(LogicalJoin{AntiJoinType, join.Predicates}, left, right)
+	if isAntiJoin(join) {
+		semi := makeExpr(LogicalJoin{AntiJoinType, removeNotMarkPredicate(join)}, left, right)
+		return makeExpr(LogicalProject{[]Attr{projectMark}}, semi)
 	}
 	panic("should have failed condition")
 }
-func isMark(filter LogicalFilter, join LogicalMarkJoin) bool {
-	if len(filter.Predicates) != 1 {
-		return false
-	}
-	return filter.Predicates[0].equal(Column{join.Mark})
+func isSemiJoin(join LogicalMarkJoin) bool {
+	return containsPredicate(join.Predicates, Column{join.Mark})
 }
-func isNotMark(filter LogicalFilter, join LogicalMarkJoin) bool {
-	if len(filter.Predicates) != 1 {
-		return false
+func removeMarkPredicate(join LogicalMarkJoin) []ScalarExpr {
+	return removePredicate(join.Predicates, Column{join.Mark})
+}
+func isAntiJoin(join LogicalMarkJoin) bool {
+	return containsPredicate(join.Predicates, CallFn{Fn: "ZetaSQL:$not", Args: []ScalarExpr{Column{join.Mark}}})
+}
+func removeNotMarkPredicate(join LogicalMarkJoin) []ScalarExpr {
+	return removePredicate(join.Predicates, CallFn{Fn: "ZetaSQL:$not", Args: []ScalarExpr{Column{join.Mark}}})
+}
+func containsPredicate(predicates []ScalarExpr, test ScalarExpr) bool {
+	for _, p := range predicates {
+		if p.equal(test) {
+			return true
+		}
 	}
-	call, isCall := filter.Predicates[0].(CallFn)
-	return isCall && call.Fn == "ZetaSQL:$not" && call.Args[0].equal(Column{join.Mark})
+	return false
+}
+func removePredicate(predicates []ScalarExpr, test ScalarExpr) []ScalarExpr {
+	var keep []ScalarExpr
+	for _, p := range predicates {
+		if !p.equal(test) {
+			keep = append(keep, p)
+		}
+	}
+	return keep
 }
 
 func pullFilterThroughSingleJoin(join LogicalSingleJoin, filter LogicalFilter, left, right OperatorExpr) OperatorExpr {
@@ -580,30 +598,76 @@ func combineConsecutiveFilters(top, bottom LogicalFilter, input OperatorExpr) Op
 }
 
 func combineConsecutiveProjects(top, bottom LogicalProject, input OperatorExpr) (OperatorExpr, bool) {
-	added := bottom.addedColumns()
-	// If we can't combine the projects, give up.
-	if containsStuckAttrs(top.Exprs, added) {
+	used := removeUnused(top.Exprs, bottom.Exprs)
+	if !canInlineAll(used) {
 		return OperatorExpr{}, false
 	}
-	// Merge expressions from the top projection into the bottom projection
-	var both []Attr
-	both = append(both, bottom.Exprs...)
-	for _, attr := range top.Exprs {
-		if attr.Expr != nil {
-			both = append(both, attr)
-		}
+	subst := substMap(used)
+	combined := make([]Attr, len(top.Exprs))
+	for i, attr := range top.Exprs {
+		combined[i] = Attr{inline(attr.Expr, subst), attr.Column}
 	}
-	newBottom := LogicalProject{both}
-	return makeExpr(newBottom, input), true
+	return makeExpr(LogicalProject{combined}, input), true
 }
-
-func containsStuckAttrs(attrs []Attr, added Scope) bool {
-	for _, p := range attrs {
-		if p.Expr != nil && p.Expr.used().ContainsAny(added) {
-			return true
+func removeUnused(top, bottom []Attr) []Attr {
+	used := make(Scope)
+	for _, attr := range top {
+		if attr.Expr != nil {
+			used.Merge(attr.Expr.used())
 		}
 	}
-	return false
+	var keep []Attr
+	for _, attr := range bottom {
+		if used.Contains(attr.Column) {
+			keep = append(keep, attr)
+		}
+	}
+	return keep
+}
+func substMap(bottom []Attr) map[int64]ScalarExpr {
+	subst := make(map[int64]ScalarExpr)
+	for _, attr := range bottom {
+		if attr.Expr != nil {
+			subst[*attr.Column.ColumnId] = attr.Expr
+		}
+	}
+	return subst
+}
+func canInlineAll(bottom []Attr) bool {
+	for _, attr := range bottom {
+		if !canInline(attr.Expr) {
+			return false
+		}
+	}
+	return true
+}
+func canInline(e ScalarExpr) bool {
+	switch e := e.(type) {
+	case Literal, Column:
+		return true
+	case Cast:
+		return canInline(e.Value)
+	default:
+		return false
+	}
+}
+func inline(e ScalarExpr, subst map[int64]ScalarExpr) ScalarExpr {
+	if e == nil {
+		return nil
+	}
+	switch e := e.(type) {
+	case Literal:
+		return e
+	case Column:
+		if e, ok := subst[*e.Column.ColumnId]; ok {
+			return e
+		}
+		return e
+	case Cast:
+		return Cast{inline(e.Value, subst), e.Type}
+	default:
+		panic(e)
+	}
 }
 
 func logicalInnerJoinCommutivity(join LogicalJoin, left, right OperatorExpr) OperatorExpr {

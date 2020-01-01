@@ -248,4 +248,29 @@ var convertTests = []struct{ query, expect string }{
 		expect: `LogicalProject 0:$query.bignum
 					LogicalGet`,
 	},
+	{
+		query: `select 1 from person, store where person.person_id in (select person_id from customer where customer.store_id = store.store_id)`,
+		expect: `LogicalProject 1:$query.$col1
+					LogicalFilter $mark.$in
+						LogicalMarkJoin (ZetaSQL:$equal person.person_id customer.person_id) [store.store_id]
+							LogicalProject customer.person_id
+								LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id)
+									LogicalGet customer
+							LogicalJoin InnerJoinType
+								LogicalGet person
+								LogicalGet store`,
+	},
+	{
+		query: `select 1 from person, customer, store where person.person_id = customer.person_id and customer.store_id in (select store_id from store)`,
+		expect: `LogicalProject 1:$query.$col1
+					LogicalFilter (ZetaSQL:$equal person.person_id customer.person_id) $mark.$in
+						LogicalMarkJoin (ZetaSQL:$equal customer.store_id store.store_id)
+							LogicalProject store.store_id
+								LogicalGet store
+							LogicalJoin InnerJoinType
+								LogicalJoin InnerJoinType
+									LogicalGet person
+									LogicalGet customer
+								LogicalGet store`,
+	},
 }

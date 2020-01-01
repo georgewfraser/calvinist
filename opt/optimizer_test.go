@@ -266,7 +266,9 @@ var optTests = []struct {
 	},
 	{
 		query: `select 1 from person, store where person.person_id in (select person_id from customer where customer.store_id = store.store_id)`,
-		// TODO I think it's possible to eliminate the NestedLoop but I need some kind of commutivity involving inner joins and semi joins
+		// TODO this is equivalent to:
+		//    select 1 from person, customer, store where person.person_id = customer.person_id and customer.store_id = store.store_id
+		// but you need to know that (person_id, store_id) is unique in customer to realize that you can convert the semi-join to an inner-join.
 		expect: `Project 1:$query.$col1
 					HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id) (ZetaSQL:$equal customer.store_id store.store_id)
 						Project customer.person_id customer.store_id
@@ -274,5 +276,15 @@ var optTests = []struct {
 						NestedLoop InnerJoinType
 							SeqScan person
 							SeqScan store`,
+	},
+	{
+		query: `select 1 from person, customer where person.person_id = customer.person_id and customer.store_id in (select store_id from store)`,
+		expect: `Project 1:$query.$col1
+					HashJoin SemiJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+						Project store.store_id
+							SeqScan store
+						HashJoin InnerJoinType (ZetaSQL:$equal person.person_id customer.person_id)
+							SeqScan person
+							SeqScan customer`,
 	},
 }
