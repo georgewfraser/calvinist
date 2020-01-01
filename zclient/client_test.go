@@ -37,6 +37,7 @@ func testAnalyze(t *testing.T) {
 	query := `select 1 from customer group by store_id`
 	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: query}
 	req.SimpleCatalog, _ = zclient.AdventureWorks()
+	req.Options = zclient.DefaultAnalyzerOptions()
 	resp, err := sql.Analyze(context.Background(), &req)
 	if err != nil {
 		panic(err)
