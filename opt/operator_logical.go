@@ -176,7 +176,6 @@ func (op LogicalGet) logicalProps(inputs []logicalProps) logicalProps {
 	if op.Table == nil {
 		props.cardinality = 1
 		props.schema = emptyScope
-		props.free = emptyScope
 		return props
 	}
 	props.cardinality = cardinality(op.Table.Table)
@@ -184,8 +183,6 @@ func (op LogicalGet) logicalProps(inputs []logicalProps) logicalProps {
 		props.cardinality /= 2
 	}
 	props.schema = makeScope(op.Table.Parent.ColumnList...)
-	props.free = emptyScope
-	props.free = addFreePredicates(props, op.Predicates)
 	return props
 }
 func (op LogicalFilter) logicalProps(inputs []logicalProps) logicalProps {
@@ -195,32 +192,12 @@ func (op LogicalFilter) logicalProps(inputs []logicalProps) logicalProps {
 		props.cardinality /= 2
 	}
 	props.schema = inputs[0].schema
-	props.free = addFreePredicates(inputs[0], op.Predicates)
 	return props
-}
-func addFreePredicates(input logicalProps, predicates []ScalarExpr) Scope {
-	var copyOnWrite Scope
-	for _, p := range predicates {
-		for _, c := range p.used() {
-			if !input.schema.Contains(c) {
-				if copyOnWrite == nil {
-					copyOnWrite = make(Scope)
-				}
-				copyOnWrite.Add(c)
-			}
-		}
-	}
-	if copyOnWrite == nil {
-		return input.free
-	}
-	copyOnWrite.Merge(input.free)
-	return copyOnWrite
 }
 func (op LogicalProject) logicalProps(inputs []logicalProps) logicalProps {
 	var props logicalProps
 	props.cardinality = inputs[0].cardinality
 	props.schema = schemaFromAttrs(op.Exprs)
-	props.free = addFreeAttrs(inputs[0], op.Exprs)
 	return props
 }
 func schemaFromAttrs(attrs []Attr) Scope {
@@ -229,27 +206,6 @@ func schemaFromAttrs(attrs []Attr) Scope {
 		schema.Add(a.Column)
 	}
 	return schema
-}
-func addFreeAttrs(input logicalProps, attrs []Attr) Scope {
-	var copyOnWrite Scope
-	for _, a := range attrs {
-		if a.Expr == nil {
-			continue
-		}
-		for _, c := range a.Expr.used() {
-			if !input.schema.Contains(c) {
-				if copyOnWrite == nil {
-					copyOnWrite = make(Scope)
-				}
-				copyOnWrite.Add(c)
-			}
-		}
-	}
-	if copyOnWrite == nil {
-		return input.free
-	}
-	copyOnWrite.Merge(input.free)
-	return copyOnWrite
 }
 func (op LogicalProject) addedColumns() Scope {
 	scope := make(Scope)
@@ -263,7 +219,7 @@ func (op LogicalProject) addedColumns() Scope {
 func (op LogicalJoin) logicalProps(inputs []logicalProps) logicalProps {
 	var props logicalProps
 	props.cardinality = op.cardinality(inputs)
-	props.schema, props.free = joinLogicalProps(inputs[0], inputs[1], op.Predicates)
+	props.schema = inputs[0].schema.Union(inputs[1].schema)
 	return props
 }
 func (op LogicalJoin) cardinality(inputs []logicalProps) int64 {
@@ -294,72 +250,47 @@ func min(i, j int64) int64 {
 	}
 	return j
 }
-func joinLogicalProps(left, right logicalProps, predicates []ScalarExpr) (schema, free Scope) {
-	schema = left.schema.Union(right.schema)
-	free = left.free.Union(right.free)
-	for _, p := range predicates {
-		for _, c := range p.used() {
-			if !schema.Contains(c) {
-				free.Add(c)
-			}
-		}
-	}
-	return
-}
 func (op LogicalSingleJoin) logicalProps(inputs []logicalProps) logicalProps {
 	var props logicalProps
 	props.cardinality = inputs[1].cardinality
-	props.schema, props.free = joinLogicalProps(inputs[0], inputs[1], op.Predicates)
+	props.schema = inputs[0].schema.Union(inputs[1].schema)
 	return props
 }
 func (op LogicalMarkJoin) logicalProps(inputs []logicalProps) logicalProps {
 	var props logicalProps
 	props.cardinality = inputs[1].cardinality
 	props.schema = inputs[1].schema.Union(makeScope(op.Mark))
-	props.free = inputs[0].free.Union(inputs[1].free) // TODO this is missing IN / parameters but I think I'm going to delete it anyway
 	return props
 }
 func (op LogicalAggregate) logicalProps(inputs []logicalProps) logicalProps {
 	var props logicalProps
 	props.cardinality = inputs[0].cardinality / 2
 	props.schema = make(Scope)
-	props.free = make(Scope)
-	addFromAttrs(inputs[0], op.GroupBy, props.schema, props.free)
-	addFromAttrs(inputs[0], op.Aggregate, props.schema, props.free)
+	addFromAttrs(inputs[0], op.GroupBy, props.schema)
+	addFromAttrs(inputs[0], op.Aggregate, props.schema)
 	return props
 }
-func addFromAttrs(input logicalProps, attrs []Attr, schema, free Scope) {
+func addFromAttrs(input logicalProps, attrs []Attr, schema Scope) {
 	for _, attr := range attrs {
 		schema.Add(attr.Column)
-		if attr.Expr == nil {
-			continue
-		}
-		for _, c := range attr.Expr.used() {
-			if !input.schema.Contains(c) {
-				free.Add(c)
-			}
-		}
 	}
 }
 func (op LogicalLimit) logicalProps(inputs []logicalProps) logicalProps {
 	var props logicalProps
 	props.cardinality = inputs[0].cardinality / 2
 	props.schema = inputs[0].schema
-	props.free = addFreePredicates(inputs[0], []ScalarExpr{op.Limit, op.Offset})
 	return props
 }
 func (op LogicalSort) logicalProps(inputs []logicalProps) logicalProps {
 	var props logicalProps
 	props.cardinality = inputs[0].cardinality
 	props.schema = inputs[0].schema
-	props.free = inputs[0].free
 	return props
 }
 func (op LogicalSetOperation) logicalProps(inputs []logicalProps) logicalProps {
 	var props logicalProps
 	props.cardinality = op.cardinality(inputs)
 	props.schema = inputs[0].schema
-	props.free = inputs[0].schema.Union(inputs[1].schema)
 	return props
 }
 func (op LogicalSetOperation) cardinality(inputs []logicalProps) int64 {

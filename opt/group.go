@@ -38,10 +38,6 @@ type logicalProps struct {
 	// schema contains all attributes that are defined within this expression
 	// and available in the output of this operator.
 	schema Scope
-	// free contains attributes that are used within this expression,
-	// but defined outside and passed in as part of a correlated subquery.
-	// TODO delete this, it's not accurate during transformations
-	free Scope
 }
 
 type groupID int
