@@ -364,4 +364,63 @@ var optTests = []struct {
 										LogicalGet customer
 							LogicalGet customer`,
 	},
+	{
+		query: `select 1 from person where person_id in (select person_id from customer where person.modified_date = customer.modified_date)`,
+		expect: `Project 1:$query.$col1
+					HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id) (ZetaSQL:$equal person.modified_date customer.modified_date)
+						Project customer.person_id customer.modified_date
+							SeqScan customer
+						SeqScan person`,
+	},
+	{
+		query: `select (select max(modified_date) from customer where customer.store_id = store.store_id and store.name like 'A%') from store`,
+		expect: `Project $aggregate.$agg1:$query.$col1
+					SingleJoin (ZetaSQL:$equal customer.store_id store.store_id)
+						Project $aggregate.$agg1 customer.store_id
+							Aggregate customer.store_id (ZetaSQL:max customer.modified_date):$aggregate.$agg1
+								SeqScan customer
+						SeqScan (ZetaSQL:$like store.name "A%") store`,
+	},
+	{
+		query: `select (select max(modified_date) from customer where customer.store_id = store.store_id and customer.account_number > 100) from store`,
+		expect: `Project $aggregate.$agg1:$query.$col1
+					SingleJoin (ZetaSQL:$equal customer.store_id store.store_id)
+						Project $aggregate.$agg1 customer.store_id
+							Aggregate customer.store_id (ZetaSQL:max customer.modified_date):$aggregate.$agg1
+								SeqScan (ZetaSQL:$greater customer.account_number 100) customer
+						SeqScan store`,
+	},
+	{
+		query: `select customer_id 
+				from customer c1, store where c1.store_id = store.store_id 
+				and c1.modified_date in (select modified_date from customer c2 where c2.account_number > c1.account_number)`,
+		expect: `Project customer.customer_id
+					HashJoin SemiJoinType (ZetaSQL:$equal customer.modified_date customer.modified_date) (ZetaSQL:$greater customer.account_number customer.account_number)
+						Project customer.modified_date customer.account_number
+							SeqScan customer
+						HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+							SeqScan customer
+							SeqScan store`,
+	},
+	{
+		query: `select customer_id from (select *, account_number - 1 as prev_account_number from customer) c1 where person_id in (select person_id from customer c2 where c1.prev_account_number = c2.account_number)`,
+		expect: `Project customer.customer_id
+					HashJoin SemiJoinType (ZetaSQL:$equal customer.person_id customer.person_id) (ZetaSQL:$equal c1.prev_account_number customer.account_number)
+						Project customer.person_id customer.account_number
+							SeqScan customer
+						Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date (ZetaSQL:$subtract customer.account_number 0x1):c1.prev_account_number
+							SeqScan customer`,
+	},
+	{
+		query: `select first_name from person where person_id in (select person_id from customer) order by modified_date limit 10`,
+		// TODO eliminate project $mark.$in
+		expect: `Limit 10 0
+					Project person.first_name
+						Sort person.modified_date
+							Project true:$mark.$in
+								HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id)
+									Project customer.person_id
+										SeqScan customer
+									SeqScan person`,
+	},
 }
