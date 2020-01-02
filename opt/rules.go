@@ -565,8 +565,7 @@ func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, inpu
 	// Identify "stuck predicates" that depend on expressions in the projection.
 	// In principle, we could copy these expressions into the filter,
 	// but then we'd have to verify they are deterministic, have no effects, and account for their cost.
-	added := project.addedColumns()
-	free, stuck := splitFreePredicates(filter.Predicates, added)
+	free, stuck := splitFreePredicates(filter.Predicates, project.Exprs)
 	if len(free) == 0 {
 		return OperatorExpr{}, false
 	}
@@ -579,8 +578,14 @@ func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, inpu
 	return result, true
 }
 
-func splitFreePredicates(exprs []ScalarExpr, added Scope) (free, stuck []ScalarExpr) {
-	for _, p := range exprs {
+func splitFreePredicates(filter []ScalarExpr, project []Attr) (free, stuck []ScalarExpr) {
+	added := make(Scope)
+	for _, attr := range project {
+		if attr.Expr != nil {
+			added.Add(attr.Column)
+		}
+	}
+	for _, p := range filter {
 		if p.used().ContainsAny(added) {
 			stuck = append(stuck, p)
 		} else {
@@ -625,7 +630,7 @@ func removeUnused(top, bottom []Attr) []Attr {
 	return keep
 }
 func substMap(bottom []Attr) map[int64]ScalarExpr {
-	subst := make(map[int64]ScalarExpr)
+	subst := make(map[int64]ScalarExpr, len(bottom))
 	for _, attr := range bottom {
 		if attr.Expr != nil {
 			subst[*attr.Column.ColumnId] = attr.Expr

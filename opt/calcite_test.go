@@ -875,18 +875,6 @@ var calciteTests = []struct {
 		plan: `TODO`,
 	},
 	{
-		query: `select empno from emp left join dept on emp.deptno in (select deptno from emp where empno < 20)`,
-	},
-	{
-		query: `select empno from emp left join dept on exists (select deptno from emp where empno < 20)`,
-	},
-	{
-		query: `select * from emp where EXISTS ( select * from emp e where emp.deptno = e.deptno)`,
-	},
-	{
-		query: `select * from emp where EXISTS ( select * from emp e where emp.deptno = e.deptno) AND NOT EXISTS ( select * from emp ee where ee.job = emp.job AND ee.sal=34)`,
-	},
-	{
 		query: `select * from emp WHERE job in ( select job from emp ee where ee.sal=34)AND EXISTS ( select * from emp e where emp.deptno = e.deptno)`,
 	},
 	{

@@ -36,7 +36,7 @@ const (
 	costBitBF = 100000
 )
 
-var globalStats map[string]int64
+var globalStats map[string]int64 = make(map[string]int64)
 
 func cardinality(table *zetasql.TableRefProto) int64 {
 	// Pseudo-tables corresponding to intermediate subqueries are assigned a cardinality of 0

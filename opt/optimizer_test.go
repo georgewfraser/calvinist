@@ -29,6 +29,7 @@ func testOptimize(t *testing.T) {
 			opt.rules = allRules
 		}
 		expr := opt.Convert(resp.GetResolvedStatement())
+		verbose = tt.verbose
 		optimized, _ := opt.Optimize(expr)
 		var s strings.Builder
 		optimized.explain(&opt.ss, 2, &s)
@@ -42,12 +43,14 @@ func testOptimize(t *testing.T) {
 		if tt.expect != actual {
 			t.Errorf("optimize:\n\tinput:\t\t%s\n\texpected:\t%s\n\tactual:\t\t%s", tt.query, tt.expect, actual)
 		}
+		verbose = false
 	}
 }
 
 var optTests = []struct {
-	query, expect string
-	rules         ruleMask
+	name, query, expect string
+	rules               ruleMask
+	verbose             bool
 }{
 	{
 		query: `select "foo" as a`,
@@ -286,5 +289,59 @@ var optTests = []struct {
 						HashJoin InnerJoinType (ZetaSQL:$equal person.person_id customer.person_id)
 							SeqScan person
 							SeqScan customer`,
+	},
+	{
+		query: `select 1 from customer
+				 where exists (select 1 from person where person.person_id = customer.person_id)
+				 and not exists (select 1 from store where store.store_id = customer.store_id and customer.modified_date > store.modified_date)`,
+		expect: `Project 1:$query.$col1
+					HashJoin AntiJoinType (ZetaSQL:$equal store.store_id customer.store_id) (ZetaSQL:$greater customer.modified_date store.modified_date)
+						Project 1:$expr_subquery.$col1 store.store_id store.modified_date
+							SeqScan store
+						Project true:$mark.$exists
+							HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id)
+								Project 1:$expr_subquery.$col1 person.person_id
+									SeqScan person
+								SeqScan customer`,
+	},
+	{
+		query: `select (select name from store where store.store_id = customer.customer_id), (select first_name from person where person.person_id = customer.person_id) from customer`,
+		expect: `Project store.name:$query.$col1 person.first_name:$query.$col2
+					SingleJoin (ZetaSQL:$equal person.person_id customer.person_id)
+						Project person.first_name person.person_id
+							SeqScan person
+						SingleJoin (ZetaSQL:$equal store.store_id customer.customer_id)
+							Project store.name store.store_id
+								SeqScan store
+							SeqScan customer`,
+	},
+	{
+		query: `select (select name from store where store.store_id = customer.customer_id and store.name like 'A%'), (select first_name from person where person.person_id = customer.person_id) from customer`,
+		expect: `Project store.name:$query.$col1 person.first_name:$query.$col2
+					SingleJoin (ZetaSQL:$equal person.person_id customer.person_id)
+						Project person.first_name person.person_id
+							SeqScan person
+						SingleJoin (ZetaSQL:$equal store.store_id customer.customer_id)
+							Project store.name store.store_id
+								SeqScan (ZetaSQL:$like store.name "A%") store
+							SeqScan customer`,
+	},
+	{
+		query: `select person_id from person where modified_date = (select max(modified_date) from person)`,
+		expect: `Project person.person_id
+					SingleJoin (ZetaSQL:$equal person.modified_date $aggregate.$agg1)
+						Project $aggregate.$agg1
+							Aggregate (ZetaSQL:max person.modified_date):$aggregate.$agg1
+								SeqScan person
+						SeqScan person`,
+	},
+	{
+		query: `select 1 from customer c1 where c1.customer_id in (select max(c2.customer_id) from customer c2 where c1.store_id = c2.store_id group by c2.account_number)`,
+		expect: `Project 1:$query.$col1
+					HashJoin SemiJoinType (ZetaSQL:$equal customer.customer_id $aggregate.$agg1) (ZetaSQL:$equal customer.store_id customer.store_id)
+						Project $aggregate.$agg1 customer.store_id
+							Aggregate customer.account_number:$groupby.account_number customer.store_id (ZetaSQL:max customer.customer_id):$aggregate.$agg1
+								SeqScan customer
+						SeqScan customer`,
 	},
 }

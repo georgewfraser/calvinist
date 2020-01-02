@@ -138,8 +138,8 @@ func (op OperatorExpr) explain(ss *sspace, indent int, s *strings.Builder) {
 	}
 	head := op.Op.String()
 	s.WriteString(head)
-	s.WriteRune('\n')
 	for _, input := range op.Inputs {
+		s.WriteRune('\n')
 		input.explain(ss, indent+1, s)
 	}
 }

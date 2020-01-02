@@ -39,9 +39,7 @@ func (op Attr) String() string {
 		s.WriteString(op.Expr.String())
 		s.WriteRune(':')
 	}
-	s.WriteString(*op.Column.TableName)
-	s.WriteRune('.')
-	s.WriteString(*op.Column.Name)
+	s.WriteString(Column{op.Column}.String())
 	return s.String()
 }
 
@@ -207,15 +205,6 @@ func schemaFromAttrs(attrs []Attr) Scope {
 	}
 	return schema
 }
-func (op LogicalProject) addedColumns() Scope {
-	scope := make(Scope)
-	for _, attr := range op.Exprs {
-		if attr.Expr != nil {
-			scope.Add(attr.Column)
-		}
-	}
-	return scope
-}
 func (op LogicalJoin) logicalProps(inputs []logicalProps) logicalProps {
 	var props logicalProps
 	props.cardinality = op.cardinality(inputs)
@@ -229,7 +218,7 @@ func (op LogicalJoin) cardinality(inputs []logicalProps) int64 {
 	}
 	switch op.JoinType {
 	case InnerJoinType:
-		return min(left, right)
+		return max(left, right)
 	case LeftJoinType:
 		return left
 	case RightJoinType:
@@ -244,8 +233,8 @@ func (op LogicalJoin) cardinality(inputs []logicalProps) int64 {
 		panic(op.JoinType)
 	}
 }
-func min(i, j int64) int64 {
-	if i < j {
+func max(i, j int64) int64 {
+	if i > j {
 		return i
 	}
 	return j
@@ -336,7 +325,12 @@ func (LogicalSetOperation) physicalCost(output logicalProps, inputs []logicalPro
 func (op LogicalGet) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
 	if op.Table != nil {
-		binary.Write(h, binary.LittleEndian, *op.Table.Table.SerializationId)
+		// Need to identify tables on the basis of column IDs,
+		// because the same table can appear multiple times in the same query plan
+		// and we need separate multiExpr's for each appearence.
+		for _, c := range op.Table.Parent.ColumnList {
+			binary.Write(h, binary.LittleEndian, *c.ColumnId)
+		}
 	}
 	hashPredicates(op.Predicates, h)
 }
@@ -511,6 +505,10 @@ func (op LogicalGet) String() string {
 		s.WriteRune(' ')
 		s.WriteString(*op.Table.Table.FullName)
 	}
+	// for _, c := range op.Table.Parent.ColumnList {
+	// 	s.WriteRune(' ')
+	// 	s.WriteString(Column{c}.String())
+	// }
 	return s.String()
 }
 func (op LogicalFilter) String() string {
@@ -609,7 +607,18 @@ func equalTable(op, that *zetasql.ResolvedTableScanProto) bool {
 	if op == nil || that == nil {
 		return (op == nil) && (that == nil)
 	}
-	return *op.Table.SerializationId == *that.Table.SerializationId
+	// Need to identify tables on the basis of column IDs,
+	// because the same table can appear multiple times in the same query plan
+	// and we need separate multiExpr's for each appearence.
+	if len(op.Parent.ColumnList) != len(that.Parent.ColumnList) {
+		return false
+	}
+	for i := range op.Parent.ColumnList {
+		if *op.Parent.ColumnList[i].ColumnId != *that.Parent.ColumnList[i].ColumnId {
+			return false
+		}
+	}
+	return true
 }
 func equalColumns(left, right []*zetasql.ResolvedColumnProto) bool {
 	if len(left) != len(right) {

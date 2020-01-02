@@ -58,6 +58,11 @@ func (opt *Optimizer) Optimize(expr OperatorExpr) (OperatorExpr, Cost) {
 	if winner == nil {
 		return OperatorExpr{Leaf{}, nil, nil}, Cost(math.MaxFloat64)
 	}
+	if verbose {
+		var s strings.Builder
+		opt.ss.explain(winner.plan, 0, &s)
+		println("^", s.String())
+	}
 	return winner.plan.winner(opt), winner.cost
 }
 

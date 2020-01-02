@@ -11,12 +11,24 @@ func fakeTable(id int64) *zetasql.ResolvedTableScanProto {
 	var t zetasql.ResolvedTableScanProto
 	name := fmt.Sprintf("fake%d", id)
 	globalStats[name] = 100
-	t.Parent = &zetasql.ResolvedScanProto{}
+	t.Parent = &zetasql.ResolvedScanProto{
+		ColumnList: []*zetasql.ResolvedColumnProto{
+			fakeColumn(name, id),
+		},
+	}
 	t.Table = &zetasql.TableRefProto{
 		Name: &name,
 	}
 	t.Table.SerializationId = &id
 	return &t
+}
+func fakeColumn(tableName string, id int64) *zetasql.ResolvedColumnProto {
+	name := fmt.Sprintf("fake%d", id)
+	return &zetasql.ResolvedColumnProto{
+		TableName: &tableName,
+		Name:      &name,
+		ColumnId:  &id,
+	}
 }
 
 func TestCopyInSame(t *testing.T) {

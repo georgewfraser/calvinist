@@ -153,7 +153,10 @@ func (e Cast) equal(that ScalarExpr) bool {
 }
 
 func (e Literal) String() string { return fmt.Sprintf("%#v", e.Value) }
-func (e Column) String() string  { return fmt.Sprintf("%s.%s", *e.Column.TableName, *e.Column.Name) }
+func (e Column) String() string {
+	// return fmt.Sprintf("%s.%s#%d", *e.Column.TableName, *e.Column.Name, *e.Column.ColumnId)
+	return fmt.Sprintf("%s.%s", *e.Column.TableName, *e.Column.Name)
+}
 func (e CallFn) String() string {
 	var s strings.Builder
 	s.WriteRune('(')

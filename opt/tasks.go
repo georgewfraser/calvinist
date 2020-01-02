@@ -2,6 +2,7 @@ package opt
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 )
@@ -99,11 +100,7 @@ func (t *optimizeExpr) format(ss *sspace) string {
 }
 
 func (t *optimizeExpr) explain(ss *sspace) string {
-	var s strings.Builder
-	s.WriteString(t.format(ss))
-	s.WriteString("\n")
-	ss.explain(t.mexpr, 1, &s)
-	return s.String()
+	return t.format(ss)
 }
 
 type todo struct {
@@ -145,10 +142,17 @@ func (t *applyRule) perform(opt *Optimizer) {
 			var s strings.Builder
 			s.WriteString("* transform ")
 			s.WriteString(t.rule.String())
+			g := opt.ss.groups[t.mexpr.parent]
+			s.WriteString(fmt.Sprintf(" %d", g.id))
+			if g.upperBound == math.MaxFloat64 {
+				s.WriteString(fmt.Sprintf(" [%e, Inf]", g.lowerBound))
+			} else {
+				s.WriteString(fmt.Sprintf(" [%e, %e]", g.lowerBound, g.upperBound))
+			}
 			s.WriteRune('\n')
-			opt.ss.explain(t.mexpr, 1, &s)
+			before.explain(&opt.ss, 1, &s)
 			s.WriteString("\n")
-			opt.ss.explain(newMexpr, 1, &s)
+			after.explain(&opt.ss, 1, &s)
 			println(s.String())
 		}
 		if newMexpr.op.Type().IsPhysical() {
@@ -171,7 +175,7 @@ func (t *applyRule) format(ss *sspace) string {
 	s.WriteRune(' ')
 	s.WriteString(t.rule.String())
 	s.WriteString(fmt.Sprintf(" %d:", t.mexpr.parent))
-	s.WriteString(t.mexpr.op.Type().String())
+	s.WriteString(t.mexpr.op.String())
 	for _, i := range t.mexpr.inputs {
 		s.WriteString(fmt.Sprintf(" %d", i))
 	}
@@ -232,7 +236,7 @@ func (t *optimizeInputs) stopEarly(opt *Optimizer) bool {
 	g := opt.ss.groups[t.mexpr.parent]
 	if prune && costSoFar >= g.upperBound {
 		if verbose {
-			println("\tstop expanding", t.mexpr.parent, "because cost so far", costSoFar, ">=", g.upperBound)
+			println(fmt.Sprintf("\tstop expanding %d:%s because cost so far %e >= %e", t.mexpr.parent, t.mexpr.op.String(), costSoFar, g.upperBound))
 		}
 		return true
 	}
@@ -276,6 +280,11 @@ func (t *optimizeInputs) tryToDeclareWinner(opt *Optimizer) {
 			opt.ss.explain(opt.ss.canonical(opt.ss.root), 1, &s)
 			println(s.String())
 		}
+	} else if verbose {
+		var s strings.Builder
+		s.WriteString(fmt.Sprintf("X cost %d:%s [%e] >= cost %d:%s [%e]\n", g.id, t.mexpr.op.String(), costSoFar, g.id, g.winner.plan.op.String(), g.winner.cost))
+		opt.ss.explain(t.mexpr, 1, &s)
+		println(s.String())
 	}
 }
 
@@ -304,13 +313,9 @@ func (t *optimizeInputs) costSoFar() Cost {
 }
 
 func (t *optimizeInputs) format(ss *sspace) string {
-	return fmt.Sprintf("optimizeInputs %d (%d/%d)", t.mexpr.parent, t.inputNumber, len(t.mexpr.inputs))
+	return fmt.Sprintf("optimizeInputs %d:%s (%d/%d)", t.mexpr.parent, t.mexpr.op.String(), t.inputNumber, len(t.mexpr.inputs))
 }
 
 func (t *optimizeInputs) explain(ss *sspace) string {
-	var s strings.Builder
-	s.WriteString(t.format(ss))
-	s.WriteString("\n")
-	ss.explain(t.mexpr, 1, &s)
-	return s.String()
+	return t.format(ss)
 }
