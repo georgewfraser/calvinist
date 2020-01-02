@@ -10,12 +10,6 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-// Leaf is a special operator used as a wildcard in patterns,
-// and used to represent "subgroup not modified" during rule.substitute.
-type Leaf struct {
-	gid groupID
-}
-
 // TableFreeScan is a pseudo-operator for queries with no FROM clause.
 type TableFreeScan struct{}
 
@@ -55,28 +49,9 @@ type HashJoin struct {
 	EquiPredicates, OtherPredicates []ScalarExpr
 }
 
-// RecursiveSingleJoin is the canonical implementation of LogicalSingleJoin.
-// It implements a correlated single-join by repeatedly calling a subquery.
-// The left side is always the correlated subquery.
-// It's always more efficient to decorrelate subqueries,
-// but we haven't yet implemented all the techniques in
-// http://www.btw-2015.de/res/proceedings/Hauptband/Wiss/Neumann-Unnesting_Arbitrary_Querie.pdf
-type RecursiveSingleJoin struct {
-	LogicalSingleJoin
-}
-
 // SingleJoin implements a decorrelated single-join.
 type SingleJoin struct {
 	Predicates []ScalarExpr
-}
-
-// RecursiveMarkJoin is the canonical implementation of LogicalMarkJoin.
-// It implements a correlated mark-join by repeatedly calling a subquery.
-// It's always more efficient to decorrelate subqueries,
-// but we haven't yet implemented all the techniques in
-// http://www.btw-2015.de/res/proceedings/Hauptband/Wiss/Neumann-Unnesting_Arbitrary_Querie.pdf
-type RecursiveMarkJoin struct {
-	LogicalMarkJoin
 }
 
 // MarkJoin implements a decorrelated mark-join.
@@ -105,55 +80,45 @@ type SetOperation struct {
 	LogicalSetOperation
 }
 
-func (Leaf) operatorNode()                {}
-func (TableFreeScan) operatorNode()       {}
-func (SeqScan) operatorNode()             {}
-func (Filter) operatorNode()              {}
-func (Project) operatorNode()             {}
-func (NestedLoop) operatorNode()          {}
-func (HashJoin) operatorNode()            {}
-func (RecursiveSingleJoin) operatorNode() {}
-func (SingleJoin) operatorNode()          {}
-func (RecursiveMarkJoin) operatorNode()   {}
-func (MarkJoin) operatorNode()            {}
-func (Aggregate) operatorNode()           {}
-func (Limit) operatorNode()               {}
-func (Sort) operatorNode()                {}
-func (SetOperation) operatorNode()        {}
+func (TableFreeScan) operatorNode() {}
+func (SeqScan) operatorNode()       {}
+func (Filter) operatorNode()        {}
+func (Project) operatorNode()       {}
+func (NestedLoop) operatorNode()    {}
+func (HashJoin) operatorNode()      {}
+func (SingleJoin) operatorNode()    {}
+func (MarkJoin) operatorNode()      {}
+func (Aggregate) operatorNode()     {}
+func (Limit) operatorNode()         {}
+func (Sort) operatorNode()          {}
+func (SetOperation) operatorNode()  {}
 
-func (Leaf) Type() OperatorType                { return LeafType }
-func (TableFreeScan) Type() OperatorType       { return TableFreeScanType }
-func (SeqScan) Type() OperatorType             { return SeqScanType }
-func (Filter) Type() OperatorType              { return FilterType }
-func (Project) Type() OperatorType             { return ProjectType }
-func (NestedLoop) Type() OperatorType          { return NestedLoopType }
-func (HashJoin) Type() OperatorType            { return HashJoinType }
-func (RecursiveSingleJoin) Type() OperatorType { return RecursiveSingleJoinType }
-func (SingleJoin) Type() OperatorType          { return SingleJoinType }
-func (RecursiveMarkJoin) Type() OperatorType   { return RecursiveMarkJoinType }
-func (MarkJoin) Type() OperatorType            { return MarkJoinType }
-func (Aggregate) Type() OperatorType           { return AggregateType }
-func (Limit) Type() OperatorType               { return LimitType }
-func (Sort) Type() OperatorType                { return SortType }
-func (SetOperation) Type() OperatorType        { return SetOperationType }
+func (TableFreeScan) Type() OperatorType { return TableFreeScanType }
+func (SeqScan) Type() OperatorType       { return SeqScanType }
+func (Filter) Type() OperatorType        { return FilterType }
+func (Project) Type() OperatorType       { return ProjectType }
+func (NestedLoop) Type() OperatorType    { return NestedLoopType }
+func (HashJoin) Type() OperatorType      { return HashJoinType }
+func (SingleJoin) Type() OperatorType    { return SingleJoinType }
+func (MarkJoin) Type() OperatorType      { return MarkJoinType }
+func (Aggregate) Type() OperatorType     { return AggregateType }
+func (Limit) Type() OperatorType         { return LimitType }
+func (Sort) Type() OperatorType          { return SortType }
+func (SetOperation) Type() OperatorType  { return SetOperationType }
 
-func (op Leaf) logicalProps(inputs []logicalProps) logicalProps                { panic("leaf") }
-func (op TableFreeScan) logicalProps(inputs []logicalProps) logicalProps       { panic("physical") }
-func (op SeqScan) logicalProps(inputs []logicalProps) logicalProps             { panic("physical") }
-func (op Filter) logicalProps(inputs []logicalProps) logicalProps              { panic("physical") }
-func (op Project) logicalProps(inputs []logicalProps) logicalProps             { panic("physical") }
-func (op NestedLoop) logicalProps(inputs []logicalProps) logicalProps          { panic("physical") }
-func (op HashJoin) logicalProps(inputs []logicalProps) logicalProps            { panic("physical") }
-func (op RecursiveSingleJoin) logicalProps(inputs []logicalProps) logicalProps { panic("physical") }
-func (op SingleJoin) logicalProps(inputs []logicalProps) logicalProps          { panic("physical") }
-func (op RecursiveMarkJoin) logicalProps(inputs []logicalProps) logicalProps   { panic("physical") }
-func (op MarkJoin) logicalProps(inputs []logicalProps) logicalProps            { panic("physical") }
-func (op Aggregate) logicalProps(inputs []logicalProps) logicalProps           { panic("physical") }
-func (op Limit) logicalProps(inputs []logicalProps) logicalProps               { panic("physical") }
-func (op Sort) logicalProps(inputs []logicalProps) logicalProps                { panic("physical") }
-func (op SetOperation) logicalProps(inputs []logicalProps) logicalProps        { panic("physical") }
+func (op TableFreeScan) logicalProps(inputs []logicalProps) logicalProps { panic("physical") }
+func (op SeqScan) logicalProps(inputs []logicalProps) logicalProps       { panic("physical") }
+func (op Filter) logicalProps(inputs []logicalProps) logicalProps        { panic("physical") }
+func (op Project) logicalProps(inputs []logicalProps) logicalProps       { panic("physical") }
+func (op NestedLoop) logicalProps(inputs []logicalProps) logicalProps    { panic("physical") }
+func (op HashJoin) logicalProps(inputs []logicalProps) logicalProps      { panic("physical") }
+func (op SingleJoin) logicalProps(inputs []logicalProps) logicalProps    { panic("physical") }
+func (op MarkJoin) logicalProps(inputs []logicalProps) logicalProps      { panic("physical") }
+func (op Aggregate) logicalProps(inputs []logicalProps) logicalProps     { panic("physical") }
+func (op Limit) logicalProps(inputs []logicalProps) logicalProps         { panic("physical") }
+func (op Sort) logicalProps(inputs []logicalProps) logicalProps          { panic("physical") }
+func (op SetOperation) logicalProps(inputs []logicalProps) logicalProps  { panic("physical") }
 
-func (Leaf) physicalCost(output logicalProps, inputs []logicalProps) Cost { panic("leaf") }
 func (op TableFreeScan) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	return Cost(0)
 }
@@ -178,24 +143,10 @@ func (op HashJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost
 	left, right := inputs[0].cardinality, inputs[1].cardinality
 	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
 }
-func (op RecursiveSingleJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	// TODO this is actually worse than nested loop because of the overhead of running a query
-	left, right := inputs[0].cardinality, inputs[1].cardinality
-	intermediates := left * right
-	return Cost(intermediates)*costCPUPred + Cost(output.cardinality)*costTouchCopy
-}
 func (op SingleJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	// TODO this is not quite the same as a hash join
 	left, right := inputs[0].cardinality, inputs[1].cardinality
 	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
-}
-func (op RecursiveMarkJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	// TODO this is actually worse than nested loop because of the overhead of running a query
-	left, right := inputs[0].cardinality, inputs[1].cardinality
-	// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)
-	// If we ever allow pushing predicates into joins, filters, and table scans, we will want to eliminate this
-	outputAndProjectMark := Cost(output.cardinality) * costTouchCopy * 2
-	return Cost(left*right)*costCPUPred + outputAndProjectMark
 }
 func (op MarkJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	// TODO this is not quite the same as a hash join
@@ -224,41 +175,45 @@ func (op SetOperation) physicalCost(output logicalProps, inputs []logicalProps) 
 	return Cost(output.cardinality) * costTouchCopy
 }
 
-func (Leaf) hash(hash.Hash32)                { panic("leaf") }
-func (TableFreeScan) hash(hash.Hash32)       { panic("physical") }
-func (SeqScan) hash(hash.Hash32)             { panic("physical") }
-func (Filter) hash(hash.Hash32)              { panic("physical") }
-func (Project) hash(hash.Hash32)             { panic("physical") }
-func (NestedLoop) hash(hash.Hash32)          { panic("physical") }
-func (HashJoin) hash(hash.Hash32)            { panic("physical") }
-func (RecursiveSingleJoin) hash(hash.Hash32) { panic("physical") }
-func (SingleJoin) hash(hash.Hash32)          { panic("physical") }
-func (RecursiveMarkJoin) hash(hash.Hash32)   { panic("physical") }
-func (MarkJoin) hash(hash.Hash32)            { panic("physical") }
-func (Aggregate) hash(hash.Hash32)           { panic("physical") }
-func (Limit) hash(hash.Hash32)               { panic("physical") }
-func (Sort) hash(hash.Hash32)                { panic("physical") }
-func (SetOperation) hash(hash.Hash32)        { panic("physical") }
+func (TableFreeScan) correlated(inputs []Scope) bool { panic("physical") }
+func (SeqScan) correlated(inputs []Scope) bool       { panic("physical") }
+func (Filter) correlated(inputs []Scope) bool        { panic("physical") }
+func (Project) correlated(inputs []Scope) bool       { panic("physical") }
+func (NestedLoop) correlated(inputs []Scope) bool    { panic("physical") }
+func (HashJoin) correlated(inputs []Scope) bool      { panic("physical") }
+func (SingleJoin) correlated(inputs []Scope) bool    { panic("physical") }
+func (MarkJoin) correlated(inputs []Scope) bool      { panic("physical") }
+func (Aggregate) correlated(inputs []Scope) bool     { panic("physical") }
+func (Limit) correlated(inputs []Scope) bool         { panic("physical") }
+func (Sort) correlated(inputs []Scope) bool          { panic("physical") }
+func (SetOperation) correlated(inputs []Scope) bool  { panic("physical") }
 
-func (Leaf) equal(Operator) bool                { panic("leaf") }
-func (TableFreeScan) equal(Operator) bool       { panic("physical") }
-func (SeqScan) equal(Operator) bool             { panic("physical") }
-func (Filter) equal(Operator) bool              { panic("physical") }
-func (Project) equal(Operator) bool             { panic("physical") }
-func (NestedLoop) equal(Operator) bool          { panic("physical") }
-func (HashJoin) equal(Operator) bool            { panic("physical") }
-func (RecursiveSingleJoin) equal(Operator) bool { panic("physical") }
-func (SingleJoin) equal(Operator) bool          { panic("physical") }
-func (RecursiveMarkJoin) equal(Operator) bool   { panic("physical") }
-func (MarkJoin) equal(Operator) bool            { panic("physical") }
-func (Aggregate) equal(Operator) bool           { panic("physical") }
-func (Limit) equal(Operator) bool               { panic("physical") }
-func (Sort) equal(Operator) bool                { panic("physical") }
-func (SetOperation) equal(Operator) bool        { panic("physical") }
+func (TableFreeScan) hash(hash.Hash32) { panic("physical") }
+func (SeqScan) hash(hash.Hash32)       { panic("physical") }
+func (Filter) hash(hash.Hash32)        { panic("physical") }
+func (Project) hash(hash.Hash32)       { panic("physical") }
+func (NestedLoop) hash(hash.Hash32)    { panic("physical") }
+func (HashJoin) hash(hash.Hash32)      { panic("physical") }
+func (SingleJoin) hash(hash.Hash32)    { panic("physical") }
+func (MarkJoin) hash(hash.Hash32)      { panic("physical") }
+func (Aggregate) hash(hash.Hash32)     { panic("physical") }
+func (Limit) hash(hash.Hash32)         { panic("physical") }
+func (Sort) hash(hash.Hash32)          { panic("physical") }
+func (SetOperation) hash(hash.Hash32)  { panic("physical") }
 
-func (op Leaf) String() string {
-	return fmt.Sprintf("Leaf %d", op.gid)
-}
+func (TableFreeScan) equal(Operator) bool { panic("physical") }
+func (SeqScan) equal(Operator) bool       { panic("physical") }
+func (Filter) equal(Operator) bool        { panic("physical") }
+func (Project) equal(Operator) bool       { panic("physical") }
+func (NestedLoop) equal(Operator) bool    { panic("physical") }
+func (HashJoin) equal(Operator) bool      { panic("physical") }
+func (SingleJoin) equal(Operator) bool    { panic("physical") }
+func (MarkJoin) equal(Operator) bool      { panic("physical") }
+func (Aggregate) equal(Operator) bool     { panic("physical") }
+func (Limit) equal(Operator) bool         { panic("physical") }
+func (Sort) equal(Operator) bool          { panic("physical") }
+func (SetOperation) equal(Operator) bool  { panic("physical") }
+
 func (op TableFreeScan) String() string {
 	return "TableFreeScan"
 }
@@ -289,17 +244,11 @@ func (op HashJoin) String() string {
 	}
 	return s.String()
 }
-func (op RecursiveSingleJoin) String() string {
-	return fmt.Sprintf("RecursiveSingleJoin %s", argsOnly(op.LogicalSingleJoin.String()))
-}
 func (op SingleJoin) String() string {
 	var s strings.Builder
 	s.WriteString("SingleJoin")
 	writePredicates(op.Predicates, &s)
 	return s.String()
-}
-func (op RecursiveMarkJoin) String() string {
-	return fmt.Sprintf("RecursiveMarkJoin %s", argsOnly(op.LogicalMarkJoin.String()))
 }
 func (op MarkJoin) String() string {
 	var s strings.Builder

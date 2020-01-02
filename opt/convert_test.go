@@ -165,7 +165,7 @@ var convertTests = []struct{ query, expect string }{
 	{
 		query: `select (select name from store where store.store_id = customer.store_id) from customer`,
 		expect: `LogicalProject store.name:$query.$col1
-					LogicalSingleJoin [customer.store_id]
+					LogicalSingleJoin
 						LogicalProject store.name
 							LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id)
 								LogicalGet store
@@ -174,7 +174,7 @@ var convertTests = []struct{ query, expect string }{
 	{
 		query: `select exists (select store_id from store where store.store_id = customer.store_id) as ok from customer`,
 		expect: `LogicalProject $mark.$exists:$query.ok
-					LogicalMarkJoin [customer.store_id]
+					LogicalMarkJoin
 						LogicalProject store.store_id
 							LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id)
 								LogicalGet store
@@ -183,7 +183,7 @@ var convertTests = []struct{ query, expect string }{
 	{
 		query: `select 1 in (select store_id from store where store.store_id = customer.store_id) as ok from customer`,
 		expect: `LogicalProject $mark.$in:$query.ok
-					LogicalMarkJoin (ZetaSQL:$equal 0x1 store.store_id) [customer.store_id]
+					LogicalMarkJoin (ZetaSQL:$equal 0x1 store.store_id)
 						LogicalProject store.store_id
 							LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id)
 								LogicalGet store
@@ -193,7 +193,7 @@ var convertTests = []struct{ query, expect string }{
 		query: `select 1 from person where exists (select person_id from customer where customer.person_id = person.person_id)`,
 		expect: `LogicalProject 1:$query.$col1
 					LogicalFilter $mark.$exists
-						LogicalMarkJoin [person.person_id]
+						LogicalMarkJoin
 							LogicalProject customer.person_id
 								LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id)
 									LogicalGet customer
@@ -203,7 +203,7 @@ var convertTests = []struct{ query, expect string }{
 		query: `select 1 from person where not exists (select person_id from customer where customer.person_id = person.person_id)`,
 		expect: `LogicalProject 1:$query.$col1
 					LogicalFilter (ZetaSQL:$not $mark.$exists)
-						LogicalMarkJoin [person.person_id]
+						LogicalMarkJoin
 							LogicalProject customer.person_id
 								LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id)
 									LogicalGet customer
@@ -252,7 +252,7 @@ var convertTests = []struct{ query, expect string }{
 		query: `select 1 from person, store where person.person_id in (select person_id from customer where customer.store_id = store.store_id)`,
 		expect: `LogicalProject 1:$query.$col1
 					LogicalFilter $mark.$in
-						LogicalMarkJoin (ZetaSQL:$equal person.person_id customer.person_id) [store.store_id]
+						LogicalMarkJoin (ZetaSQL:$equal person.person_id customer.person_id)
 							LogicalProject customer.person_id
 								LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id)
 									LogicalGet customer

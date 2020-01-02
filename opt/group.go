@@ -76,14 +76,6 @@ type multiExpr struct {
 	fired ruleMask
 }
 
-func (m *multiExpr) winner(opt *Optimizer) OperatorExpr {
-	inputs := make([]OperatorExpr, len(m.inputs))
-	for i, gid := range m.inputs {
-		inputs[i] = opt.ss.groups[gid].winner.plan.winner(opt)
-	}
-	return OperatorExpr{m.op, inputs, nil}
-}
-
 func (m *multiExpr) hashLogic(h hash.Hash32) {
 	m.op.hash(h)
 	for _, gid := range m.inputs {

@@ -1,6 +1,7 @@
 package opt
 
 import (
+	"fmt"
 	"hash"
 	"strings"
 )
@@ -28,9 +29,7 @@ const (
 	ProjectType
 	NestedLoopType
 	HashJoinType
-	RecursiveSingleJoinType
 	SingleJoinType
-	RecursiveMarkJoinType
 	MarkJoinType
 	AggregateType
 	LimitType
@@ -46,7 +45,7 @@ func (op OperatorType) IsPhysical() bool {
 		LogicalAggregateType, LogicalLimitType, LogicalSortType, LogicalSetOperationType:
 		return false
 	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType,
-		NestedLoopType, HashJoinType, RecursiveSingleJoinType, SingleJoinType, RecursiveMarkJoinType, MarkJoinType,
+		NestedLoopType, HashJoinType, SingleJoinType, MarkJoinType,
 		AggregateType, LimitType, SortType, SetOperationType:
 		return true
 	default:
@@ -90,12 +89,8 @@ func (op OperatorType) String() string {
 		return "NestedLoopType"
 	case HashJoinType:
 		return "HashJoinType"
-	case RecursiveSingleJoinType:
-		return "RecursiveSingleJoinType"
 	case SingleJoinType:
 		return "SingleJoinType"
-	case RecursiveMarkJoinType:
-		return "RecursiveMarkJoinType"
 	case MarkJoinType:
 		return "MarkJoinType"
 	case AggregateType:
@@ -118,6 +113,7 @@ type Operator interface {
 	Type() OperatorType
 	logicalProps(inputs []logicalProps) logicalProps
 	physicalCost(output logicalProps, inputs []logicalProps) Cost
+	correlated(inputs []Scope) bool
 	hash(hash.Hash32)
 	equal(Operator) bool
 	String() string
@@ -130,6 +126,22 @@ type OperatorExpr struct {
 	Inputs []OperatorExpr
 	// props is only set during pattern-matching
 	props *logicalProps
+}
+
+func (op OperatorExpr) correlated() bool {
+	inputs := make([]Scope, len(op.Inputs))
+	for i, in := range op.Inputs {
+		inputs[i] = in.props.schema
+	}
+	if op.Op.correlated(inputs) {
+		return true
+	}
+	for _, i := range op.Inputs {
+		if i.correlated() {
+			return true
+		}
+	}
+	return false
 }
 
 func (op OperatorExpr) explain(ss *sspace, indent int, s *strings.Builder) {
@@ -146,4 +158,25 @@ func (op OperatorExpr) explain(ss *sspace, indent int, s *strings.Builder) {
 
 func makeExpr(op Operator, children ...OperatorExpr) OperatorExpr {
 	return OperatorExpr{op, children, nil}
+}
+
+// Leaf is a special operator used as a wildcard in patterns,
+// and used to represent "subgroup not modified" during rule.substitute.
+type Leaf struct {
+	gid groupID
+}
+
+func (Leaf) operatorNode()                                                {}
+func (Leaf) Type() OperatorType                                           { return LeafType }
+func (op Leaf) logicalProps(inputs []logicalProps) logicalProps           { panic("leaf") }
+func (Leaf) physicalCost(output logicalProps, inputs []logicalProps) Cost { panic("leaf") }
+func (Leaf) correlated(inputs []Scope) bool {
+	// We only check if the materialized part of the expression is correlated.
+	// We assemble a complete, un-correlated expression tree my making sure that every part is uncorrelated from the bottome up.
+	return false
+}
+func (Leaf) hash(hash.Hash32)    { panic("leaf") }
+func (Leaf) equal(Operator) bool { panic("leaf") }
+func (op Leaf) String() string {
+	return fmt.Sprintf("Leaf %d", op.gid)
 }

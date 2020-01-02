@@ -92,7 +92,6 @@ func (op JoinType) String() string {
 // The correlated subquery is always on the left.
 type LogicalSingleJoin struct {
 	Predicates []ScalarExpr
-	Parameters Scope
 }
 
 // LogicalMarkJoin implements "Mark Join" from http://btw2017.informatik.uni-stuttgart.de/slidesandpapers/F1-10-37/paper_web.pdf
@@ -100,7 +99,6 @@ type LogicalSingleJoin struct {
 type LogicalMarkJoin struct {
 	Mark       *zetasql.ResolvedColumnProto
 	Predicates []ScalarExpr
-	Parameters Scope
 }
 
 type LogicalAggregate struct {
@@ -322,6 +320,67 @@ func (LogicalSetOperation) physicalCost(output logicalProps, inputs []logicalPro
 	panic("logical")
 }
 
+func (op LogicalGet) correlated(inputs []Scope) bool {
+	if op.Table == nil {
+		return len(op.Predicates) > 0
+	}
+	scope := makeScope(op.Table.Parent.ColumnList...)
+	return correlatedExprs(op.Predicates, []Scope{scope})
+}
+func (op LogicalFilter) correlated(inputs []Scope) bool {
+	return correlatedExprs(op.Predicates, inputs)
+}
+func (op LogicalProject) correlated(inputs []Scope) bool {
+	return correlatedAttrs(op.Exprs, inputs)
+}
+func (op LogicalJoin) correlated(inputs []Scope) bool {
+	return correlatedExprs(op.Predicates, inputs)
+}
+func (op LogicalSingleJoin) correlated(inputs []Scope) bool {
+	return correlatedExprs(op.Predicates, inputs)
+}
+func (op LogicalMarkJoin) correlated(inputs []Scope) bool {
+	inputsWithMark := make([]Scope, len(inputs)+1)
+	copy(inputsWithMark, inputs)
+	inputsWithMark[len(inputs)] = makeScope(op.Mark)
+	return correlatedExprs(op.Predicates, inputsWithMark)
+}
+func (op LogicalAggregate) correlated(inputs []Scope) bool {
+	return correlatedAttrs(op.GroupBy, inputs) || correlatedAttrs(op.Aggregate, inputs)
+}
+func (op LogicalLimit) correlated(inputs []Scope) bool {
+	return op.Limit.correlated(inputs) || op.Offset.correlated(inputs)
+}
+func (op LogicalSort) correlated(inputs []Scope) bool {
+	for _, o := range op.Order {
+		for _, schema := range inputs {
+			if !schema.Contains(o.Column) {
+				return true
+			}
+		}
+	}
+	return false
+}
+func (op LogicalSetOperation) correlated(inputs []Scope) bool {
+	return false
+}
+func correlatedExprs(es []ScalarExpr, inputs []Scope) bool {
+	for _, e := range es {
+		if e.correlated(inputs) {
+			return true
+		}
+	}
+	return false
+}
+func correlatedAttrs(es []Attr, inputs []Scope) bool {
+	for _, e := range es {
+		if e.Expr != nil && e.Expr.correlated(inputs) {
+			return true
+		}
+	}
+	return false
+}
+
 func (op LogicalGet) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
 	if op.Table != nil {
@@ -505,10 +564,12 @@ func (op LogicalGet) String() string {
 		s.WriteRune(' ')
 		s.WriteString(*op.Table.Table.FullName)
 	}
-	// for _, c := range op.Table.Parent.ColumnList {
-	// 	s.WriteRune(' ')
-	// 	s.WriteString(Column{c}.String())
-	// }
+	if verbose {
+		for _, c := range op.Table.Parent.ColumnList {
+			s.WriteRune(' ')
+			s.WriteString(Column{c}.String())
+		}
+	}
 	return s.String()
 }
 func (op LogicalFilter) String() string {
@@ -535,14 +596,12 @@ func (op LogicalSingleJoin) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
 	writePredicates(op.Predicates, &s)
-	writeParameters(op.Parameters, &s)
 	return s.String()
 }
 func (op LogicalMarkJoin) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
 	writePredicates(op.Predicates, &s)
-	writeParameters(op.Parameters, &s)
 	return s.String()
 }
 func (op LogicalAggregate) String() string {
@@ -580,14 +639,6 @@ func (op LogicalSetOperation) String() string {
 		s.WriteString(" All")
 	}
 	return s.String()
-}
-
-func writeParameters(scope Scope, s *strings.Builder) {
-	if len(scope) == 0 {
-		return
-	}
-	s.WriteRune(' ')
-	s.WriteString(scope.String())
 }
 
 func writePredicates(ps []ScalarExpr, s *strings.Builder) {

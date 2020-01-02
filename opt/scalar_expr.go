@@ -22,7 +22,9 @@ const (
 
 type ScalarExpr interface {
 	exprNode()
+	// TODO used can probably be eliminated and replaced with free
 	used() Scope
+	correlated(inputs []Scope) bool
 	hash(hash.Hash32)
 	equal(ScalarExpr) bool
 	String() string
@@ -73,6 +75,37 @@ func (e CallAggregateFn) used() Scope {
 }
 func (e Cast) used() Scope {
 	return e.Value.used()
+}
+
+func (e Literal) correlated(inputs []Scope) bool {
+	return false
+}
+func (e Column) correlated(inputs []Scope) bool {
+	for _, schema := range inputs {
+		if schema.Contains(e.Column) {
+			return false
+		}
+	}
+	return true
+}
+func (e CallFn) correlated(inputs []Scope) bool {
+	for _, a := range e.Args {
+		if a.correlated(inputs) {
+			return true
+		}
+	}
+	return false
+}
+func (e CallAggregateFn) correlated(inputs []Scope) bool {
+	for _, a := range e.Args {
+		if a.correlated(inputs) {
+			return true
+		}
+	}
+	return false
+}
+func (e Cast) correlated(inputs []Scope) bool {
+	return e.Value.correlated(inputs)
 }
 
 func (e Literal) hash(h hash.Hash32) {
@@ -154,7 +187,9 @@ func (e Cast) equal(that ScalarExpr) bool {
 
 func (e Literal) String() string { return fmt.Sprintf("%#v", e.Value) }
 func (e Column) String() string {
-	// return fmt.Sprintf("%s.%s#%d", *e.Column.TableName, *e.Column.Name, *e.Column.ColumnId)
+	if verbose {
+		return fmt.Sprintf("%s.%s~%d", *e.Column.TableName, *e.Column.Name, *e.Column.ColumnId)
+	}
 	return fmt.Sprintf("%s.%s", *e.Column.TableName, *e.Column.Name)
 }
 func (e CallFn) String() string {

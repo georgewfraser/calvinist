@@ -13,7 +13,14 @@ import (
 func testOptimize(t *testing.T) {
 	var schema *zetasql.SimpleCatalogProto
 	schema, globalStats = zclient.AdventureWorks()
+	only := false
 	for _, tt := range optTests {
+		only = only || tt.only
+	}
+	for _, tt := range optTests {
+		if tt.only != only {
+			continue
+		}
 		var req zetasql.AnalyzeRequest
 		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
 		req.Options = zclient.DefaultAnalyzerOptions()
@@ -48,9 +55,9 @@ func testOptimize(t *testing.T) {
 }
 
 var optTests = []struct {
-	name, query, expect string
-	rules               ruleMask
-	verbose             bool
+	query, expect string
+	rules         ruleMask
+	only, verbose bool
 }{
 	{
 		query: `select "foo" as a`,
@@ -133,12 +140,12 @@ var optTests = []struct {
 	},
 	{
 		query: `select (select name from store where store.store_id = customer.store_id) from customer`,
-		expect: `Project store.name:$query.$col1
-					RecursiveSingleJoin [customer.store_id]
-						Project store.name
-							Filter (ZetaSQL:$equal store.store_id customer.store_id)
-								SeqScan store
-						SeqScan customer`,
+		expect: `LogicalProject store.name:$query.$col1
+					LogicalSingleJoin
+						LogicalProject store.name
+							LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id)
+								LogicalGet store
+						LogicalGet customer`,
 		rules: implementationRules,
 	},
 	{
@@ -185,13 +192,13 @@ var optTests = []struct {
 	},
 	{
 		query: `select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store`,
-		expect: `Project store.store_id $aggregate.$agg1:$query.customers
-					RecursiveSingleJoin [store.store_id]
-						Project $aggregate.$agg1
-							Aggregate (ZetaSQL:count 1):$aggregate.$agg1
-								Filter (ZetaSQL:$equal customer.store_id store.store_id)
-									SeqScan customer
-						SeqScan store`,
+		expect: `LogicalProject store.store_id $aggregate.$agg1:$query.customers
+					LogicalSingleJoin
+						LogicalProject $aggregate.$agg1
+							LogicalAggregate (ZetaSQL:count 1):$aggregate.$agg1
+								LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id)
+									LogicalGet customer
+						LogicalGet store`,
 		rules: implementationRules,
 	},
 	{
@@ -343,5 +350,18 @@ var optTests = []struct {
 							Aggregate customer.account_number:$groupby.account_number customer.store_id (ZetaSQL:max customer.customer_id):$aggregate.$agg1
 								SeqScan customer
 						SeqScan customer`,
+	},
+	{
+		query: `select 1 from customer c1 where c1.customer_id in (select max(c2.customer_id) from customer c2 where c1.store_id = c2.store_id group by c2.account_number, c1.account_number)`,
+		// TODO this could be decorrelated by recognizing that c1.store_id is a constant in the subquery,
+		// because it's a parameter of the subquery, and removing it from the group-by
+		expect: `LogicalProject 1:$query.$col1
+					LogicalFilter $mark.$in
+						LogicalMarkJoin (ZetaSQL:$equal customer.customer_id $aggregate.$agg1)
+							LogicalProject $aggregate.$agg1
+								LogicalAggregate customer.account_number:$groupby.account_number customer.account_number:$groupby.account_number (ZetaSQL:max customer.customer_id):$aggregate.$agg1
+									LogicalFilter (ZetaSQL:$equal customer.store_id customer.store_id)
+										LogicalGet customer
+							LogicalGet customer`,
 	},
 }

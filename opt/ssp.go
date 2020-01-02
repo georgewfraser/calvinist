@@ -124,6 +124,21 @@ func (ss *sspace) canonical(gid groupID) *multiExpr {
 	return group.winner.plan
 }
 
+func (ss *sspace) winner(gid groupID) OperatorExpr {
+	var mexpr *multiExpr
+	group := ss.groups[gid]
+	if group.winner != nil {
+		mexpr = group.winner.plan
+	} else {
+		mexpr = group.logical[0]
+	}
+	inputs := make([]OperatorExpr, len(mexpr.inputs))
+	for i, gid := range mexpr.inputs {
+		inputs[i] = ss.winner(gid)
+	}
+	return OperatorExpr{mexpr.op, inputs, nil}
+}
+
 func (ss *sspace) explain(mexpr *multiExpr, indent int, s *strings.Builder) {
 	g := ss.groups[mexpr.parent]
 	for i := 0; i < indent; i++ {

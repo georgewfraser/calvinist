@@ -54,16 +54,13 @@ func (opt *Optimizer) Optimize(expr OperatorExpr) (OperatorExpr, Cost) {
 			break
 		}
 	}
+	plan := opt.ss.winner(opt.ss.root)
+	cost := Cost(math.MaxFloat64)
 	winner := opt.ss.groups[opt.ss.root].winner
-	if winner == nil {
-		return OperatorExpr{Leaf{}, nil, nil}, Cost(math.MaxFloat64)
+	if winner != nil {
+		cost = winner.cost
 	}
-	if verbose {
-		var s strings.Builder
-		opt.ss.explain(winner.plan, 0, &s)
-		println("^", s.String())
-	}
-	return winner.plan.winner(opt), winner.cost
+	return plan, cost
 }
 
 func (opt *Optimizer) pushTask(t task) {

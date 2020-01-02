@@ -102,9 +102,7 @@ func (s Scope) String() string {
 	var str strings.Builder
 	str.WriteRune('[')
 	for i, c := range cs {
-		str.WriteString(*c.TableName)
-		str.WriteRune('.')
-		str.WriteString(*c.Name)
+		str.WriteString(Column{c}.String())
 		if i < len(cs)-1 {
 			str.WriteRune(' ')
 		}

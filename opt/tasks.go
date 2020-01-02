@@ -40,7 +40,7 @@ func (t *optimizeGroup) format(ss *sspace) string {
 func (t *optimizeGroup) explain(ss *sspace) string {
 	var s strings.Builder
 	s.WriteString(t.format(ss))
-	s.WriteString("\n")
+	s.WriteRune('\n')
 	ss.explain(ss.canonical(t.gid), 1, &s)
 	return s.String()
 }
@@ -124,6 +124,16 @@ func (t *applyRule) perform(opt *Optimizer) {
 		return
 	}
 	for _, before := range t.rule.pattern().bind(t.mexpr, &opt.ss) {
+		// Refuse to create physical plans with correlated subqueries:
+		if t.rule.outputIsPhysical() && before.correlated() {
+			if verbose {
+				var s strings.Builder
+				s.WriteString("X correlated\n")
+				before.explain(&opt.ss, 1, &s)
+				println(s.String())
+			}
+			continue
+		}
 		// Does this rule apply to this expr?
 		if !t.rule.condition(before) {
 			continue
@@ -151,7 +161,7 @@ func (t *applyRule) perform(opt *Optimizer) {
 			}
 			s.WriteRune('\n')
 			before.explain(&opt.ss, 1, &s)
-			s.WriteString("\n")
+			s.WriteRune('\n')
 			after.explain(&opt.ss, 1, &s)
 			println(s.String())
 		}

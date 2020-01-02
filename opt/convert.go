@@ -427,18 +427,17 @@ func (conv *Converter) convertCast(e *zetasql.ResolvedCastProto, outer *Operator
 }
 
 func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto, outer *OperatorExpr) ScalarExpr {
-	parameters := makeScope(convertColumnRefsToColumns(e.ParameterList)...)
 	switch *e.SubqueryType {
 	case zetasql.ResolvedSubqueryExprEnums_SCALAR:
 		corr := conv.convertAnyResolvedScan(e.Subquery)
-		*outer = makeExpr(LogicalSingleJoin{nil, parameters}, corr, *outer)
+		*outer = makeExpr(LogicalSingleJoin{nil}, corr, *outer)
 		return Column{singleColumn(e.Subquery)}
 	case zetasql.ResolvedSubqueryExprEnums_ARRAY:
 		panic("TODO")
 	case zetasql.ResolvedSubqueryExprEnums_EXISTS:
 		mark := conv.createColumn("$mark", "$exists")
 		corr := conv.convertAnyResolvedScan(e.Subquery)
-		*outer = makeExpr(LogicalMarkJoin{mark, nil, parameters}, corr, *outer)
+		*outer = makeExpr(LogicalMarkJoin{mark, nil}, corr, *outer)
 		return Column{mark}
 	case zetasql.ResolvedSubqueryExprEnums_IN:
 		mark := conv.createColumn("$mark", "$in")
@@ -448,19 +447,11 @@ func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 		args := []ScalarExpr{in, sel}
 		equals := CallFn{"ZetaSQL:$equal", args}
 		predicates := []ScalarExpr{equals}
-		*outer = makeExpr(LogicalMarkJoin{mark, predicates, parameters}, corr, *outer)
+		*outer = makeExpr(LogicalMarkJoin{mark, predicates}, corr, *outer)
 		return Column{mark}
 	default:
 		panic(*e.SubqueryType)
 	}
-}
-
-func convertColumnRefsToColumns(cs []*zetasql.ResolvedColumnRefProto) []*zetasql.ResolvedColumnProto {
-	result := make([]*zetasql.ResolvedColumnProto, len(cs))
-	for i, p := range cs {
-		result[i] = p.Column
-	}
-	return result
 }
 
 func (conv *Converter) createColumn(table, column string) *zetasql.ResolvedColumnProto {
