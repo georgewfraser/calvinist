@@ -176,149 +176,6 @@ func (LogicalLimit) Type() OperatorType        { return LogicalLimitType }
 func (LogicalSort) Type() OperatorType         { return LogicalSortType }
 func (LogicalSetOperation) Type() OperatorType { return LogicalSetOperationType }
 
-func (op LogicalGet) logicalProps(inputs []logicalProps) logicalProps {
-	var props logicalProps
-	if op.Table == nil {
-		props.cardinality = 1
-		props.schema = emptyScope
-		return props
-	}
-	props.cardinality = cardinality(op.Table.Table)
-	if len(op.Predicates) > 0 {
-		props.cardinality /= 2
-	}
-	props.schema = makeScope(op.Table.Parent.ColumnList...)
-	return props
-}
-func (op LogicalFilter) logicalProps(inputs []logicalProps) logicalProps {
-	var props logicalProps
-	props.cardinality = inputs[0].cardinality
-	if len(op.Predicates) > 0 {
-		props.cardinality /= 2
-	}
-	props.schema = inputs[0].schema
-	return props
-}
-func (op LogicalProject) logicalProps(inputs []logicalProps) logicalProps {
-	var props logicalProps
-	props.cardinality = inputs[0].cardinality
-	props.schema = schemaFromAttrs(op.Exprs)
-	return props
-}
-func schemaFromAttrs(attrs []Attr) Scope {
-	schema := make(Scope)
-	for _, a := range attrs {
-		schema.Add(a.Column)
-	}
-	return schema
-}
-func (op LogicalJoin) logicalProps(inputs []logicalProps) logicalProps {
-	var props logicalProps
-	props.cardinality = op.cardinality(inputs)
-	props.schema = inputs[0].schema.Union(inputs[1].schema)
-	return props
-}
-func (op LogicalJoin) cardinality(inputs []logicalProps) int64 {
-	left, right := inputs[0].cardinality, inputs[1].cardinality
-	if len(op.Predicates) == 0 {
-		return left * right
-	}
-	switch op.JoinType {
-	case InnerJoinType:
-		return max(left, right)
-	case RightJoinType:
-		return right
-	case OuterJoinType:
-		return left + right
-	case SemiJoinType:
-		return right
-	case AntiJoinType:
-		return right
-	default:
-		panic(op.JoinType)
-	}
-}
-func max(i, j int64) int64 {
-	if i > j {
-		return i
-	}
-	return j
-}
-func (op LogicalSingleJoin) logicalProps(inputs []logicalProps) logicalProps {
-	var props logicalProps
-	props.cardinality = inputs[1].cardinality
-	props.schema = inputs[0].schema.Union(inputs[1].schema)
-	return props
-}
-func (op LogicalMarkJoin) logicalProps(inputs []logicalProps) logicalProps {
-	var props logicalProps
-	props.cardinality = inputs[1].cardinality
-	props.schema = inputs[1].schema.Union(makeScope(op.Mark))
-	return props
-}
-func (op LogicalWith) logicalProps(inputs []logicalProps) logicalProps {
-	var props logicalProps
-	props.cardinality = inputs[1].cardinality
-	props.schema = inputs[1].schema
-	return props
-}
-func (op LogicalGetWith) logicalProps(inputs []logicalProps) logicalProps {
-	var props logicalProps
-	props.cardinality = 1 // TODO
-	props.schema = makeScope(op.With.Parent.ColumnList...)
-	return props
-}
-func (op LogicalAggregate) logicalProps(inputs []logicalProps) logicalProps {
-	var props logicalProps
-	props.cardinality = inputs[0].cardinality / 2
-	props.schema = make(Scope)
-	props.schema.AddAll(op.GroupBy...)
-	for _, call := range op.Aggregate {
-		props.schema.Add(call.Column)
-	}
-	return props
-}
-func (op LogicalLimit) logicalProps(inputs []logicalProps) logicalProps {
-	var props logicalProps
-	props.cardinality = inputs[0].cardinality / 2
-	props.schema = inputs[0].schema
-	return props
-}
-func (op LogicalSort) logicalProps(inputs []logicalProps) logicalProps {
-	var props logicalProps
-	props.cardinality = inputs[0].cardinality
-	props.schema = inputs[0].schema
-	return props
-}
-func (op LogicalSetOperation) logicalProps(inputs []logicalProps) logicalProps {
-	var props logicalProps
-	props.cardinality = op.cardinality(inputs)
-	props.schema = inputs[0].schema
-	return props
-}
-func (op LogicalSetOperation) cardinality(inputs []logicalProps) int64 {
-	switch op.Operation {
-	case UnionOperation:
-		var sum int64
-		for _, input := range inputs {
-			sum += input.cardinality
-		}
-		return sum
-	case IntersectOperation:
-		var min int64 = math.MaxInt64
-		for _, input := range inputs {
-			if input.cardinality < min {
-				min = input.cardinality
-			}
-		}
-		return min
-	case ExceptOperation:
-		return inputs[0].cardinality / 2 // TODO
-	default:
-		panic(op.Operation)
-	}
-}
-
 func (LogicalGet) physicalCost(output logicalProps, inputs []logicalProps) Cost     { panic("logical") }
 func (LogicalFilter) physicalCost(output logicalProps, inputs []logicalProps) Cost  { panic("logical") }
 func (LogicalProject) physicalCost(output logicalProps, inputs []logicalProps) Cost { panic("logical") }
@@ -830,4 +687,53 @@ func (e CallAggregateFn) String() string {
 	s.WriteRune(':')
 	s.WriteString(Column{e.Column}.String())
 	return s.String()
+}
+
+func (op LogicalSetOperation) cardinality(inputs []logicalProps) int64 {
+	switch op.Operation {
+	case UnionOperation:
+		var sum int64
+		for _, input := range inputs {
+			sum += input.cardinality
+		}
+		return sum
+	case IntersectOperation:
+		var min int64 = math.MaxInt64
+		for _, input := range inputs {
+			if input.cardinality < min {
+				min = input.cardinality
+			}
+		}
+		return min
+	case ExceptOperation:
+		return inputs[0].cardinality / 2 // TODO
+	default:
+		panic(op.Operation)
+	}
+}
+func (op LogicalJoin) cardinality(inputs []logicalProps) int64 {
+	left, right := inputs[0].cardinality, inputs[1].cardinality
+	if len(op.Predicates) == 0 {
+		return left * right
+	}
+	switch op.JoinType {
+	case InnerJoinType:
+		return max(left, right)
+	case RightJoinType:
+		return right
+	case OuterJoinType:
+		return left + right
+	case SemiJoinType:
+		return right
+	case AntiJoinType:
+		return right
+	default:
+		panic(op.JoinType)
+	}
+}
+func max(i, j int64) int64 {
+	if i > j {
+		return i
+	}
+	return j
 }

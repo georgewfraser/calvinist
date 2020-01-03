@@ -116,21 +116,6 @@ func (Limit) Type() OperatorType           { return LimitType }
 func (Sort) Type() OperatorType            { return SortType }
 func (SetOperation) Type() OperatorType    { return SetOperationType }
 
-func (op TableFreeScan) logicalProps(inputs []logicalProps) logicalProps   { panic("physical") }
-func (op SeqScan) logicalProps(inputs []logicalProps) logicalProps         { panic("physical") }
-func (op Filter) logicalProps(inputs []logicalProps) logicalProps          { panic("physical") }
-func (op Project) logicalProps(inputs []logicalProps) logicalProps         { panic("physical") }
-func (op NestedLoop) logicalProps(inputs []logicalProps) logicalProps      { panic("physical") }
-func (op HashJoin) logicalProps(inputs []logicalProps) logicalProps        { panic("physical") }
-func (op SingleJoin) logicalProps(inputs []logicalProps) logicalProps      { panic("physical") }
-func (op MarkJoin) logicalProps(inputs []logicalProps) logicalProps        { panic("physical") }
-func (op CreateTempTable) logicalProps(inputs []logicalProps) logicalProps { panic("physical") }
-func (op GetTempTable) logicalProps(inputs []logicalProps) logicalProps    { panic("physical") }
-func (op Aggregate) logicalProps(inputs []logicalProps) logicalProps       { panic("physical") }
-func (op Limit) logicalProps(inputs []logicalProps) logicalProps           { panic("physical") }
-func (op Sort) logicalProps(inputs []logicalProps) logicalProps            { panic("physical") }
-func (op SetOperation) logicalProps(inputs []logicalProps) logicalProps    { panic("physical") }
-
 func (op TableFreeScan) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	return Cost(0)
 }

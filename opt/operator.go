@@ -125,7 +125,6 @@ type Operator interface {
 	operatorNode()
 	// Type() is an enum indicating the type of operator.
 	Type() OperatorType
-	logicalProps(inputs []logicalProps) logicalProps
 	physicalCost(output logicalProps, inputs []logicalProps) Cost
 	correlated(inputs []Scope) bool
 	hash(hash.Hash32)
@@ -182,7 +181,6 @@ type Leaf struct {
 
 func (Leaf) operatorNode()                                                {}
 func (Leaf) Type() OperatorType                                           { return LeafType }
-func (op Leaf) logicalProps(inputs []logicalProps) logicalProps           { panic("leaf") }
 func (Leaf) physicalCost(output logicalProps, inputs []logicalProps) Cost { panic("leaf") }
 func (Leaf) correlated(inputs []Scope) bool {
 	// We only check if the materialized part of the expression is correlated.

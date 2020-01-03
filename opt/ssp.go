@@ -37,7 +37,7 @@ func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	var g group
 	g.id = groupID(len(ss.groups))
 	g.add(mexpr)
-	g.props = ss.computeLogicalProps(mexpr)
+	g.props = ss.logicalProps(mexpr)
 	g.lowerBound = computeLowerBoundCost(mexpr, g)
 	g.upperBound = Cost(math.MaxFloat64)
 	ss.groups = append(ss.groups, &g)
@@ -58,12 +58,97 @@ func computeLowerBoundCost(mexpr *multiExpr, g group) Cost {
 	return total
 }
 
-func (ss *sspace) computeLogicalProps(mexpr *multiExpr) logicalProps {
+func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 	inputs := make([]logicalProps, len(mexpr.inputs))
 	for i, gid := range mexpr.inputs {
 		inputs[i] = ss.groups[gid].props
 	}
-	return mexpr.op.logicalProps(inputs)
+	switch op := mexpr.op.(type) {
+	case LogicalGet:
+		var props logicalProps
+		if op.Table == nil {
+			props.cardinality = 1
+			props.schema = emptyScope
+			return props
+		}
+		props.cardinality = cardinality(op.Table.Table)
+		if len(op.Predicates) > 0 {
+			props.cardinality /= 2
+		}
+		props.schema = makeScope(op.Table.Parent.ColumnList...)
+		return props
+	case LogicalFilter:
+		var props logicalProps
+		props.cardinality = inputs[0].cardinality
+		if len(op.Predicates) > 0 {
+			props.cardinality /= 2
+		}
+		props.schema = inputs[0].schema
+		return props
+	case LogicalProject:
+		var props logicalProps
+		props.cardinality = inputs[0].cardinality
+		props.schema = schemaFromAttrs(op.Exprs)
+		return props
+	case LogicalJoin:
+		var props logicalProps
+		props.cardinality = op.cardinality(inputs)
+		props.schema = inputs[0].schema.Union(inputs[1].schema)
+		return props
+	case LogicalSingleJoin:
+		var props logicalProps
+		props.cardinality = inputs[1].cardinality
+		props.schema = inputs[0].schema.Union(inputs[1].schema)
+		return props
+	case LogicalMarkJoin:
+		var props logicalProps
+		props.cardinality = inputs[1].cardinality
+		props.schema = inputs[1].schema.Union(makeScope(op.Mark))
+		return props
+	case LogicalWith:
+		var props logicalProps
+		props.cardinality = inputs[1].cardinality
+		props.schema = inputs[1].schema
+		return props
+	case LogicalGetWith:
+		var props logicalProps
+		props.cardinality = 1 // TODO
+		props.schema = makeScope(op.With.Parent.ColumnList...)
+		return props
+	case LogicalAggregate:
+		var props logicalProps
+		props.cardinality = inputs[0].cardinality / 2
+		props.schema = make(Scope)
+		props.schema.AddAll(op.GroupBy...)
+		for _, call := range op.Aggregate {
+			props.schema.Add(call.Column)
+		}
+		return props
+	case LogicalLimit:
+		var props logicalProps
+		props.cardinality = inputs[0].cardinality / 2
+		props.schema = inputs[0].schema
+		return props
+	case LogicalSort:
+		var props logicalProps
+		props.cardinality = inputs[0].cardinality
+		props.schema = inputs[0].schema
+		return props
+	case LogicalSetOperation:
+		var props logicalProps
+		props.cardinality = op.cardinality(inputs)
+		props.schema = inputs[0].schema
+		return props
+	default:
+		panic(op)
+	}
+}
+func schemaFromAttrs(attrs []Attr) Scope {
+	schema := make(Scope)
+	for _, a := range attrs {
+		schema.Add(a.Column)
+	}
+	return schema
 }
 
 func (ss *sspace) addToGroup(expr OperatorExpr, parent groupID) *multiExpr {
