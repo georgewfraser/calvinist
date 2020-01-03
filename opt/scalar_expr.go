@@ -39,7 +39,7 @@ type Column struct {
 }
 
 type CallFn struct {
-	Fn   string
+	Fn   BuiltInFn
 	Args []ScalarExpr
 }
 
@@ -97,7 +97,7 @@ func (e Column) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, *e.Column.ColumnId)
 }
 func (e CallFn) hash(h hash.Hash32) {
-	h.Write([]byte(e.Fn))
+	binary.Write(h, binary.LittleEndian, e.Fn)
 	for _, a := range e.Args {
 		a.hash(h)
 	}
@@ -153,7 +153,7 @@ func (e Column) String() string {
 func (e CallFn) String() string {
 	var s strings.Builder
 	s.WriteRune('(')
-	s.WriteString(e.Fn)
+	s.WriteString(e.Fn.Name())
 	for _, a := range e.Args {
 		s.WriteRune(' ')
 		s.WriteString(a.String())

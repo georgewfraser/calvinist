@@ -277,7 +277,7 @@ func (conv *Converter) convertAggregateFns(es []*zetasql.ResolvedComputedColumnP
 		nonScalarFnCall := fnCall.Node.(*zetasql.AnyResolvedFunctionCallBaseProto_ResolvedNonScalarFunctionCallBaseNode).ResolvedNonScalarFunctionCallBaseNode
 		aggFnCall := nonScalarFnCall.Node.(*zetasql.AnyResolvedNonScalarFunctionCallBaseProto_ResolvedAggregateFunctionCallNode).ResolvedAggregateFunctionCallNode
 		var call CallAggregateFn
-		call.Fn = *aggFnCall.Parent.Parent.Function.Name
+		call.Fn = parseBuiltInFn(*aggFnCall.Parent.Parent.Function.Name)
 		call.Distinct = *aggFnCall.Parent.Distinct
 		call.IgnoreNulls = *aggFnCall.Parent.NullHandlingModifier == zetasql.ResolvedNonScalarFunctionCallBaseEnums_IGNORE_NULLS
 		call.Column = e.Column
@@ -441,7 +441,7 @@ func (conv *Converter) convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBas
 }
 
 func (conv *Converter) convertScalarFunctionCall(e *zetasql.ResolvedFunctionCallProto, outer *OperatorExpr) ScalarExpr {
-	return CallFn{*e.Parent.Function.Name, conv.convertExprList(e.Parent.ArgumentList, outer)}
+	return CallFn{parseBuiltInFn(*e.Parent.Function.Name), conv.convertExprList(e.Parent.ArgumentList, outer)}
 }
 
 func (conv *Converter) convertCast(e *zetasql.ResolvedCastProto, outer *OperatorExpr) ScalarExpr {
@@ -467,7 +467,7 @@ func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 		in := conv.convertExpr(e.InExpr, outer)
 		sel := Column{singleColumn(e.Subquery)}
 		args := []ScalarExpr{in, sel}
-		equals := CallFn{"ZetaSQL:$equal", args}
+		equals := CallFn{FN_EQUAL, args}
 		predicates := []ScalarExpr{equals}
 		*outer = makeExpr(LogicalMarkJoin{mark, predicates}, corr, *outer)
 		return Column{mark}

@@ -780,7 +780,7 @@ func equalAggregates(left, right []CallAggregateFn) bool {
 }
 
 type CallAggregateFn struct {
-	Fn                    string
+	Fn                    BuiltInFn
 	Distinct, IgnoreNulls bool
 	Arg, Column           *zetasql.ResolvedColumnProto
 	// TODO having {max/min}, order by, limit
@@ -793,7 +793,7 @@ func (e CallAggregateFn) correlated(inputs []Scope) bool {
 	return e.Arg != nil && Column{e.Arg}.correlated(inputs)
 }
 func (e CallAggregateFn) hash(h hash.Hash32) {
-	h.Write([]byte(e.Fn))
+	binary.Write(h, binary.LittleEndian, e.Fn)
 	binary.Write(h, binary.LittleEndian, e.Distinct)
 	if e.Arg != nil {
 		Column{e.Arg}.hash(h)
@@ -824,7 +824,7 @@ func (e CallAggregateFn) equal(that CallAggregateFn) bool {
 func (e CallAggregateFn) String() string {
 	var s strings.Builder
 	s.WriteRune('(')
-	s.WriteString(e.Fn)
+	s.WriteString(e.Fn.Name())
 	if e.Distinct {
 		s.WriteString(" distinct")
 	}

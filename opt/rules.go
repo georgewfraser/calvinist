@@ -348,7 +348,7 @@ func isEquiPredicate(p ScalarExpr, leftTable, rightTable Scope) bool {
 	if !isCall {
 		return false
 	}
-	if call.Fn != "ZetaSQL:$equal" {
+	if call.Fn != FN_EQUAL {
 		return false
 	}
 	leftColumn, rightColumn := call.Args[0].used(), call.Args[1].used()
@@ -450,10 +450,10 @@ func removeMarkPredicate(join LogicalMarkJoin) []ScalarExpr {
 	return removePredicate(join.Predicates, Column{join.Mark})
 }
 func isAntiJoin(join LogicalMarkJoin) bool {
-	return containsPredicate(join.Predicates, CallFn{Fn: "ZetaSQL:$not", Args: []ScalarExpr{Column{join.Mark}}})
+	return containsPredicate(join.Predicates, CallFn{Fn: FN_NOT, Args: []ScalarExpr{Column{join.Mark}}})
 }
 func removeNotMarkPredicate(join LogicalMarkJoin) []ScalarExpr {
-	return removePredicate(join.Predicates, CallFn{Fn: "ZetaSQL:$not", Args: []ScalarExpr{Column{join.Mark}}})
+	return removePredicate(join.Predicates, CallFn{Fn: FN_NOT, Args: []ScalarExpr{Column{join.Mark}}})
 }
 func containsPredicate(predicates []ScalarExpr, test ScalarExpr) bool {
 	for _, p := range predicates {
