@@ -135,8 +135,9 @@ var optTests = []struct {
 	{
 		query: `select store_id from customer group by 1`,
 		expect: `Project $groupby.store_id
-					Aggregate customer.store_id:$groupby.store_id
-						SeqScan customer`,
+					Aggregate $groupby.store_id
+						Project customer.store_id:$groupby.store_id
+							SeqScan customer`,
 	},
 	{
 		query: `select (select name from store where store.store_id = customer.store_id) from customer`,
@@ -195,9 +196,10 @@ var optTests = []struct {
 		expect: `LogicalProject store.store_id $aggregate.$agg1:$query.customers
 					LogicalSingleJoin
 						LogicalProject $aggregate.$agg1
-							LogicalAggregate (ZetaSQL:count 1):$aggregate.$agg1
-								LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id)
-									LogicalGet customer
+							LogicalAggregate (ZetaSQL:count $project.$agg1):$aggregate.$agg1
+								LogicalProject 1:$project.$agg1
+									LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id)
+										LogicalGet customer
 						LogicalGet store`,
 		rules: implementationRules,
 	},
@@ -206,8 +208,9 @@ var optTests = []struct {
 		expect: `Project store.store_id $aggregate.$agg1:$query.customers
 					SingleJoin (ZetaSQL:$equal customer.store_id store.store_id)
 						Project $aggregate.$agg1 customer.store_id
-							Aggregate customer.store_id (ZetaSQL:count 1):$aggregate.$agg1
-								SeqScan customer
+							Aggregate customer.store_id (ZetaSQL:count $project.$agg1):$aggregate.$agg1
+								Project 1:$project.$agg1 customer.store_id
+									SeqScan customer
 						SeqScan store`,
 	},
 	{
@@ -339,7 +342,8 @@ var optTests = []struct {
 					SingleJoin (ZetaSQL:$equal person.modified_date $aggregate.$agg1)
 						Project $aggregate.$agg1
 							Aggregate (ZetaSQL:max person.modified_date):$aggregate.$agg1
-								SeqScan person
+								Project person.modified_date:person.modified_date
+									SeqScan person
 						SeqScan person`,
 	},
 	{
@@ -347,8 +351,9 @@ var optTests = []struct {
 		expect: `Project 1:$query.$col1
 					HashJoin SemiJoinType (ZetaSQL:$equal customer.customer_id $aggregate.$agg1) (ZetaSQL:$equal customer.store_id customer.store_id)
 						Project $aggregate.$agg1 customer.store_id
-							Aggregate customer.account_number:$groupby.account_number customer.store_id (ZetaSQL:max customer.customer_id):$aggregate.$agg1
-								SeqScan customer
+							Aggregate $groupby.account_number customer.store_id (ZetaSQL:max customer.customer_id):$aggregate.$agg1
+								Project customer.account_number:$groupby.account_number customer.customer_id:customer.customer_id customer.store_id
+									SeqScan customer
 						SeqScan customer`,
 	},
 	{
@@ -359,9 +364,10 @@ var optTests = []struct {
 					LogicalFilter $mark.$in
 						LogicalMarkJoin (ZetaSQL:$equal customer.customer_id $aggregate.$agg1)
 							LogicalProject $aggregate.$agg1
-								LogicalAggregate customer.account_number:$groupby.account_number customer.account_number:$groupby.account_number (ZetaSQL:max customer.customer_id):$aggregate.$agg1
-									LogicalFilter (ZetaSQL:$equal customer.store_id customer.store_id)
-										LogicalGet customer
+								LogicalAggregate $groupby.account_number $groupby.account_number (ZetaSQL:max customer.customer_id):$aggregate.$agg1
+									LogicalProject customer.account_number:$groupby.account_number customer.account_number:$groupby.account_number customer.customer_id:customer.customer_id
+										LogicalFilter (ZetaSQL:$equal customer.store_id customer.store_id)
+											LogicalGet customer
 							LogicalGet customer`,
 	},
 	{
@@ -378,7 +384,8 @@ var optTests = []struct {
 					SingleJoin (ZetaSQL:$equal customer.store_id store.store_id)
 						Project $aggregate.$agg1 customer.store_id
 							Aggregate customer.store_id (ZetaSQL:max customer.modified_date):$aggregate.$agg1
-								SeqScan customer
+								Project customer.modified_date:customer.modified_date customer.store_id
+									SeqScan customer
 						SeqScan (ZetaSQL:$like store.name "A%") store`,
 	},
 	{
@@ -387,7 +394,8 @@ var optTests = []struct {
 					SingleJoin (ZetaSQL:$equal customer.store_id store.store_id)
 						Project $aggregate.$agg1 customer.store_id
 							Aggregate customer.store_id (ZetaSQL:max customer.modified_date):$aggregate.$agg1
-								SeqScan (ZetaSQL:$greater customer.account_number 100) customer
+								Project customer.modified_date:customer.modified_date customer.store_id
+									SeqScan (ZetaSQL:$greater customer.account_number 100) customer
 						SeqScan store`,
 	},
 	{
@@ -422,5 +430,13 @@ var optTests = []struct {
 									Project customer.person_id
 										SeqScan customer
 									SeqScan person`,
+	},
+	{
+		query: `select count(distinct account_number), sum(distinct account_number) from customer`,
+		// TODO need to unpack distincts into multiple steps
+		expect: `Project $aggregate.$agg1 $aggregate.$agg2
+					Aggregate (ZetaSQL:count distinct customer.account_number):$aggregate.$agg1 (ZetaSQL:sum distinct customer.account_number):$aggregate.$agg2
+						Project customer.account_number:customer.account_number customer.account_number:customer.account_number
+							SeqScan customer`,
 	},
 }

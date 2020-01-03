@@ -292,3 +292,8 @@ func hashColumns(cs []*zetasql.ResolvedColumnProto, h hash.Hash32) {
 		binary.Write(h, binary.LittleEndian, *c.ColumnId)
 	}
 }
+func hashAggregates(as []CallAggregateFn, h hash.Hash32) {
+	for _, a := range as {
+		a.hash(h)
+	}
+}

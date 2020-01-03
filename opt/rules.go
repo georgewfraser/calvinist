@@ -1,6 +1,10 @@
 package opt
 
-import "reflect"
+import (
+	"reflect"
+
+	"github.com/georgewfraser/calvinist/zetasql"
+)
 
 type ruleMask uint32
 type rule uint32
@@ -24,6 +28,7 @@ const (
 	ruleCombineConsecutiveProjects
 	ruleLogicalInnerJoinCommutivity
 	ruleLogicalInnerJoinAssociativity
+	ruleExpandDistinctAgggregate
 	// Implementation rules
 	ruleLogicalGetToTableFreeScan
 	ruleLogicalGetToSeqScan
@@ -57,6 +62,7 @@ var allRulesList = []rule{
 	ruleCombineConsecutiveProjects,
 	ruleLogicalInnerJoinCommutivity,
 	ruleLogicalInnerJoinAssociativity,
+	ruleExpandDistinctAgggregate,
 	ruleLogicalGetToTableFreeScan,
 	ruleLogicalGetToSeqScan,
 	ruleLogicalFilterToFilter,
@@ -97,6 +103,7 @@ var rewriteRules = makeRuleMask(
 	ruleCombineConsecutiveProjects,
 	ruleLogicalInnerJoinCommutivity,
 	ruleLogicalInnerJoinAssociativity,
+	ruleExpandDistinctAgggregate,
 )
 
 var implementationRules = makeRuleMask(
@@ -157,6 +164,8 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalInnerJoinAssociativity:
 		return makePattern(LogicalJoinType, makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType)), makePattern(LeafType))
+	case ruleExpandDistinctAgggregate:
+		return makePattern(LogicalAggregateType, makePattern(LeafType))
 	case ruleLogicalGetToTableFreeScan, ruleLogicalGetToSeqScan:
 		return makePattern(LogicalGetType)
 	case ruleLogicalFilterToFilter:
@@ -204,6 +213,8 @@ func (r rule) condition(op OperatorExpr) bool {
 	case ruleMarkJoinToSemiJoin:
 		join := op.Op.(LogicalMarkJoin)
 		return isSemiJoin(join) || isAntiJoin(join)
+	case ruleExpandDistinctAgggregate:
+		return containsDistinct(op.Op.(LogicalAggregate))
 	case ruleLogicalGetToTableFreeScan:
 		return op.Op.(LogicalGet).Table == nil
 	case ruleLogicalGetToSeqScan:
@@ -216,10 +227,16 @@ func (r rule) condition(op OperatorExpr) bool {
 	case ruleLogicalInnerJoinAssociativity:
 		left, middle := op.Inputs[0].Op.(LogicalJoin), op.Op.(LogicalJoin)
 		return left.JoinType == InnerJoinType && middle.JoinType == InnerJoinType
+	case ruleLogicalAggregateToAggregateType:
+		return !containsDistinct(op.Op.(LogicalAggregate))
 	default:
 		return true
 	}
 }
+func containsDistinct(op LogicalAggregate) bool {
+	return false // TODO
+}
+
 func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	switch r {
 	case rulePushExplicitFilterThroughJoin:
@@ -258,6 +275,8 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		left, middle, right := op.Inputs[0].Inputs[0], op.Inputs[0].Inputs[1], op.Inputs[1]
 		leftChildJoin, parentJoin := op.Inputs[0].Op.(LogicalJoin), op.Op.(LogicalJoin)
 		return logicalInnerJoinAssociativity(left, leftChildJoin, middle, parentJoin, right), true
+	case ruleExpandDistinctAgggregate:
+		return expandDistinctAggregate(op.Op.(LogicalAggregate), op.Inputs[0])
 	case ruleLogicalGetToTableFreeScan:
 		return OperatorExpr{TableFreeScan{}, op.Inputs, nil}, true
 	case ruleLogicalGetToSeqScan:
@@ -487,24 +506,23 @@ func pullFilterThroughAggregate(agg LogicalAggregate, filter LogicalFilter, inpu
 	}
 	// Create a new aggregate operation
 	var newAgg LogicalAggregate
-	newAgg.GroupBy = make([]Attr, len(agg.GroupBy))
-	newAgg.Aggregate = make([]Attr, len(agg.Aggregate))
+	newAgg.GroupBy = make([]*zetasql.ResolvedColumnProto, len(agg.GroupBy))
+	newAgg.Aggregate = make([]CallAggregateFn, len(agg.Aggregate))
 	copy(newAgg.GroupBy, agg.GroupBy)
 	copy(newAgg.Aggregate, agg.Aggregate)
 	// Determine the scope of the new aggregate operation from scratch
 	var newScope = make(Scope)
 	for _, c := range agg.GroupBy {
-		newScope.Add(c.Column)
+		newScope.Add(c)
 	}
 	for _, c := range agg.Aggregate {
 		newScope.Add(c.Column)
 	}
 	// We may need to project some additional attributes used by filter
-	// TODO need to verify that predicates are simple enough that this won't mess up group-by
 	for _, predicate := range corr {
 		for _, c := range predicate.used() {
 			if input.props.schema.Contains(c) && !newScope.Contains(c) {
-				newAgg.GroupBy = append(newAgg.GroupBy, Attr{nil, c})
+				newAgg.GroupBy = append(newAgg.GroupBy, c)
 				newScope.Add(c)
 			}
 		}
@@ -668,6 +686,10 @@ func logicalInnerJoinAssociativity(left OperatorExpr, leftChildJoin LogicalJoin,
 	return makeExpr(LogicalJoin{InnerJoinType, parentJoinPredicates}, left, newRight)
 }
 
+func expandDistinctAggregate(top LogicalAggregate, bottom OperatorExpr) (OperatorExpr, bool) {
+	return OperatorExpr{}, false // TODO
+}
+
 func (r rule) String() string {
 	switch r {
 	case rulePushExplicitFilterThroughJoin:
@@ -704,6 +726,8 @@ func (r rule) String() string {
 		return "ReorderJoin"
 	case ruleLogicalInnerJoinAssociativity:
 		return "ReorderJoin"
+	case ruleExpandDistinctAgggregate:
+		return "ExpandDistinctAgggregate"
 	case ruleLogicalGetToTableFreeScan:
 		return "LogicalGetToTableFreeScan"
 	case ruleLogicalGetToSeqScan:

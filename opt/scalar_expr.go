@@ -16,7 +16,6 @@ const (
 	LiteralType ScalarExprType = iota
 	ColumnType
 	CallFnType
-	CallAggregateFnType
 	CastType
 )
 
@@ -44,22 +43,15 @@ type CallFn struct {
 	Args []ScalarExpr
 }
 
-type CallAggregateFn struct {
-	Fn   string
-	Args []ScalarExpr
-	// TODO distinct, having {max/min}, order by, limit
-}
-
 type Cast struct {
 	Value ScalarExpr
 	Type  reflect.Type
 }
 
-func (Literal) exprNode()         {}
-func (Column) exprNode()          {}
-func (CallFn) exprNode()          {}
-func (CallAggregateFn) exprNode() {}
-func (Cast) exprNode()            {}
+func (Literal) exprNode() {}
+func (Column) exprNode()  {}
+func (CallFn) exprNode()  {}
+func (Cast) exprNode()    {}
 
 func (e Literal) used() Scope {
 	return emptyScope
@@ -68,9 +60,6 @@ func (e Column) used() Scope {
 	return makeScope(e.Column)
 }
 func (e CallFn) used() Scope {
-	return unionScope(e.Args)
-}
-func (e CallAggregateFn) used() Scope {
 	return unionScope(e.Args)
 }
 func (e Cast) used() Scope {
@@ -96,14 +85,6 @@ func (e CallFn) correlated(inputs []Scope) bool {
 	}
 	return false
 }
-func (e CallAggregateFn) correlated(inputs []Scope) bool {
-	for _, a := range e.Args {
-		if a.correlated(inputs) {
-			return true
-		}
-	}
-	return false
-}
 func (e Cast) correlated(inputs []Scope) bool {
 	return e.Value.correlated(inputs)
 }
@@ -116,12 +97,6 @@ func (e Column) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, *e.Column.ColumnId)
 }
 func (e CallFn) hash(h hash.Hash32) {
-	h.Write([]byte(e.Fn))
-	for _, a := range e.Args {
-		a.hash(h)
-	}
-}
-func (e CallAggregateFn) hash(h hash.Hash32) {
 	h.Write([]byte(e.Fn))
 	for _, a := range e.Args {
 		a.hash(h)
@@ -161,23 +136,6 @@ func (e CallFn) equal(that ScalarExpr) bool {
 	}
 	return false
 }
-func (e CallAggregateFn) equal(that ScalarExpr) bool {
-	if that, ok := that.(CallAggregateFn); ok {
-		if e.Fn != that.Fn {
-			return false
-		}
-		if len(e.Args) != len(that.Args) {
-			return false
-		}
-		for i := range e.Args {
-			if !e.Args[i].equal(that.Args[i]) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
-}
 func (e Cast) equal(that ScalarExpr) bool {
 	if that, ok := that.(Cast); ok {
 		return e.Value.equal(that.Value) && reflect.DeepEqual(e.Type, that.Type)
@@ -193,17 +151,6 @@ func (e Column) String() string {
 	return fmt.Sprintf("%s.%s", *e.Column.TableName, *e.Column.Name)
 }
 func (e CallFn) String() string {
-	var s strings.Builder
-	s.WriteRune('(')
-	s.WriteString(e.Fn)
-	for _, a := range e.Args {
-		s.WriteRune(' ')
-		s.WriteString(a.String())
-	}
-	s.WriteRune(')')
-	return s.String()
-}
-func (e CallAggregateFn) String() string {
 	var s strings.Builder
 	s.WriteRune('(')
 	s.WriteString(e.Fn)

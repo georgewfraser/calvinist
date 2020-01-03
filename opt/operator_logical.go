@@ -102,7 +102,8 @@ type LogicalMarkJoin struct {
 }
 
 type LogicalAggregate struct {
-	GroupBy, Aggregate []Attr
+	GroupBy   []*zetasql.ResolvedColumnProto
+	Aggregate []CallAggregateFn
 }
 
 type LogicalLimit struct {
@@ -253,14 +254,11 @@ func (op LogicalAggregate) logicalProps(inputs []logicalProps) logicalProps {
 	var props logicalProps
 	props.cardinality = inputs[0].cardinality / 2
 	props.schema = make(Scope)
-	addFromAttrs(inputs[0], op.GroupBy, props.schema)
-	addFromAttrs(inputs[0], op.Aggregate, props.schema)
-	return props
-}
-func addFromAttrs(input logicalProps, attrs []Attr, schema Scope) {
-	for _, attr := range attrs {
-		schema.Add(attr.Column)
+	props.schema.AddAll(op.GroupBy...)
+	for _, call := range op.Aggregate {
+		props.schema.Add(call.Column)
 	}
+	return props
 }
 func (op LogicalLimit) logicalProps(inputs []logicalProps) logicalProps {
 	var props logicalProps
@@ -346,7 +344,17 @@ func (op LogicalMarkJoin) correlated(inputs []Scope) bool {
 	return correlatedExprs(op.Predicates, inputsWithMark)
 }
 func (op LogicalAggregate) correlated(inputs []Scope) bool {
-	return correlatedAttrs(op.GroupBy, inputs) || correlatedAttrs(op.Aggregate, inputs)
+	for _, groupBy := range op.GroupBy {
+		if (Column{groupBy}).correlated(inputs) {
+			return true
+		}
+	}
+	for _, aggregate := range op.Aggregate {
+		if aggregate.Arg != nil && (Column{aggregate.Arg}).correlated(inputs) {
+			return true
+		}
+	}
+	return false
 }
 func (op LogicalLimit) correlated(inputs []Scope) bool {
 	return op.Limit.correlated(inputs) || op.Offset.correlated(inputs)
@@ -424,8 +432,8 @@ func (op LogicalMarkJoin) hash(h hash.Hash32) {
 }
 func (op LogicalAggregate) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
-	hashAttrs(op.GroupBy, h)
-	hashAttrs(op.Aggregate, h)
+	hashColumns(op.GroupBy, h)
+	hashAggregates(op.Aggregate, h)
 }
 func (op LogicalLimit) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
@@ -516,7 +524,7 @@ func (op LogicalMarkJoin) equal(that Operator) bool {
 }
 func (op LogicalAggregate) equal(that Operator) bool {
 	if that, ok := that.(LogicalAggregate); ok {
-		return equalProjects(op.GroupBy, that.GroupBy) && equalProjects(op.Aggregate, that.Aggregate)
+		return equalColumns(op.GroupBy, that.GroupBy) && equalAggregates(op.Aggregate, that.Aggregate)
 	}
 	return false
 }
@@ -607,8 +615,14 @@ func (op LogicalMarkJoin) String() string {
 func (op LogicalAggregate) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
-	writeProjects(op.GroupBy, &s)
-	writeProjects(op.Aggregate, &s)
+	for _, groupBy := range op.GroupBy {
+		s.WriteRune(' ')
+		s.WriteString(Column{groupBy}.String())
+	}
+	for _, aggregate := range op.Aggregate {
+		s.WriteRune(' ')
+		s.WriteString(aggregate.String())
+	}
 	return s.String()
 }
 func (op LogicalLimit) String() string {
@@ -693,14 +707,84 @@ func equalExprs(left, right []ScalarExpr) bool {
 	}
 	return true
 }
-func equalProjects(op, that []Attr) bool {
-	if len(op) != len(that) {
+func equalProjects(left, right []Attr) bool {
+	if len(left) != len(right) {
 		return false
 	}
-	for i := range op {
-		if !op[i].equal(that[i]) {
+	for i := range left {
+		if !left[i].equal(right[i]) {
 			return false
 		}
 	}
 	return true
+}
+func equalAggregates(left, right []CallAggregateFn) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if !left[i].equal(right[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+type CallAggregateFn struct {
+	Fn                    string
+	Distinct, IgnoreNulls bool
+	Arg, Column           *zetasql.ResolvedColumnProto
+	// TODO having {max/min}, order by, limit
+}
+
+func (e CallAggregateFn) used() Scope {
+	return makeScope(e.Arg)
+}
+func (e CallAggregateFn) correlated(inputs []Scope) bool {
+	return e.Arg != nil && Column{e.Arg}.correlated(inputs)
+}
+func (e CallAggregateFn) hash(h hash.Hash32) {
+	h.Write([]byte(e.Fn))
+	binary.Write(h, binary.LittleEndian, e.Distinct)
+	if e.Arg != nil {
+		Column{e.Arg}.hash(h)
+	}
+	Column{e.Column}.hash(h)
+}
+func (e CallAggregateFn) equal(that CallAggregateFn) bool {
+	if e.Fn != that.Fn {
+		return false
+	}
+	if e.Distinct != that.Distinct {
+		return false
+	}
+	if e.IgnoreNulls != that.IgnoreNulls {
+		return false
+	}
+	if (e.Arg == nil || that.Arg == nil) && !(e.Arg == nil && that.Arg == nil) {
+		return false
+	}
+	if *e.Arg.ColumnId != *that.Arg.ColumnId {
+		return false
+	}
+	if *e.Column.ColumnId != *that.Column.ColumnId {
+		return false
+	}
+	return true
+}
+func (e CallAggregateFn) String() string {
+	var s strings.Builder
+	s.WriteRune('(')
+	s.WriteString(e.Fn)
+	if e.Distinct {
+		s.WriteString(" distinct")
+	}
+	if e.Arg != nil {
+		s.WriteRune(' ')
+		s.WriteString(Column{e.Arg}.String())
+	}
+	s.WriteRune(')')
+	s.WriteRune(':')
+	s.WriteString(Column{e.Column}.String())
+	return s.String()
 }

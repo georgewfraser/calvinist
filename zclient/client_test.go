@@ -34,7 +34,7 @@ func testFormatSqlRequest(t *testing.T) {
 
 func testAnalyze(t *testing.T) {
 	var req zetasql.AnalyzeRequest
-	query := `select 1 from customer c1 where c1.customer_id in (select max(c2.customer_id) from customer c2 where c1.store_id = c2.store_id group by c2.account_number)`
+	query := `select count(*) from customer group by customer_id + 1`
 	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: query}
 	req.SimpleCatalog, _ = zclient.AdventureWorks()
 	req.Options = zclient.DefaultAnalyzerOptions()

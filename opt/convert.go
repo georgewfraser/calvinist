@@ -1,6 +1,7 @@
 package opt
 
 import (
+	"fmt"
 	"math/big"
 	"reflect"
 	"time"
@@ -9,6 +10,7 @@ import (
 )
 
 type Converter struct {
+	// TODO is this going to create two subqueries with the same column names and screw up identity?
 	withs        map[string]OperatorExpr
 	countColumns int64
 }
@@ -213,17 +215,6 @@ func (conv *Converter) convertColumnList(cs []*zetasql.ResolvedColumnProto) []At
 	return outputs
 }
 
-func (conv *Converter) convertComputedColumnList(cs []*zetasql.ResolvedComputedColumnProto, outer *OperatorExpr) []Attr {
-	projects := make([]Attr, len(cs))
-	for i, c := range cs {
-		projects[i] = Attr{
-			Expr:   conv.convertExpr(c.Expr, outer),
-			Column: c.Column,
-		}
-	}
-	return projects
-}
-
 func (conv *Converter) convertLimitOffset(q *zetasql.ResolvedLimitOffsetScanProto) OperatorExpr {
 	input := conv.convertAnyResolvedScan(q.InputScan)
 	limit := conv.convertExpr(q.Limit, &input)
@@ -263,9 +254,59 @@ func (conv *Converter) convertWithRef(q *zetasql.ResolvedWithRefScanProto) Opera
 
 func (conv *Converter) convertAggregate(q *zetasql.ResolvedAggregateScanProto) OperatorExpr {
 	input := conv.convertAnyResolvedScan(q.Parent.InputScan)
-	groupBy := conv.convertComputedColumnList(q.Parent.GroupByList, &input)
-	aggregate := conv.convertComputedColumnList(q.Parent.AggregateList, &input)
+	projectGroupBy, groupBy := conv.convertGroupByExprs(q.Parent.GroupByList, &input)
+	projectAggregate, aggregate := conv.convertAggregateFns(q.Parent.AggregateList, &input)
+	var project []Attr
+	project = append(project, projectGroupBy...)
+	project = append(project, projectAggregate...)
+	input = makeExpr(LogicalProject{project}, input)
 	return makeExpr(LogicalAggregate{groupBy, aggregate}, input)
+}
+
+func (conv *Converter) convertGroupByExprs(es []*zetasql.ResolvedComputedColumnProto, outer *OperatorExpr) (project []Attr, groupBy []*zetasql.ResolvedColumnProto) {
+	project = make([]Attr, len(es))
+	groupBy = make([]*zetasql.ResolvedColumnProto, len(es))
+	for i, e := range es {
+		scalar := conv.convertExpr(e.Expr, outer)
+		project[i] = Attr{scalar, e.Column}
+		groupBy[i] = e.Column
+	}
+	return
+}
+
+func (conv *Converter) convertAggregateFns(es []*zetasql.ResolvedComputedColumnProto, outer *OperatorExpr) (project []Attr, aggregate []CallAggregateFn) {
+	for i, e := range es {
+		fnCall := e.Expr.Node.(*zetasql.AnyResolvedExprProto_ResolvedFunctionCallBaseNode).ResolvedFunctionCallBaseNode
+		nonScalarFnCall := fnCall.Node.(*zetasql.AnyResolvedFunctionCallBaseProto_ResolvedNonScalarFunctionCallBaseNode).ResolvedNonScalarFunctionCallBaseNode
+		aggFnCall := nonScalarFnCall.Node.(*zetasql.AnyResolvedNonScalarFunctionCallBaseProto_ResolvedAggregateFunctionCallNode).ResolvedAggregateFunctionCallNode
+		var call CallAggregateFn
+		call.Fn = *aggFnCall.Parent.Parent.Function.Name
+		call.Distinct = *aggFnCall.Parent.Distinct
+		call.IgnoreNulls = *aggFnCall.Parent.NullHandlingModifier == zetasql.ResolvedNonScalarFunctionCallBaseEnums_IGNORE_NULLS
+		call.Column = e.Column
+		args := aggFnCall.Parent.Parent.ArgumentList
+		// If aggregate has no args, add a no-arg CallAggregateFn and continue.
+		// No projection is necessary.
+		if len(args) == 0 {
+			aggregate = append(aggregate, call)
+			continue
+		}
+		// If aggregate has a column references as its arg, add the column reference directly and continue.
+		if expr, ok := args[0].Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode); ok {
+			column := expr.ResolvedColumnRefNode.Column
+			call.Arg = column
+			project = append(project, Attr{Column{column}, column})
+			aggregate = append(aggregate, call)
+			continue
+		}
+		// Otherwise, generate a pseudo-column to hold the intermediate expression.
+		scalar := conv.convertExpr(args[0], outer)
+		column := conv.createColumn("$project", fmt.Sprintf("$agg%d", i+1))
+		call.Arg = column
+		project = append(project, Attr{scalar, column})
+		aggregate = append(aggregate, call)
+	}
+	return
 }
 
 func (conv *Converter) convertExprList(es []*zetasql.AnyResolvedExprProto, outer *OperatorExpr) []ScalarExpr {
@@ -398,28 +439,12 @@ func (conv *Converter) convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBas
 	switch node := e.Node.(type) {
 	case *zetasql.AnyResolvedFunctionCallBaseProto_ResolvedFunctionCallNode:
 		return conv.convertScalarFunctionCall(node.ResolvedFunctionCallNode, outer)
-	case *zetasql.AnyResolvedFunctionCallBaseProto_ResolvedNonScalarFunctionCallBaseNode:
-		return conv.convertNonScalarFunctionCall(node.ResolvedNonScalarFunctionCallBaseNode, outer)
 	}
 	panic(e.Node)
 }
 
 func (conv *Converter) convertScalarFunctionCall(e *zetasql.ResolvedFunctionCallProto, outer *OperatorExpr) ScalarExpr {
 	return CallFn{*e.Parent.Function.Name, conv.convertExprList(e.Parent.ArgumentList, outer)}
-}
-
-func (conv *Converter) convertNonScalarFunctionCall(e *zetasql.AnyResolvedNonScalarFunctionCallBaseProto, outer *OperatorExpr) ScalarExpr {
-	switch node := e.Node.(type) {
-	case *zetasql.AnyResolvedNonScalarFunctionCallBaseProto_ResolvedAggregateFunctionCallNode:
-		return conv.convertAggregateFunctionCall(node.ResolvedAggregateFunctionCallNode, outer)
-	case *zetasql.AnyResolvedNonScalarFunctionCallBaseProto_ResolvedAnalyticFunctionCallNode:
-	}
-	panic(e.Node)
-}
-
-func (conv *Converter) convertAggregateFunctionCall(e *zetasql.ResolvedAggregateFunctionCallProto, outer *OperatorExpr) ScalarExpr {
-	// TODO distinct, having {max/min}, order by, limit
-	return CallAggregateFn{*e.Parent.Parent.Function.Name, conv.convertExprList(e.Parent.Parent.ArgumentList, outer)}
 }
 
 func (conv *Converter) convertCast(e *zetasql.ResolvedCastProto, outer *OperatorExpr) ScalarExpr {
@@ -501,4 +526,13 @@ func singleColumn(q *zetasql.AnyResolvedScanProto) *zetasql.ResolvedColumnProto 
 		return inner.ResolvedAggregateScanNode.Parent.Parent.ColumnList[0]
 	}
 	panic(q.Node)
+}
+
+func assertNotNil(x interface{}) {
+	if x == nil {
+		panic(x)
+	}
+	if reflect.ValueOf(x).Kind() == reflect.Ptr && reflect.ValueOf(x).IsNil() {
+		panic(x)
+	}
 }

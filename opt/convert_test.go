@@ -13,7 +13,14 @@ import (
 func testConvert(t *testing.T) {
 	var schema *zetasql.SimpleCatalogProto
 	schema, globalStats = zclient.AdventureWorks()
+	only := false
 	for _, tt := range convertTests {
+		only = only || tt.only
+	}
+	for _, tt := range convertTests {
+		if tt.only != only {
+			continue
+		}
 		var req zetasql.AnalyzeRequest
 		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
 		req.Options = zclient.DefaultAnalyzerOptions()
@@ -39,7 +46,10 @@ func testConvert(t *testing.T) {
 	}
 }
 
-var convertTests = []struct{ query, expect string }{
+var convertTests = []struct {
+	query, expect string
+	only          bool
+}{
 	{
 		query: `select "foo" as a`,
 		expect: `LogicalProject "foo":$query.a
@@ -147,20 +157,37 @@ var convertTests = []struct{ query, expect string }{
 	{
 		query: `select store_id from customer group by 1`,
 		expect: `LogicalProject $groupby.store_id
-					LogicalAggregate customer.store_id:$groupby.store_id
-						LogicalGet customer`,
+					LogicalAggregate $groupby.store_id
+						LogicalProject customer.store_id:$groupby.store_id
+							LogicalGet customer`,
 	},
 	{
 		query: `select store_id from customer group by 1 having count(*) > 1`,
 		expect: `LogicalProject $groupby.store_id
 					LogicalFilter (ZetaSQL:$greater $aggregate.$agg1 1)
-						LogicalAggregate customer.store_id:$groupby.store_id (ZetaSQL:$count_star):$aggregate.$agg1
-							LogicalGet customer`,
+						LogicalAggregate $groupby.store_id (ZetaSQL:$count_star):$aggregate.$agg1
+							LogicalProject customer.store_id:$groupby.store_id
+								LogicalGet customer`,
+	},
+	{
+		query: `select count(*) from person`,
+		expect: `LogicalProject $aggregate.$agg1
+					LogicalAggregate (ZetaSQL:$count_star):$aggregate.$agg1
+						LogicalProject
+							LogicalGet person`,
+	},
+	{
+		query: `select sum(1) from person`,
+		expect: `LogicalProject $aggregate.$agg1
+					LogicalAggregate (ZetaSQL:sum $project.$agg1):$aggregate.$agg1
+						LogicalProject 1:$project.$agg1
+							LogicalGet person`,
 	},
 	{
 		query: `select distinct store_id from customer`,
-		expect: `LogicalAggregate customer.store_id:$distinct.store_id
-					LogicalGet customer`,
+		expect: `LogicalAggregate $distinct.store_id
+					LogicalProject customer.store_id:$distinct.store_id
+						LogicalGet customer`,
 	},
 	{
 		query: `select (select name from store where store.store_id = customer.store_id) from customer`,
