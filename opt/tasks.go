@@ -300,12 +300,7 @@ func (t *optimizeInputs) tryToDeclareWinner(opt *Optimizer) {
 
 func (t *optimizeInputs) initCosts(opt *Optimizer) {
 	// Calculate local physicalCost
-	output := opt.ss.groups[t.mexpr.parent].props
-	inputs := make([]logicalProps, len(t.mexpr.inputs))
-	for i, gid := range t.mexpr.inputs {
-		inputs[i] = opt.ss.groups[gid].props
-	}
-	t.physicalCost = t.mexpr.op.physicalCost(output, inputs)
+	t.physicalCost = opt.ss.physicalCost(t.mexpr)
 	// Initialize inputCosts with lower-bounds
 	t.inputCosts = make([]Cost, len(t.mexpr.inputs))
 	for i, gid := range t.mexpr.inputs {

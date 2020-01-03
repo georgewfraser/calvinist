@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"hash"
-	"math"
 	"strings"
 
 	"github.com/georgewfraser/calvinist/zetasql"
@@ -115,71 +114,6 @@ func (Aggregate) Type() OperatorType       { return AggregateType }
 func (Limit) Type() OperatorType           { return LimitType }
 func (Sort) Type() OperatorType            { return SortType }
 func (SetOperation) Type() OperatorType    { return SetOperationType }
-
-func (op TableFreeScan) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	return Cost(0)
-}
-func (op SeqScan) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	width := int64(len(op.Table.Parent.ColumnList))
-	length := cardinality(op.Table.Table)
-	return Cost(length*width) * (costCPUReadWrite + costIO)
-}
-func (op Filter) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	return Cost(inputs[0].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy
-}
-func (op Project) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	return Cost(output.cardinality) * costTouchCopy
-}
-func (op NestedLoop) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	left, right := inputs[0].cardinality, inputs[1].cardinality
-	storeLeftSide := Cost(left) * costTouchCopy
-	insideOfLoop := Cost(left*right) * costCPUPred
-	copyToNextOperator := Cost(output.cardinality) * costTouchCopy
-	return storeLeftSide + insideOfLoop + copyToNextOperator
-}
-func (op HashJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	left, right := inputs[0].cardinality, inputs[1].cardinality
-	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
-}
-func (op SingleJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	left, right := inputs[0].cardinality, inputs[1].cardinality
-	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
-}
-func (op MarkJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	left, right := inputs[0].cardinality, inputs[1].cardinality
-	// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)
-	// If we ever allow pushing predicates into joins, filters, and table scans, we will want to eliminate this
-	outputAndProjectMark := Cost(output.cardinality) * costTouchCopy * 2
-	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + outputAndProjectMark
-}
-func (op CreateTempTable) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	width := int64(inputs[0].schema.Size())
-	length := inputs[0].cardinality
-	return Cost(length*width) * (costCPUReadWrite + costIO)
-}
-func (op GetTempTable) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	width := int64(len(op.With.Parent.ColumnList))
-	length := int64(1) // TODO
-	return Cost(length*width) * (costCPUReadWrite + costIO)
-}
-func (op Aggregate) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	costPerRow := costHashBuild + Cost(len(op.Aggregate))*costCPUApply
-	return Cost(inputs[0].cardinality)*costPerRow + Cost(output.cardinality)*costTouchCopy
-}
-func (op Limit) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	return Cost(0)
-}
-func (op Sort) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	card := float64(output.cardinality)
-	if card == 0 {
-		card = 1
-	}
-	log := 2 * card * math.Log2(card)
-	return Cost(log) * costCPUCompMove
-}
-func (op SetOperation) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	return Cost(output.cardinality) * costTouchCopy
-}
 
 func (TableFreeScan) correlated(inputs []Scope) bool   { panic("physical") }
 func (SeqScan) correlated(inputs []Scope) bool         { panic("physical") }

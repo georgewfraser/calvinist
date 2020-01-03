@@ -176,25 +176,6 @@ func (LogicalLimit) Type() OperatorType        { return LogicalLimitType }
 func (LogicalSort) Type() OperatorType         { return LogicalSortType }
 func (LogicalSetOperation) Type() OperatorType { return LogicalSetOperationType }
 
-func (LogicalGet) physicalCost(output logicalProps, inputs []logicalProps) Cost     { panic("logical") }
-func (LogicalFilter) physicalCost(output logicalProps, inputs []logicalProps) Cost  { panic("logical") }
-func (LogicalProject) physicalCost(output logicalProps, inputs []logicalProps) Cost { panic("logical") }
-func (LogicalJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost    { panic("logical") }
-func (LogicalSingleJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	panic("logical")
-}
-func (LogicalMarkJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost { panic("logical") }
-func (LogicalWith) physicalCost(output logicalProps, inputs []logicalProps) Cost     { panic("logical") }
-func (LogicalGetWith) physicalCost(output logicalProps, inputs []logicalProps) Cost  { panic("logical") }
-func (LogicalAggregate) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	panic("logical")
-}
-func (LogicalLimit) physicalCost(output logicalProps, inputs []logicalProps) Cost { panic("logical") }
-func (LogicalSort) physicalCost(output logicalProps, inputs []logicalProps) Cost  { panic("logical") }
-func (LogicalSetOperation) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	panic("logical")
-}
-
 func (op LogicalGet) correlated(inputs []Scope) bool {
 	if op.Table == nil {
 		return len(op.Predicates) > 0

@@ -125,7 +125,6 @@ type Operator interface {
 	operatorNode()
 	// Type() is an enum indicating the type of operator.
 	Type() OperatorType
-	physicalCost(output logicalProps, inputs []logicalProps) Cost
 	correlated(inputs []Scope) bool
 	hash(hash.Hash32)
 	equal(Operator) bool
@@ -179,9 +178,8 @@ type Leaf struct {
 	gid groupID
 }
 
-func (Leaf) operatorNode()                                                {}
-func (Leaf) Type() OperatorType                                           { return LeafType }
-func (Leaf) physicalCost(output logicalProps, inputs []logicalProps) Cost { panic("leaf") }
+func (Leaf) operatorNode()      {}
+func (Leaf) Type() OperatorType { return LeafType }
 func (Leaf) correlated(inputs []Scope) bool {
 	// We only check if the materialized part of the expression is correlated.
 	// We assemble a complete, un-correlated expression tree my making sure that every part is uncorrelated from the bottome up.
