@@ -11,8 +11,7 @@ import (
 
 // Called by TestWithSql so we only launce ZetaSQL local service once
 func testCalcite(t *testing.T) {
-	var schema *zetasql.SimpleCatalogProto
-	schema, globalStats = zclient.Calcite()
+	schema, stats := Calcite()
 	for _, tt := range calciteTests {
 		if tt.skip {
 			continue
@@ -28,7 +27,7 @@ func testCalcite(t *testing.T) {
 		}
 		var opt Optimizer
 		expr := opt.Convert(resp.GetResolvedStatement())
-		optimized, _ := opt.Optimize(expr)
+		optimized, _ := opt.Optimize(expr, stats)
 		var s strings.Builder
 		optimized.explain(&opt.ss, 2, &s)
 		actual := s.String()

@@ -20,6 +20,8 @@ type sspace struct {
 	groups []*group
 	// root is the top of the query we're currently optimizing.
 	root groupID
+	// stats stores what we know about each table.
+	stats Stats
 }
 
 const sspaceSize = 1 << 15
@@ -38,24 +40,11 @@ func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	g.id = groupID(len(ss.groups))
 	g.add(mexpr)
 	g.props = ss.logicalProps(mexpr)
-	g.lowerBound = computeLowerBoundCost(mexpr, g)
+	g.lowerBound = ss.stats.computeLowerBoundCost(mexpr, g)
 	g.upperBound = Cost(math.MaxFloat64)
 	ss.groups = append(ss.groups, &g)
 	mexpr.parent = g.id
 	return mexpr
-}
-
-// computeLowerBoundCost estimates a minimum possible physical cost for mexpr,
-// based on a hypothetical idealized query plan that only has to pay
-// the cost of joins and copying tuples between operators.
-func computeLowerBoundCost(mexpr *multiExpr, g group) Cost {
-	var total Cost
-	// GET operator does not have a CopyOut cost
-	if mexpr.op.Type() != LogicalGetType {
-		total += touchCopyCost(g.props)
-	}
-	total += fetchingCost(g.props)
-	return total
 }
 
 func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
@@ -71,7 +60,7 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 			props.schema = emptyScope
 			return props
 		}
-		props.cardinality = cardinality(op.Table.Table)
+		props.cardinality = ss.stats.cardinality(op.Table.Table)
 		if len(op.Predicates) > 0 {
 			props.cardinality /= 2
 		}
@@ -162,7 +151,7 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 		return Cost(0)
 	case SeqScan:
 		width := int64(len(op.Table.Parent.ColumnList))
-		length := cardinality(op.Table.Table)
+		length := ss.stats.cardinality(op.Table.Table)
 		return Cost(length*width) * (costCPUReadWrite + costIO)
 	case Filter:
 		return Cost(inputs[0].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy

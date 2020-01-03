@@ -10,7 +10,6 @@ import (
 func fakeTable(id int64) *zetasql.ResolvedTableScanProto {
 	var t zetasql.ResolvedTableScanProto
 	name := fmt.Sprintf("fake%d", id)
-	globalStats[name] = 100
 	t.Parent = &zetasql.ResolvedScanProto{
 		ColumnList: []*zetasql.ResolvedColumnProto{
 			fakeColumn(name, id),

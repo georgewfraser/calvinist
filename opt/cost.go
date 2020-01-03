@@ -1,6 +1,7 @@
 package opt
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/georgewfraser/calvinist/zetasql"
@@ -36,21 +37,45 @@ const (
 	costBitBF = 100000
 )
 
-var globalStats map[string]int64 = make(map[string]int64)
-
-func cardinality(table *zetasql.TableRefProto) int64 {
-	// Pseudo-tables corresponding to intermediate subqueries are assigned a cardinality of 0
-	return globalStats[*table.Name]
+type Stats struct {
+	TableCardinality        map[string]int64
+	ColumnUniqueCardinality map[string]int64
 }
 
-func columnUniqueCardinality(column *zetasql.ResolvedColumnProto) int64 {
-	// Pseudo-tables corresponding to intermediate subqueries are assigned a cardinality of 0
-	return globalStats[*column.TableName]
+const defaultCardinality = 100
+
+// computeLowerBoundCost estimates a minimum possible physical cost for mexpr,
+// based on a hypothetical idealized query plan that only has to pay
+// the cost of joins and copying tuples between operators.
+func (stats Stats) computeLowerBoundCost(mexpr *multiExpr, g group) Cost {
+	var total Cost
+	// GET operator does not have a CopyOut cost
+	if mexpr.op.Type() != LogicalGetType {
+		total += stats.touchCopyCost(g.props)
+	}
+	total += stats.fetchingCost(g.props)
+	return total
 }
 
-func touchCopyCost(cost logicalProps) Cost {
+func (stats Stats) cardinality(table *zetasql.TableRefProto) int64 {
+	fromTable := stats.TableCardinality[*table.Name]
+	if fromTable != 0 {
+		return fromTable
+	}
+	return defaultCardinality
+}
+
+func (stats Stats) columnUniqueCardinality(column *zetasql.ResolvedColumnProto) int64 {
+	fromColumn := stats.ColumnUniqueCardinality[fmt.Sprintf("%s.%s", *column.TableName, *column.Name)]
+	if fromColumn != 0 {
+		return fromColumn
+	}
+	return stats.TableCardinality[*column.TableName]
+}
+
+func (stats Stats) touchCopyCost(cost logicalProps) Cost {
 	var total, min, max int64 = cost.cardinality, math.MaxInt64, 0
-	tableMaxCuCard := tableMaxCuCards(cost.schema)
+	tableMaxCuCard := stats.tableMaxCuCards(cost.schema)
 	for _, card := range tableMaxCuCard {
 		if card < min {
 			min = card
@@ -65,9 +90,9 @@ func touchCopyCost(cost logicalProps) Cost {
 	return Cost(total) * costTouchCopy
 }
 
-func fetchingCost(cost logicalProps) Cost {
+func (stats Stats) fetchingCost(cost logicalProps) Cost {
 	var total Cost
-	tableMaxCuCard := tableMaxCuCards(cost.schema)
+	tableMaxCuCard := stats.tableMaxCuCards(cost.schema)
 	tableWidth := tableWidths(cost.schema)
 	for table := range tableMaxCuCard {
 		total += Cost(tableMaxCuCard[table]*tableWidth[table]) * (costCPUReadWrite + costIO)
@@ -75,11 +100,11 @@ func fetchingCost(cost logicalProps) Cost {
 	return total
 }
 
-func tableMaxCuCards(scope Scope) map[string]int64 {
+func (stats Stats) tableMaxCuCards(scope Scope) map[string]int64 {
 	max := make(map[string]int64)
 	for _, c := range scope {
-		if columnUniqueCardinality(c) > max[*c.TableName] {
-			max[*c.TableName] = columnUniqueCardinality(c)
+		if stats.columnUniqueCardinality(c) > max[*c.TableName] {
+			max[*c.TableName] = stats.columnUniqueCardinality(c)
 		}
 	}
 	return max

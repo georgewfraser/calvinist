@@ -11,8 +11,7 @@ import (
 
 // Called by TestWithSql so we only launce ZetaSQL local service once
 func testConvert(t *testing.T) {
-	var schema *zetasql.SimpleCatalogProto
-	schema, globalStats = zclient.AdventureWorks()
+	schema, _ := AdventureWorks()
 	only := false
 	for _, tt := range convertTests {
 		only = only || tt.only

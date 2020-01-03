@@ -27,13 +27,14 @@ func (opt *Optimizer) Convert(q *zetasql.AnyResolvedStatementProto) OperatorExpr
 
 // Optimize explores the search space by applying transformation rules,
 // until we've comprehensively explored the space or we've reached maxSteps.
-func (opt *Optimizer) Optimize(expr OperatorExpr) (OperatorExpr, Cost) {
+func (opt *Optimizer) Optimize(expr OperatorExpr, stats Stats) (OperatorExpr, Cost) {
 	if opt.maxSteps == 0 {
 		opt.maxSteps = 10000
 	}
 	if opt.rules == 0 {
 		opt.rules = allRules
 	}
+	opt.ss.stats = stats
 	mexpr := opt.ss.newGroup(expr)
 	if verbose {
 		var s strings.Builder

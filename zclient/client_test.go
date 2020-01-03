@@ -36,7 +36,7 @@ func testAnalyze(t *testing.T) {
 	var req zetasql.AnalyzeRequest
 	query := `select count(*) from customer group by customer_id + 1`
 	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: query}
-	req.SimpleCatalog, _ = zclient.AdventureWorks()
+	req.SimpleCatalog = AdventureWorks()
 	req.Options = zclient.DefaultAnalyzerOptions()
 	resp, err := sql.Analyze(context.Background(), &req)
 	if err != nil {
@@ -54,4 +54,55 @@ func testEvaluate(t *testing.T) {
 		panic(err)
 	}
 	println(resp.String())
+}
+
+func AdventureWorks() *zetasql.SimpleCatalogProto {
+	accountNumber := column("account_number", zetasql.TypeKind_TYPE_UINT64)
+	customerID := column("customer_id", zetasql.TypeKind_TYPE_UINT64)
+	firstName := column("first_name", zetasql.TypeKind_TYPE_STRING)
+	lastName := column("last_name", zetasql.TypeKind_TYPE_STRING)
+	modifiedDate := column("modified_date", zetasql.TypeKind_TYPE_TIMESTAMP)
+	name := column("name", zetasql.TypeKind_TYPE_STRING)
+	personID := column("person_id", zetasql.TypeKind_TYPE_UINT64)
+	storeID := column("store_id", zetasql.TypeKind_TYPE_UINT64)
+
+	customer := table("customer", customerID, personID, storeID, accountNumber, modifiedDate)
+	person := table("person", personID, firstName, lastName, modifiedDate)
+	store := table("store", storeID, name, modifiedDate)
+
+	schema := catalog("example", customer, person, store)
+
+	return schema
+}
+
+func catalog(name string, tables ...*zetasql.SimpleTableProto) *zetasql.SimpleCatalogProto {
+	return &zetasql.SimpleCatalogProto{
+		Name:  &name,
+		Table: tables,
+		BuiltinFunctionOptions: &zetasql.ZetaSQLBuiltinFunctionOptionsProto{
+			LanguageOptions:    zclient.DefaultAnalyzerOptions().LanguageOptions,
+			IncludeFunctionIds: zclient.AllFns(),
+		},
+	}
+}
+
+var tableCount int64 = 0
+
+func table(name string, columns ...*zetasql.SimpleColumnProto) *zetasql.SimpleTableProto {
+	id := tableCount
+	tableCount++
+	return &zetasql.SimpleTableProto{
+		Name:            &name,
+		Column:          columns,
+		SerializationId: &id,
+	}
+}
+
+func column(name string, typeKind zetasql.TypeKind) *zetasql.SimpleColumnProto {
+	return &zetasql.SimpleColumnProto{
+		Name: &name,
+		Type: &zetasql.TypeProto{
+			TypeKind: &typeKind,
+		},
+	}
 }

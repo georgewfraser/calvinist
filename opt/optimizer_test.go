@@ -11,8 +11,7 @@ import (
 
 // Called by TestWithSql so we only launce ZetaSQL local service once
 func testOptimize(t *testing.T) {
-	var schema *zetasql.SimpleCatalogProto
-	schema, globalStats = zclient.AdventureWorks()
+	schema, stats := AdventureWorks()
 	only := false
 	for _, tt := range optTests {
 		only = only || tt.only
@@ -37,7 +36,7 @@ func testOptimize(t *testing.T) {
 		}
 		expr := opt.Convert(resp.GetResolvedStatement())
 		verbose = tt.verbose
-		optimized, _ := opt.Optimize(expr)
+		optimized, _ := opt.Optimize(expr, stats)
 		var s strings.Builder
 		optimized.explain(&opt.ss, 2, &s)
 		actual := s.String()
