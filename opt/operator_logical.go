@@ -53,11 +53,9 @@ type JoinType int
 
 const (
 	InnerJoinType JoinType = iota
-	// LeftJoinType indicates a left-join like `select 1 from customer left join store on customer.store_id = store.store_id`.
-	// Note that the left side is the build side of the join, which is the reverse of the join order in the query.
-	// `select 1 from customer left join store` would be translated as (LeftJoin store customer).
-	// TODO eliminate left join and convert them into right join instead
-	LeftJoinType
+	// RightJoinType is used for both left and right joins.
+	// When parsing a left join, we convert it to a right join by reversing the order of left and right.
+	// The left side is the build side of the join.
 	RightJoinType
 	OuterJoinType
 	// SemiJoinType indicates a semi-join like `select 1 from customer where store_id in (select store_id from store)`.
@@ -72,8 +70,6 @@ func (op JoinType) String() string {
 	switch op {
 	case InnerJoinType:
 		return "InnerJoinType"
-	case LeftJoinType:
-		return "LeftJoinType"
 	case RightJoinType:
 		return "RightJoinType"
 	case OuterJoinType:
@@ -230,8 +226,6 @@ func (op LogicalJoin) cardinality(inputs []logicalProps) int64 {
 	switch op.JoinType {
 	case InnerJoinType:
 		return max(left, right)
-	case LeftJoinType:
-		return left
 	case RightJoinType:
 		return right
 	case OuterJoinType:

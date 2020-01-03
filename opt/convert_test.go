@@ -98,7 +98,7 @@ var convertTests = []struct {
 		query: `select customer.customer_id, store.store_id from customer left join store on customer.store_id = store.store_id`,
 		expect: `LogicalProject customer.customer_id store.store_id
 					LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id)
-						LogicalJoin LeftJoinType
+						LogicalJoin RightJoinType
 							LogicalGet store
 							LogicalGet customer`,
 	},

@@ -119,8 +119,7 @@ func asJoin(q *zetasql.ResolvedJoinScanProto, left, right OperatorExpr) Operator
 	case zetasql.ResolvedJoinScanEnums_INNER:
 		return makeExpr(LogicalJoin{InnerJoinType, nil}, left, right)
 	case zetasql.ResolvedJoinScanEnums_LEFT:
-		// Note how right and left are reversed, so the build side is always on the left
-		return makeExpr(LogicalJoin{LeftJoinType, nil}, right, left)
+		return makeExpr(LogicalJoin{RightJoinType, nil}, right, left)
 	case zetasql.ResolvedJoinScanEnums_RIGHT:
 		return makeExpr(LogicalJoin{RightJoinType, nil}, left, right)
 	case zetasql.ResolvedJoinScanEnums_FULL:

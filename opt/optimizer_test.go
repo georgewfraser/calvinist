@@ -244,7 +244,7 @@ var optTests = []struct {
 	{
 		query: `select customer.customer_id, store.store_id from customer left join store on customer.store_id = store.store_id where store.store_id = 1`,
 		expect: `Project customer.customer_id store.store_id
-					HashJoin LeftJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+					HashJoin RightJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 						SeqScan (ZetaSQL:$equal store.store_id 1) store
 						SeqScan customer`,
 	},
