@@ -13,7 +13,6 @@ import (
 
 // LogicalGet implements the FROM clause.
 type LogicalGet struct {
-	// nil indicates no FROM clause
 	Table      *zetasql.ResolvedTableScanProto
 	Predicates []ScalarExpr
 }
@@ -101,6 +100,15 @@ type LogicalMarkJoin struct {
 	Predicates []ScalarExpr
 }
 
+// LogicalWith implements with subquery as (_) _
+// The with-subquery is always on the left.
+type LogicalWith struct{}
+
+// LogicalGetWith reads the subquery that was created by LogicalWith.
+type LogicalGetWith struct {
+	With *zetasql.ResolvedWithRefScanProto
+}
+
 type LogicalAggregate struct {
 	GroupBy   []*zetasql.ResolvedColumnProto
 	Aggregate []CallAggregateFn
@@ -152,6 +160,8 @@ func (LogicalProject) operatorNode()      {}
 func (LogicalJoin) operatorNode()         {}
 func (LogicalSingleJoin) operatorNode()   {}
 func (LogicalMarkJoin) operatorNode()     {}
+func (LogicalWith) operatorNode()         {}
+func (LogicalGetWith) operatorNode()      {}
 func (LogicalAggregate) operatorNode()    {}
 func (LogicalLimit) operatorNode()        {}
 func (LogicalSort) operatorNode()         {}
@@ -163,6 +173,8 @@ func (LogicalProject) Type() OperatorType      { return LogicalProjectType }
 func (LogicalJoin) Type() OperatorType         { return LogicalJoinType }
 func (LogicalSingleJoin) Type() OperatorType   { return LogicalSingleJoinType }
 func (LogicalMarkJoin) Type() OperatorType     { return LogicalMarkJoinType }
+func (LogicalWith) Type() OperatorType         { return LogicalWithType }
+func (LogicalGetWith) Type() OperatorType      { return LogicalGetWithType }
 func (LogicalAggregate) Type() OperatorType    { return LogicalAggregateType }
 func (LogicalLimit) Type() OperatorType        { return LogicalLimitType }
 func (LogicalSort) Type() OperatorType         { return LogicalSortType }
@@ -250,6 +262,18 @@ func (op LogicalMarkJoin) logicalProps(inputs []logicalProps) logicalProps {
 	props.schema = inputs[1].schema.Union(makeScope(op.Mark))
 	return props
 }
+func (op LogicalWith) logicalProps(inputs []logicalProps) logicalProps {
+	var props logicalProps
+	props.cardinality = inputs[1].cardinality
+	props.schema = inputs[1].schema
+	return props
+}
+func (op LogicalGetWith) logicalProps(inputs []logicalProps) logicalProps {
+	var props logicalProps
+	props.cardinality = 1 // TODO
+	props.schema = makeScope(op.With.Parent.ColumnList...)
+	return props
+}
 func (op LogicalAggregate) logicalProps(inputs []logicalProps) logicalProps {
 	var props logicalProps
 	props.cardinality = inputs[0].cardinality / 2
@@ -309,6 +333,8 @@ func (LogicalSingleJoin) physicalCost(output logicalProps, inputs []logicalProps
 	panic("logical")
 }
 func (LogicalMarkJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost { panic("logical") }
+func (LogicalWith) physicalCost(output logicalProps, inputs []logicalProps) Cost     { panic("logical") }
+func (LogicalGetWith) physicalCost(output logicalProps, inputs []logicalProps) Cost  { panic("logical") }
 func (LogicalAggregate) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	panic("logical")
 }
@@ -342,6 +368,12 @@ func (op LogicalMarkJoin) correlated(inputs []Scope) bool {
 	copy(inputsWithMark, inputs)
 	inputsWithMark[len(inputs)] = makeScope(op.Mark)
 	return correlatedExprs(op.Predicates, inputsWithMark)
+}
+func (op LogicalWith) correlated(inputs []Scope) bool {
+	return false
+}
+func (op LogicalGetWith) correlated(inputs []Scope) bool {
+	return false
 }
 func (op LogicalAggregate) correlated(inputs []Scope) bool {
 	for _, groupBy := range op.GroupBy {
@@ -395,9 +427,7 @@ func (op LogicalGet) hash(h hash.Hash32) {
 		// Need to identify tables on the basis of column IDs,
 		// because the same table can appear multiple times in the same query plan
 		// and we need separate multiExpr's for each appearence.
-		for _, c := range op.Table.Parent.ColumnList {
-			binary.Write(h, binary.LittleEndian, *c.ColumnId)
-		}
+		hashColumns(op.Table.GetParent().ColumnList, h)
 	}
 	hashPredicates(op.Predicates, h)
 }
@@ -429,6 +459,13 @@ func (op LogicalMarkJoin) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
 	binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
 	hashPredicates(op.Predicates, h)
+}
+func (op LogicalWith) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+}
+func (op LogicalGetWith) hash(h hash.Hash32) {
+	binary.Write(h, binary.LittleEndian, op.Type())
+	hashColumns(op.With.Parent.ColumnList, h)
 }
 func (op LogicalAggregate) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
@@ -522,6 +559,16 @@ func (op LogicalMarkJoin) equal(that Operator) bool {
 	}
 	return false
 }
+func (op LogicalWith) equal(that Operator) bool {
+	_, ok := that.(LogicalWith)
+	return ok
+}
+func (op LogicalGetWith) equal(that Operator) bool {
+	if that, ok := that.(LogicalGetWith); ok {
+		return equalColumns(op.With.Parent.ColumnList, that.With.Parent.ColumnList)
+	}
+	return false
+}
 func (op LogicalAggregate) equal(that Operator) bool {
 	if that, ok := that.(LogicalAggregate); ok {
 		return equalColumns(op.GroupBy, that.GroupBy) && equalAggregates(op.Aggregate, that.Aggregate)
@@ -612,6 +659,16 @@ func (op LogicalMarkJoin) String() string {
 	writePredicates(op.Predicates, &s)
 	return s.String()
 }
+func (op LogicalWith) String() string {
+	return reflect.TypeOf(op).Name()
+}
+func (op LogicalGetWith) String() string {
+	var s strings.Builder
+	s.WriteString(reflect.TypeOf(op).Name())
+	s.WriteRune(' ')
+	s.WriteString(*op.With.WithQueryName)
+	return s.String()
+}
 func (op LogicalAggregate) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
@@ -675,15 +732,7 @@ func equalTable(op, that *zetasql.ResolvedTableScanProto) bool {
 	// Need to identify tables on the basis of column IDs,
 	// because the same table can appear multiple times in the same query plan
 	// and we need separate multiExpr's for each appearence.
-	if len(op.Parent.ColumnList) != len(that.Parent.ColumnList) {
-		return false
-	}
-	for i := range op.Parent.ColumnList {
-		if *op.Parent.ColumnList[i].ColumnId != *that.Parent.ColumnList[i].ColumnId {
-			return false
-		}
-	}
-	return true
+	return equalColumns(op.Parent.ColumnList, that.Parent.ColumnList)
 }
 func equalColumns(left, right []*zetasql.ResolvedColumnProto) bool {
 	if len(left) != len(right) {

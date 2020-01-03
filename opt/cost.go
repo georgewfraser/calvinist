@@ -10,8 +10,8 @@ import (
 type Cost float64
 
 const (
-	// cpu cost of reading one block from the disk
-	costCPURead Cost = 0.00003
+	// cpu cost of reading or writing one block from the disk
+	costCPUReadWrite Cost = 0.00003
 	// cpu cost of copying one tuple to the next operator
 	costTouchCopy = 0.00001
 	// cpu cost of evaluating one predicate
@@ -30,7 +30,7 @@ const (
 	costBF = 100
 	// block factor of index file
 	costIndexBF = 1000
-	// i/o cost of reading one block
+	// i/o cost of reading or writing one block
 	costIO = 0.03
 	// block factor of bit index file
 	costBitBF = 100000
@@ -70,7 +70,7 @@ func fetchingCost(cost logicalProps) Cost {
 	tableMaxCuCard := tableMaxCuCards(cost.schema)
 	tableWidth := tableWidths(cost.schema)
 	for table := range tableMaxCuCard {
-		total += Cost(tableMaxCuCard[table]*tableWidth[table]) * (costCPURead + costIO)
+		total += Cost(tableMaxCuCard[table]*tableWidth[table]) * (costCPUReadWrite + costIO)
 	}
 	return total
 }

@@ -439,4 +439,54 @@ var optTests = []struct {
 						Project customer.account_number:customer.account_number customer.account_number:customer.account_number
 							SeqScan customer`,
 	},
+	{
+		query: `with foo as (select customer_id, store_id from customer) select f1.customer_id, f2.customer_id from foo f1, foo f2 where f1.store_id = f2.store_id`,
+		expect: `CreateTempTable
+					Project customer.customer_id customer.store_id
+						SeqScan customer
+					Project foo.customer_id foo.customer_id
+						NestedLoop InnerJoinType (ZetaSQL:$equal foo.store_id foo.store_id)
+							GetTempTable foo
+							GetTempTable foo`,
+	},
+	{
+		query: `with foo as (select * from customer) select customer_id from foo`,
+		// TODO convert referentially transparent / singleton with clause to subquery
+		expect: `CreateTempTable
+					Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date
+						SeqScan customer
+					Project foo.customer_id
+						GetTempTable foo`,
+	},
+	{
+		query: `with foo as (select customer_id, current_date() as r from customer) select customer_id, r from foo`,
+		// TODO convert singleton with to subquery
+		expect: `CreateTempTable
+					Project customer.customer_id (ZetaSQL:current_date):foo.r
+						SeqScan customer
+					Project foo.customer_id foo.r
+						GetTempTable foo`,
+	},
+	{
+		query: `with foo as (select * from customer) select f1.customer_id, f2.customer_id from foo f1, foo f2 where f1.store_id = f2.store_id`,
+		// TODO push down predicates into with clause
+		expect: `CreateTempTable
+					Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date
+						SeqScan customer
+					Project foo.customer_id foo.customer_id
+						NestedLoop InnerJoinType (ZetaSQL:$equal foo.store_id foo.store_id)
+							GetTempTable foo
+							GetTempTable foo`,
+	},
+	{
+		query: `with foo as (select *, current_date() as r from customer) select f1.customer_id, f2.customer_id from foo f1, foo f2 where f1.r = f2.r`,
+		// TODO push down predicates into with clause
+		expect: `CreateTempTable
+					Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date (ZetaSQL:current_date):foo.r
+						SeqScan customer
+					Project foo.customer_id foo.customer_id
+						NestedLoop InnerJoinType (ZetaSQL:$equal foo.r foo.r)
+							GetTempTable foo
+							GetTempTable foo`,
+	},
 }

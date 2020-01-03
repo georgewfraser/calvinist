@@ -150,9 +150,11 @@ var convertTests = []struct {
 	},
 	{
 		query: `with foo as (select customer_id from customer) select customer_id from foo`,
-		expect: `LogicalProject foo.customer_id
+		expect: `LogicalWith
 					LogicalProject customer.customer_id
-						LogicalGet customer`,
+						LogicalGet customer
+					LogicalProject foo.customer_id
+						LogicalGetWith foo`,
 	},
 	{
 		query: `select store_id from customer group by 1`,

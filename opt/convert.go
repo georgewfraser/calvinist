@@ -10,8 +10,6 @@ import (
 )
 
 type Converter struct {
-	// TODO is this going to create two subqueries with the same column names and screw up identity?
-	withs        map[string]OperatorExpr
 	countColumns int64
 }
 
@@ -239,17 +237,16 @@ func (conv *Converter) convertProject(q *zetasql.ResolvedProjectScanProto) Opera
 }
 
 func (conv *Converter) convertWith(q *zetasql.ResolvedWithScanProto) OperatorExpr {
-	if conv.withs == nil {
-		conv.withs = make(map[string]OperatorExpr)
+	result := conv.convertAnyResolvedScan(q.Query)
+	for i := len(q.WithEntryList) - 1; i >= 0; i-- {
+		next := conv.convertAnyResolvedScan(q.WithEntryList[i].WithSubquery)
+		result = makeExpr(LogicalWith{}, next, result)
 	}
-	for _, with := range q.WithEntryList {
-		conv.withs[*with.WithQueryName] = conv.convertAnyResolvedScan(with.WithSubquery)
-	}
-	return conv.convertAnyResolvedScan(q.Query)
+	return result
 }
 
 func (conv *Converter) convertWithRef(q *zetasql.ResolvedWithRefScanProto) OperatorExpr {
-	return conv.withs[*q.WithQueryName]
+	return makeExpr(LogicalGetWith{q})
 }
 
 func (conv *Converter) convertAggregate(q *zetasql.ResolvedAggregateScanProto) OperatorExpr {

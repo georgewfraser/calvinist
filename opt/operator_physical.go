@@ -60,6 +60,12 @@ type MarkJoin struct {
 	Predicates []ScalarExpr
 }
 
+type CreateTempTable struct{}
+
+type GetTempTable struct {
+	LogicalGetWith
+}
+
 // Aggregate is the canonical implementation of LogicalAggregate.
 type Aggregate struct {
 	LogicalAggregate
@@ -80,51 +86,58 @@ type SetOperation struct {
 	LogicalSetOperation
 }
 
-func (TableFreeScan) operatorNode() {}
-func (SeqScan) operatorNode()       {}
-func (Filter) operatorNode()        {}
-func (Project) operatorNode()       {}
-func (NestedLoop) operatorNode()    {}
-func (HashJoin) operatorNode()      {}
-func (SingleJoin) operatorNode()    {}
-func (MarkJoin) operatorNode()      {}
-func (Aggregate) operatorNode()     {}
-func (Limit) operatorNode()         {}
-func (Sort) operatorNode()          {}
-func (SetOperation) operatorNode()  {}
+func (TableFreeScan) operatorNode()   {}
+func (SeqScan) operatorNode()         {}
+func (Filter) operatorNode()          {}
+func (Project) operatorNode()         {}
+func (NestedLoop) operatorNode()      {}
+func (HashJoin) operatorNode()        {}
+func (SingleJoin) operatorNode()      {}
+func (MarkJoin) operatorNode()        {}
+func (CreateTempTable) operatorNode() {}
+func (GetTempTable) operatorNode()    {}
+func (Aggregate) operatorNode()       {}
+func (Limit) operatorNode()           {}
+func (Sort) operatorNode()            {}
+func (SetOperation) operatorNode()    {}
 
-func (TableFreeScan) Type() OperatorType { return TableFreeScanType }
-func (SeqScan) Type() OperatorType       { return SeqScanType }
-func (Filter) Type() OperatorType        { return FilterType }
-func (Project) Type() OperatorType       { return ProjectType }
-func (NestedLoop) Type() OperatorType    { return NestedLoopType }
-func (HashJoin) Type() OperatorType      { return HashJoinType }
-func (SingleJoin) Type() OperatorType    { return SingleJoinType }
-func (MarkJoin) Type() OperatorType      { return MarkJoinType }
-func (Aggregate) Type() OperatorType     { return AggregateType }
-func (Limit) Type() OperatorType         { return LimitType }
-func (Sort) Type() OperatorType          { return SortType }
-func (SetOperation) Type() OperatorType  { return SetOperationType }
+func (TableFreeScan) Type() OperatorType   { return TableFreeScanType }
+func (SeqScan) Type() OperatorType         { return SeqScanType }
+func (Filter) Type() OperatorType          { return FilterType }
+func (Project) Type() OperatorType         { return ProjectType }
+func (NestedLoop) Type() OperatorType      { return NestedLoopType }
+func (HashJoin) Type() OperatorType        { return HashJoinType }
+func (SingleJoin) Type() OperatorType      { return SingleJoinType }
+func (MarkJoin) Type() OperatorType        { return MarkJoinType }
+func (CreateTempTable) Type() OperatorType { return CreateTempTableType }
+func (GetTempTable) Type() OperatorType    { return GetTempTableType }
+func (Aggregate) Type() OperatorType       { return AggregateType }
+func (Limit) Type() OperatorType           { return LimitType }
+func (Sort) Type() OperatorType            { return SortType }
+func (SetOperation) Type() OperatorType    { return SetOperationType }
 
-func (op TableFreeScan) logicalProps(inputs []logicalProps) logicalProps { panic("physical") }
-func (op SeqScan) logicalProps(inputs []logicalProps) logicalProps       { panic("physical") }
-func (op Filter) logicalProps(inputs []logicalProps) logicalProps        { panic("physical") }
-func (op Project) logicalProps(inputs []logicalProps) logicalProps       { panic("physical") }
-func (op NestedLoop) logicalProps(inputs []logicalProps) logicalProps    { panic("physical") }
-func (op HashJoin) logicalProps(inputs []logicalProps) logicalProps      { panic("physical") }
-func (op SingleJoin) logicalProps(inputs []logicalProps) logicalProps    { panic("physical") }
-func (op MarkJoin) logicalProps(inputs []logicalProps) logicalProps      { panic("physical") }
-func (op Aggregate) logicalProps(inputs []logicalProps) logicalProps     { panic("physical") }
-func (op Limit) logicalProps(inputs []logicalProps) logicalProps         { panic("physical") }
-func (op Sort) logicalProps(inputs []logicalProps) logicalProps          { panic("physical") }
-func (op SetOperation) logicalProps(inputs []logicalProps) logicalProps  { panic("physical") }
+func (op TableFreeScan) logicalProps(inputs []logicalProps) logicalProps   { panic("physical") }
+func (op SeqScan) logicalProps(inputs []logicalProps) logicalProps         { panic("physical") }
+func (op Filter) logicalProps(inputs []logicalProps) logicalProps          { panic("physical") }
+func (op Project) logicalProps(inputs []logicalProps) logicalProps         { panic("physical") }
+func (op NestedLoop) logicalProps(inputs []logicalProps) logicalProps      { panic("physical") }
+func (op HashJoin) logicalProps(inputs []logicalProps) logicalProps        { panic("physical") }
+func (op SingleJoin) logicalProps(inputs []logicalProps) logicalProps      { panic("physical") }
+func (op MarkJoin) logicalProps(inputs []logicalProps) logicalProps        { panic("physical") }
+func (op CreateTempTable) logicalProps(inputs []logicalProps) logicalProps { panic("physical") }
+func (op GetTempTable) logicalProps(inputs []logicalProps) logicalProps    { panic("physical") }
+func (op Aggregate) logicalProps(inputs []logicalProps) logicalProps       { panic("physical") }
+func (op Limit) logicalProps(inputs []logicalProps) logicalProps           { panic("physical") }
+func (op Sort) logicalProps(inputs []logicalProps) logicalProps            { panic("physical") }
+func (op SetOperation) logicalProps(inputs []logicalProps) logicalProps    { panic("physical") }
 
 func (op TableFreeScan) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	return Cost(0)
 }
 func (op SeqScan) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	width := len(op.Table.Parent.ColumnList)
-	return Cost(cardinality(op.Table.Table)*int64(width)) * (costCPURead + costIO)
+	width := int64(len(op.Table.Parent.ColumnList))
+	length := cardinality(op.Table.Table)
+	return Cost(length*width) * (costCPUReadWrite + costIO)
 }
 func (op Filter) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	return Cost(inputs[0].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy
@@ -144,17 +157,25 @@ func (op HashJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost
 	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
 }
 func (op SingleJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	// TODO this is not quite the same as a hash join
 	left, right := inputs[0].cardinality, inputs[1].cardinality
 	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
 }
 func (op MarkJoin) physicalCost(output logicalProps, inputs []logicalProps) Cost {
-	// TODO this is not quite the same as a hash join
 	left, right := inputs[0].cardinality, inputs[1].cardinality
 	// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)
 	// If we ever allow pushing predicates into joins, filters, and table scans, we will want to eliminate this
 	outputAndProjectMark := Cost(output.cardinality) * costTouchCopy * 2
 	return Cost(left)*costHashBuild + Cost(right)*costHashProbe + outputAndProjectMark
+}
+func (op CreateTempTable) physicalCost(output logicalProps, inputs []logicalProps) Cost {
+	width := int64(inputs[0].schema.Size())
+	length := inputs[0].cardinality
+	return Cost(length*width) * (costCPUReadWrite + costIO)
+}
+func (op GetTempTable) physicalCost(output logicalProps, inputs []logicalProps) Cost {
+	width := int64(len(op.With.Parent.ColumnList))
+	length := int64(1) // TODO
+	return Cost(length*width) * (costCPUReadWrite + costIO)
 }
 func (op Aggregate) physicalCost(output logicalProps, inputs []logicalProps) Cost {
 	costPerRow := costHashBuild + Cost(len(op.Aggregate))*costCPUApply
@@ -175,44 +196,50 @@ func (op SetOperation) physicalCost(output logicalProps, inputs []logicalProps) 
 	return Cost(output.cardinality) * costTouchCopy
 }
 
-func (TableFreeScan) correlated(inputs []Scope) bool { panic("physical") }
-func (SeqScan) correlated(inputs []Scope) bool       { panic("physical") }
-func (Filter) correlated(inputs []Scope) bool        { panic("physical") }
-func (Project) correlated(inputs []Scope) bool       { panic("physical") }
-func (NestedLoop) correlated(inputs []Scope) bool    { panic("physical") }
-func (HashJoin) correlated(inputs []Scope) bool      { panic("physical") }
-func (SingleJoin) correlated(inputs []Scope) bool    { panic("physical") }
-func (MarkJoin) correlated(inputs []Scope) bool      { panic("physical") }
-func (Aggregate) correlated(inputs []Scope) bool     { panic("physical") }
-func (Limit) correlated(inputs []Scope) bool         { panic("physical") }
-func (Sort) correlated(inputs []Scope) bool          { panic("physical") }
-func (SetOperation) correlated(inputs []Scope) bool  { panic("physical") }
+func (TableFreeScan) correlated(inputs []Scope) bool   { panic("physical") }
+func (SeqScan) correlated(inputs []Scope) bool         { panic("physical") }
+func (Filter) correlated(inputs []Scope) bool          { panic("physical") }
+func (Project) correlated(inputs []Scope) bool         { panic("physical") }
+func (NestedLoop) correlated(inputs []Scope) bool      { panic("physical") }
+func (HashJoin) correlated(inputs []Scope) bool        { panic("physical") }
+func (SingleJoin) correlated(inputs []Scope) bool      { panic("physical") }
+func (MarkJoin) correlated(inputs []Scope) bool        { panic("physical") }
+func (CreateTempTable) correlated(inputs []Scope) bool { panic("physical") }
+func (GetTempTable) correlated(inputs []Scope) bool    { panic("physical") }
+func (Aggregate) correlated(inputs []Scope) bool       { panic("physical") }
+func (Limit) correlated(inputs []Scope) bool           { panic("physical") }
+func (Sort) correlated(inputs []Scope) bool            { panic("physical") }
+func (SetOperation) correlated(inputs []Scope) bool    { panic("physical") }
 
-func (TableFreeScan) hash(hash.Hash32) { panic("physical") }
-func (SeqScan) hash(hash.Hash32)       { panic("physical") }
-func (Filter) hash(hash.Hash32)        { panic("physical") }
-func (Project) hash(hash.Hash32)       { panic("physical") }
-func (NestedLoop) hash(hash.Hash32)    { panic("physical") }
-func (HashJoin) hash(hash.Hash32)      { panic("physical") }
-func (SingleJoin) hash(hash.Hash32)    { panic("physical") }
-func (MarkJoin) hash(hash.Hash32)      { panic("physical") }
-func (Aggregate) hash(hash.Hash32)     { panic("physical") }
-func (Limit) hash(hash.Hash32)         { panic("physical") }
-func (Sort) hash(hash.Hash32)          { panic("physical") }
-func (SetOperation) hash(hash.Hash32)  { panic("physical") }
+func (TableFreeScan) hash(hash.Hash32)   { panic("physical") }
+func (SeqScan) hash(hash.Hash32)         { panic("physical") }
+func (Filter) hash(hash.Hash32)          { panic("physical") }
+func (Project) hash(hash.Hash32)         { panic("physical") }
+func (NestedLoop) hash(hash.Hash32)      { panic("physical") }
+func (HashJoin) hash(hash.Hash32)        { panic("physical") }
+func (SingleJoin) hash(hash.Hash32)      { panic("physical") }
+func (MarkJoin) hash(hash.Hash32)        { panic("physical") }
+func (CreateTempTable) hash(hash.Hash32) { panic("physical") }
+func (GetTempTable) hash(hash.Hash32)    { panic("physical") }
+func (Aggregate) hash(hash.Hash32)       { panic("physical") }
+func (Limit) hash(hash.Hash32)           { panic("physical") }
+func (Sort) hash(hash.Hash32)            { panic("physical") }
+func (SetOperation) hash(hash.Hash32)    { panic("physical") }
 
-func (TableFreeScan) equal(Operator) bool { panic("physical") }
-func (SeqScan) equal(Operator) bool       { panic("physical") }
-func (Filter) equal(Operator) bool        { panic("physical") }
-func (Project) equal(Operator) bool       { panic("physical") }
-func (NestedLoop) equal(Operator) bool    { panic("physical") }
-func (HashJoin) equal(Operator) bool      { panic("physical") }
-func (SingleJoin) equal(Operator) bool    { panic("physical") }
-func (MarkJoin) equal(Operator) bool      { panic("physical") }
-func (Aggregate) equal(Operator) bool     { panic("physical") }
-func (Limit) equal(Operator) bool         { panic("physical") }
-func (Sort) equal(Operator) bool          { panic("physical") }
-func (SetOperation) equal(Operator) bool  { panic("physical") }
+func (TableFreeScan) equal(Operator) bool   { panic("physical") }
+func (SeqScan) equal(Operator) bool         { panic("physical") }
+func (Filter) equal(Operator) bool          { panic("physical") }
+func (Project) equal(Operator) bool         { panic("physical") }
+func (NestedLoop) equal(Operator) bool      { panic("physical") }
+func (HashJoin) equal(Operator) bool        { panic("physical") }
+func (SingleJoin) equal(Operator) bool      { panic("physical") }
+func (MarkJoin) equal(Operator) bool        { panic("physical") }
+func (CreateTempTable) equal(Operator) bool { panic("physical") }
+func (GetTempTable) equal(Operator) bool    { panic("physical") }
+func (Aggregate) equal(Operator) bool       { panic("physical") }
+func (Limit) equal(Operator) bool           { panic("physical") }
+func (Sort) equal(Operator) bool            { panic("physical") }
+func (SetOperation) equal(Operator) bool    { panic("physical") }
 
 func (op TableFreeScan) String() string {
 	return "TableFreeScan"
@@ -255,6 +282,12 @@ func (op MarkJoin) String() string {
 	s.WriteString("MarkJoin")
 	writePredicates(op.Predicates, &s)
 	return s.String()
+}
+func (op CreateTempTable) String() string {
+	return "CreateTempTable"
+}
+func (op GetTempTable) String() string {
+	return fmt.Sprint("GetTempTable ", *op.With.WithQueryName)
 }
 func (op Aggregate) String() string {
 	return fmt.Sprintf("Aggregate %s", argsOnly(op.LogicalAggregate.String()))

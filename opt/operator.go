@@ -18,6 +18,8 @@ const (
 	LogicalJoinType
 	LogicalSingleJoinType
 	LogicalMarkJoinType
+	LogicalWithType
+	LogicalGetWithType
 	LogicalAggregateType
 	LogicalLimitType
 	LogicalSortType
@@ -35,6 +37,8 @@ const (
 	LimitType
 	SortType
 	SetOperationType
+	CreateTempTableType
+	GetTempTableType
 )
 
 // IsPhysical indicates op is a physical operator.
@@ -42,11 +46,13 @@ func (op OperatorType) IsPhysical() bool {
 	switch op {
 	case LogicalGetType, LogicalFilterType, LogicalProjectType,
 		LogicalJoinType, LogicalSingleJoinType, LogicalMarkJoinType,
-		LogicalAggregateType, LogicalLimitType, LogicalSortType, LogicalSetOperationType:
+		LogicalAggregateType, LogicalLimitType, LogicalSortType, LogicalSetOperationType,
+		LogicalWithType, LogicalGetWithType:
 		return false
 	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType,
 		NestedLoopType, HashJoinType, SingleJoinType, MarkJoinType,
-		AggregateType, LimitType, SortType, SetOperationType:
+		AggregateType, LimitType, SortType, SetOperationType,
+		CreateTempTableType, GetTempTableType:
 		return true
 	default:
 		panic(op)
@@ -69,6 +75,10 @@ func (op OperatorType) String() string {
 		return "LogicalSingleJoinType"
 	case LogicalMarkJoinType:
 		return "LogicalMarkJoinType"
+	case LogicalWithType:
+		return "LogicalWithType"
+	case LogicalGetWithType:
+		return "LogicalGetWithType"
 	case LogicalAggregateType:
 		return "LogicalAggregateType"
 	case LogicalLimitType:
@@ -101,6 +111,10 @@ func (op OperatorType) String() string {
 		return "SortType"
 	case SetOperationType:
 		return "SetOperationType"
+	case CreateTempTableType:
+		return "CreateTempTableType"
+	case GetTempTableType:
+		return "GetTempTableType"
 	default:
 		panic(op)
 	}

@@ -42,6 +42,8 @@ const (
 	ruleLogicalLimitToLimitType
 	ruleLogicalSortToSortType
 	ruleLogicalSetOperationToSetOperation
+	ruleLogicalWithToCreateTempTable
+	ruleLogicalGetWithToGetTempTable
 )
 
 var allRulesList = []rule{
@@ -75,6 +77,8 @@ var allRulesList = []rule{
 	ruleLogicalLimitToLimitType,
 	ruleLogicalSortToSortType,
 	ruleLogicalSetOperationToSetOperation,
+	ruleLogicalWithToCreateTempTable,
+	ruleLogicalGetWithToGetTempTable,
 }
 
 func makeRuleMask(rs ...rule) ruleMask {
@@ -119,6 +123,8 @@ var implementationRules = makeRuleMask(
 	ruleLogicalLimitToLimitType,
 	ruleLogicalSortToSortType,
 	ruleLogicalSetOperationToSetOperation,
+	ruleLogicalWithToCreateTempTable,
+	ruleLogicalGetWithToGetTempTable,
 )
 
 var allRules = rewriteRules | implementationRules
@@ -188,6 +194,10 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalSortType, makePattern(LeafType))
 	case ruleLogicalSetOperationToSetOperation:
 		return makePattern(LogicalSetOperationType, makePattern(LeafType), makePattern(LeafType))
+	case ruleLogicalWithToCreateTempTable:
+		return makePattern(LogicalWithType, makePattern(LeafType), makePattern(LeafType))
+	case ruleLogicalGetWithToGetTempTable:
+		return makePattern(LogicalGetWithType)
 	default:
 		panic(r)
 	}
@@ -302,6 +312,10 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return OperatorExpr{Sort{op.Op.(LogicalSort)}, op.Inputs, nil}, true
 	case ruleLogicalSetOperationToSetOperation:
 		return OperatorExpr{SetOperation{op.Op.(LogicalSetOperation)}, op.Inputs, nil}, true
+	case ruleLogicalWithToCreateTempTable:
+		return OperatorExpr{CreateTempTable{}, op.Inputs, nil}, true
+	case ruleLogicalGetWithToGetTempTable:
+		return OperatorExpr{GetTempTable{op.Op.(LogicalGetWith)}, op.Inputs, nil}, true
 	default:
 		panic(r)
 	}
@@ -752,6 +766,10 @@ func (r rule) String() string {
 		return "LogicalSortToSort"
 	case ruleLogicalSetOperationToSetOperation:
 		return "LogicalSetOperationToSetOperation"
+	case ruleLogicalWithToCreateTempTable:
+		return "LogicalWithToCreateTempTable"
+	case ruleLogicalGetWithToGetTempTable:
+		return "LogicalGetWithToGetTempTable"
 	default:
 		panic(int(r))
 	}
