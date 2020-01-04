@@ -1,6 +1,7 @@
 package opt
 
 import (
+	"encoding/binary"
 	"fmt"
 	"hash"
 	"strings"
@@ -125,8 +126,6 @@ type Operator interface {
 	operatorNode()
 	// Type() is an enum indicating the type of operator.
 	Type() OperatorType
-	hash(hash.Hash32)
-	equal(Operator) bool
 	String() string
 }
 
@@ -144,7 +143,7 @@ func (op OperatorExpr) correlated() bool {
 	for i, in := range op.Inputs {
 		inputs[i] = in.props.schema
 	}
-	if correlated(op.Op, inputs) {
+	if correlatedOperator(op.Op, inputs) {
 		return true
 	}
 	for _, i := range op.Inputs {
@@ -154,7 +153,8 @@ func (op OperatorExpr) correlated() bool {
 	}
 	return false
 }
-func correlated(op Operator, inputs []Scope) bool {
+
+func correlatedOperator(op Operator, inputs []Scope) bool {
 	switch op := op.(type) {
 	case Leaf:
 		// We only check if the materialized part of the expression is correlated.
@@ -227,6 +227,142 @@ func correlatedAttrs(es []Attr, inputs []Scope) bool {
 		}
 	}
 	return false
+}
+
+func equalOperator(left, right Operator) bool {
+	if left.Type() != right.Type() {
+		return false
+	}
+	switch left := left.(type) {
+	case LogicalGet:
+		right := right.(LogicalGet)
+		if !equalTable(left.Table, right.Table) {
+			return false
+		}
+		if !equalExprs(left.Predicates, right.Predicates) {
+			return false
+		}
+		return true
+	case LogicalFilter:
+		right := right.(LogicalFilter)
+		return equalExprs(left.Predicates, right.Predicates)
+	case LogicalProject:
+		right := right.(LogicalProject)
+		return equalProjects(left.Exprs, right.Exprs)
+	case LogicalJoin:
+		right := right.(LogicalJoin)
+		if left.JoinType != right.JoinType {
+			return false
+		}
+		if !equalExprs(left.Predicates, right.Predicates) {
+			return false
+		}
+		return true
+	case LogicalSingleJoin:
+		right := right.(LogicalSingleJoin)
+		if !equalExprs(left.Predicates, right.Predicates) {
+			return false
+		}
+		return true
+	case LogicalMarkJoin:
+		right := right.(LogicalMarkJoin)
+		if *left.Mark.ColumnId != *right.Mark.ColumnId {
+			return false
+		}
+		if !equalExprs(left.Predicates, right.Predicates) {
+			return false
+		}
+		return true
+	case LogicalWith:
+		right := right.(LogicalWith)
+		return left.Name == right.Name
+	case LogicalGetWith:
+		right := right.(LogicalGetWith)
+		return equalColumns(left.With.Parent.ColumnList, right.With.Parent.ColumnList)
+	case LogicalAggregate:
+		right := right.(LogicalAggregate)
+		return equalColumns(left.GroupBy, right.GroupBy) && equalAggregates(left.Aggregate, right.Aggregate)
+	case LogicalLimit:
+		right := right.(LogicalLimit)
+		return left.Limit.equal(right.Limit) && left.Offset.equal(right.Offset)
+	case LogicalSort:
+		right := right.(LogicalSort)
+		if len(left.Order) != len(right.Order) {
+			return false
+		}
+		for i := range left.Order {
+			if !left.Order[i].equal(right.Order[i]) {
+				return false
+			}
+		}
+		return true
+	case LogicalSetOperation:
+		right := right.(LogicalSetOperation)
+		if left.Operation != right.Operation {
+			return false
+		}
+		if left.Distinct != right.Distinct {
+			return false
+		}
+		return true
+	default:
+		panic(left)
+	}
+}
+
+func hashOperator(op Operator, h hash.Hash32) {
+	switch op := op.(type) {
+	case LogicalGet:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		if op.Table != nil {
+			// Need to identify tables on the basis of column IDs,
+			// because the same table can appear multiple times in the same query plan
+			// and we need separate multiExpr's for each appearence.
+			hashColumns(op.Table.GetParent().ColumnList, h)
+		}
+		hashPredicates(op.Predicates, h)
+	case LogicalFilter:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		hashPredicates(op.Predicates, h)
+	case LogicalProject:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		for _, e := range op.Exprs {
+			e.hash(h)
+		}
+	case LogicalJoin:
+		binary.Write(h, binary.LittleEndian, op.JoinType)
+		hashPredicates(op.Predicates, h)
+	case LogicalSingleJoin:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		hashPredicates(op.Predicates, h)
+	case LogicalMarkJoin:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
+		hashPredicates(op.Predicates, h)
+	case LogicalWith:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		h.Write([]byte(op.Name))
+	case LogicalGetWith:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		hashColumns(op.With.Parent.ColumnList, h)
+	case LogicalAggregate:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		hashColumns(op.GroupBy, h)
+		hashAggregates(op.Aggregate, h)
+	case LogicalLimit:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		op.Limit.hash(h)
+		op.Offset.hash(h)
+	case LogicalSort:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		for _, o := range op.Order {
+			o.hash(h)
+		}
+	case LogicalSetOperation:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.LittleEndian, op.Operation)
+		binary.Write(h, binary.LittleEndian, op.Distinct)
+	}
 }
 
 func (op OperatorExpr) explain(ss *sspace, indent int, s *strings.Builder) {

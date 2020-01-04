@@ -77,14 +77,14 @@ type multiExpr struct {
 }
 
 func (m *multiExpr) hashLogic(h hash.Hash32) {
-	m.op.hash(h)
+	hashOperator(m.op, h)
 	for _, gid := range m.inputs {
 		binary.Write(h, binary.LittleEndian, gid)
 	}
 }
 
 func (m *multiExpr) equalLogic(n *multiExpr) bool {
-	if !m.op.equal(n.op) {
+	if !equalOperator(m.op, n.op) {
 		return false
 	}
 	if len(m.inputs) != len(n.inputs) {

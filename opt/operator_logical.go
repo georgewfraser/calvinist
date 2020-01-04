@@ -178,103 +178,17 @@ func (LogicalLimit) Type() OperatorType        { return LogicalLimitType }
 func (LogicalSort) Type() OperatorType         { return LogicalSortType }
 func (LogicalSetOperation) Type() OperatorType { return LogicalSetOperationType }
 
-func (op LogicalGet) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	if op.Table != nil {
-		// Need to identify tables on the basis of column IDs,
-		// because the same table can appear multiple times in the same query plan
-		// and we need separate multiExpr's for each appearence.
-		hashColumns(op.Table.GetParent().ColumnList, h)
-	}
-	hashPredicates(op.Predicates, h)
-}
-func (op LogicalFilter) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	hashPredicates(op.Predicates, h)
-}
-func (op LogicalProject) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	for _, e := range op.Exprs {
-		e.hash(h)
-	}
-}
 func (op Attr) hash(h hash.Hash32) {
 	if op.Expr != nil {
 		op.Expr.hash(h)
 	}
 	binary.Write(h, binary.LittleEndian, *op.Column.ColumnId)
 }
-func (op LogicalJoin) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.JoinType)
-	hashPredicates(op.Predicates, h)
-}
-func (op LogicalSingleJoin) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	hashPredicates(op.Predicates, h)
-}
-func (op LogicalMarkJoin) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
-	hashPredicates(op.Predicates, h)
-}
-func (op LogicalWith) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	h.Write([]byte(op.Name))
-}
-func (op LogicalGetWith) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	hashColumns(op.With.Parent.ColumnList, h)
-}
-func (op LogicalAggregate) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	hashColumns(op.GroupBy, h)
-	hashAggregates(op.Aggregate, h)
-}
-func (op LogicalLimit) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	op.Limit.hash(h)
-	op.Offset.hash(h)
-}
-func (op LogicalSort) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	for _, o := range op.Order {
-		o.hash(h)
-	}
-}
-func (op LogicalSetOperation) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, op.Type())
-	binary.Write(h, binary.LittleEndian, op.Operation)
-	binary.Write(h, binary.LittleEndian, op.Distinct)
-}
 func (op OrderBy) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, *op.Column.ColumnId)
 	binary.Write(h, binary.LittleEndian, op.Desc)
 }
 
-func (op LogicalGet) equal(that Operator) bool {
-	if that, ok := that.(LogicalGet); ok {
-		if !equalTable(op.Table, that.Table) {
-			return false
-		}
-		if !equalExprs(op.Predicates, that.Predicates) {
-			return false
-		}
-		return true
-	}
-	return false
-}
-func (op LogicalFilter) equal(that Operator) bool {
-	if that, ok := that.(LogicalFilter); ok {
-		return equalExprs(op.Predicates, that.Predicates)
-	}
-	return false
-}
-func (op LogicalProject) equal(that Operator) bool {
-	if that, ok := that.(LogicalProject); ok {
-		return equalProjects(op.Exprs, that.Exprs)
-	}
-	return false
-}
 func (op Attr) equal(that Attr) bool {
 	if *op.Column.ColumnId != *that.Column.ColumnId {
 		return false
@@ -284,89 +198,7 @@ func (op Attr) equal(that Attr) bool {
 	}
 	return op.Expr.equal(that.Expr)
 }
-func (op LogicalJoin) equal(that Operator) bool {
-	if that, ok := that.(LogicalJoin); ok {
-		if op.JoinType != that.JoinType {
-			return false
-		}
-		if !equalExprs(op.Predicates, that.Predicates) {
-			return false
-		}
-		return true
-	}
-	return false
-}
-func (op LogicalSingleJoin) equal(that Operator) bool {
-	if that, ok := that.(LogicalSingleJoin); ok {
-		if !equalExprs(op.Predicates, that.Predicates) {
-			return false
-		}
-		return true
-	}
-	return false
-}
-func (op LogicalMarkJoin) equal(that Operator) bool {
-	if that, ok := that.(LogicalMarkJoin); ok {
-		if *op.Mark.ColumnId != *that.Mark.ColumnId {
-			return false
-		}
-		if !equalExprs(op.Predicates, that.Predicates) {
-			return false
-		}
-		return true
-	}
-	return false
-}
-func (op LogicalWith) equal(that Operator) bool {
-	if that, ok := that.(LogicalWith); ok {
-		return op.Name == that.Name
-	}
-	return false
-}
-func (op LogicalGetWith) equal(that Operator) bool {
-	if that, ok := that.(LogicalGetWith); ok {
-		return equalColumns(op.With.Parent.ColumnList, that.With.Parent.ColumnList)
-	}
-	return false
-}
-func (op LogicalAggregate) equal(that Operator) bool {
-	if that, ok := that.(LogicalAggregate); ok {
-		return equalColumns(op.GroupBy, that.GroupBy) && equalAggregates(op.Aggregate, that.Aggregate)
-	}
-	return false
-}
-func (op LogicalLimit) equal(that Operator) bool {
-	if that, ok := that.(LogicalLimit); ok {
-		return op.Limit.equal(that.Limit) && op.Offset.equal(that.Offset)
-	}
-	return false
-}
-func (op LogicalSort) equal(that Operator) bool {
-	if that, ok := that.(LogicalSort); ok {
-		if len(op.Order) != len(that.Order) {
-			return false
-		}
-		for i := range op.Order {
-			if !op.Order[i].equal(that.Order[i]) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
-}
-func (op LogicalSetOperation) equal(that Operator) bool {
-	if that, ok := that.(LogicalSetOperation); ok {
-		if op.Operation != that.Operation {
-			return false
-		}
-		if op.Distinct != that.Distinct {
-			return false
-		}
-		return true
-	}
-	return false
-}
+
 func (op OrderBy) equal(that OrderBy) bool {
 	return *op.Column.ColumnId == *that.Column.ColumnId && op.Desc == that.Desc
 }

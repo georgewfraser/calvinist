@@ -115,36 +115,6 @@ func (Limit) Type() OperatorType           { return LimitType }
 func (Sort) Type() OperatorType            { return SortType }
 func (SetOperation) Type() OperatorType    { return SetOperationType }
 
-func (TableFreeScan) hash(hash.Hash32)   { panic("physical") }
-func (SeqScan) hash(hash.Hash32)         { panic("physical") }
-func (Filter) hash(hash.Hash32)          { panic("physical") }
-func (Project) hash(hash.Hash32)         { panic("physical") }
-func (NestedLoop) hash(hash.Hash32)      { panic("physical") }
-func (HashJoin) hash(hash.Hash32)        { panic("physical") }
-func (SingleJoin) hash(hash.Hash32)      { panic("physical") }
-func (MarkJoin) hash(hash.Hash32)        { panic("physical") }
-func (CreateTempTable) hash(hash.Hash32) { panic("physical") }
-func (GetTempTable) hash(hash.Hash32)    { panic("physical") }
-func (Aggregate) hash(hash.Hash32)       { panic("physical") }
-func (Limit) hash(hash.Hash32)           { panic("physical") }
-func (Sort) hash(hash.Hash32)            { panic("physical") }
-func (SetOperation) hash(hash.Hash32)    { panic("physical") }
-
-func (TableFreeScan) equal(Operator) bool   { panic("physical") }
-func (SeqScan) equal(Operator) bool         { panic("physical") }
-func (Filter) equal(Operator) bool          { panic("physical") }
-func (Project) equal(Operator) bool         { panic("physical") }
-func (NestedLoop) equal(Operator) bool      { panic("physical") }
-func (HashJoin) equal(Operator) bool        { panic("physical") }
-func (SingleJoin) equal(Operator) bool      { panic("physical") }
-func (MarkJoin) equal(Operator) bool        { panic("physical") }
-func (CreateTempTable) equal(Operator) bool { panic("physical") }
-func (GetTempTable) equal(Operator) bool    { panic("physical") }
-func (Aggregate) equal(Operator) bool       { panic("physical") }
-func (Limit) equal(Operator) bool           { panic("physical") }
-func (Sort) equal(Operator) bool            { panic("physical") }
-func (SetOperation) equal(Operator) bool    { panic("physical") }
-
 func (op TableFreeScan) String() string {
 	return "TableFreeScan"
 }
