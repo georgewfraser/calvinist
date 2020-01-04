@@ -9,9 +9,7 @@ import (
 )
 
 func BenchmarkOpt(b *testing.B) {
-	var cleanup func()
-	sql, cleanup = zclient.MockZetaSql()
-	defer cleanup()
+	sql := zclient.MockZetaSql()
 	schema, stats := AdventureWorks()
 	exprs := make([]OperatorExpr, len(optTests))
 	for i, tt := range optTests {

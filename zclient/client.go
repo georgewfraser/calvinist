@@ -3,6 +3,9 @@ package zclient
 import (
 	"context"
 	"log"
+	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/container"
@@ -21,19 +24,28 @@ func DefaultAnalyzerOptions() *zetasql.AnalyzerOptionsProto {
 	}
 }
 
-func MockZetaSql() (sql zetasql.ZetaSqlLocalServiceClient, cleanup func()) {
-	docker := dockerClient()
-	container := createZetaSqlServer(docker)
-	conn, err := grpc.Dial("localhost:50051", grpc.WithInsecure(), grpc.WithBlock())
-	if err != nil {
-		panic(err)
+var globalSql zetasql.ZetaSqlLocalServiceClient
+
+func MockZetaSql() zetasql.ZetaSqlLocalServiceClient {
+	if globalSql == nil {
+		docker := dockerClient()
+		container := createZetaSqlServer(docker)
+		conn, err := grpc.Dial("localhost:50051", grpc.WithInsecure(), grpc.WithBlock())
+		if err != nil {
+			panic(err)
+		}
+		globalSql = zetasql.NewZetaSqlLocalServiceClient(conn)
+		exit := make(chan os.Signal, 1)
+		signal.Notify(exit, syscall.SIGINT, syscall.SIGTERM)
+		cleanup := func() {
+			<-exit
+			println("shut down zetasql local service...")
+			cleanupContainer(docker, container)
+			conn.Close()
+		}
+		go cleanup()
 	}
-	sql = zetasql.NewZetaSqlLocalServiceClient(conn)
-	cleanup = func() {
-		cleanupContainer(docker, container)
-		conn.Close()
-	}
-	return
+	return globalSql
 }
 
 func allFeatures() []zetasql.LanguageFeature {

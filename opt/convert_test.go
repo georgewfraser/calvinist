@@ -9,8 +9,8 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-// Called by TestWithSql so we only launce ZetaSQL local service once
-func testConvert(t *testing.T) {
+func TestConvert(t *testing.T) {
+	sql := zclient.MockZetaSql()
 	schema, _ := AdventureWorks()
 	only := false
 	for _, tt := range convertTests {
@@ -302,5 +302,18 @@ var convertTests = []struct {
 									LogicalGet person
 									LogicalGet customer
 								LogicalGet store`,
+	},
+	{
+		query: `insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", current_timestamp())`,
+		expect: `LogicalInsert person person.person_id person.first_name person.last_name person.modified_date [(0x1 "Foo" "Bar" (ZetaSQL:current_timestamp))]
+					LogicalGet`,
+	},
+	{
+		query: `insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", (select current_timestamp()))`,
+		expect: `LogicalInsert person person.person_id person.first_name person.last_name person.modified_date [(0x1 "Foo" "Bar" $expr_subquery.$col1)]
+					LogicalSingleJoin
+						LogicalProject (ZetaSQL:current_timestamp):$expr_subquery.$col1
+							LogicalGet
+						LogicalGet`,
 	},
 }

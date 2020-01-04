@@ -34,6 +34,7 @@ func (conv *converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) Oper
 	case *zetasql.AnyResolvedStatementProto_ResolvedRollbackStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedDropStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedInsertStmtNode:
+		return conv.convertInsertStmt(node.ResolvedInsertStmtNode)
 	case *zetasql.AnyResolvedStatementProto_ResolvedDeleteStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedUpdateStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedGrantOrRevokeStmtNode:
@@ -531,11 +532,22 @@ func singleColumn(q *zetasql.AnyResolvedScanProto) *zetasql.ResolvedColumnProto 
 	panic(q.Node)
 }
 
-func assertNotNil(x interface{}) {
-	if x == nil {
-		panic(x)
+func (conv *converter) convertInsertStmt(q *zetasql.ResolvedInsertStmtProto) OperatorExpr {
+	input := makeExpr(LogicalGet{})
+	if q.Query != nil {
+		input = conv.convertAnyResolvedScan(q.Query)
 	}
-	if reflect.ValueOf(x).Kind() == reflect.Ptr && reflect.ValueOf(x).IsNil() {
-		panic(x)
+	rows := make([][]ScalarExpr, len(q.RowList))
+	for i, row := range q.RowList {
+		rows[i] = conv.convertRow(row, &input)
 	}
+	return makeExpr(LogicalInsert{q.TableScan, q.InsertColumnList, rows}, input)
+}
+
+func (conv *converter) convertRow(row *zetasql.ResolvedInsertRowProto, input *OperatorExpr) []ScalarExpr {
+	values := make([]ScalarExpr, len(row.ValueList))
+	for i, value := range row.ValueList {
+		values[i] = conv.convertExpr(value.Value, input)
+	}
+	return values
 }

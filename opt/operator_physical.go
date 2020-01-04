@@ -85,6 +85,11 @@ type SetOperation struct {
 	LogicalSetOperation
 }
 
+// Insert is the canonical implementation of LogicalInsert
+type Insert struct {
+	LogicalInsert
+}
+
 func (TableFreeScan) operatorNode()   {}
 func (SeqScan) operatorNode()         {}
 func (Filter) operatorNode()          {}
@@ -99,6 +104,7 @@ func (Aggregate) operatorNode()       {}
 func (Limit) operatorNode()           {}
 func (Sort) operatorNode()            {}
 func (SetOperation) operatorNode()    {}
+func (Insert) operatorNode()          {}
 
 func (TableFreeScan) Type() OperatorType   { return TableFreeScanType }
 func (SeqScan) Type() OperatorType         { return SeqScanType }
@@ -114,6 +120,7 @@ func (Aggregate) Type() OperatorType       { return AggregateType }
 func (Limit) Type() OperatorType           { return LimitType }
 func (Sort) Type() OperatorType            { return SortType }
 func (SetOperation) Type() OperatorType    { return SetOperationType }
+func (Insert) Type() OperatorType          { return InsertType }
 
 func (op TableFreeScan) String() string {
 	return "TableFreeScan"
@@ -175,6 +182,9 @@ func (op Sort) String() string {
 func (op SetOperation) String() string {
 	return fmt.Sprintf("SetOperation %s", argsOnly(op.LogicalSetOperation.String()))
 }
+func (op Insert) String() string {
+	return fmt.Sprintf("Insert %s", argsOnly(op.LogicalInsert.String()))
+}
 
 func argsOnly(s string) string {
 	i := strings.IndexRune(s, ' ')
@@ -184,7 +194,7 @@ func argsOnly(s string) string {
 	return s[i+1:]
 }
 
-func hashPredicates(ps []ScalarExpr, h hash.Hash32) {
+func hashExprs(ps []ScalarExpr, h hash.Hash32) {
 	for _, p := range ps {
 		p.hash(h)
 	}

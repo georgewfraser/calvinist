@@ -9,8 +9,8 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-// Called by TestWithSql so we only launce ZetaSQL local service once
-func testOptimize(t *testing.T) {
+func TestOptimize(t *testing.T) {
+	sql := zclient.MockZetaSql()
 	schema, stats := AdventureWorks()
 	only := false
 	for _, tt := range optTests {
@@ -490,5 +490,18 @@ var optTests = []struct {
 						HashJoin InnerJoinType (ZetaSQL:$equal foo.r foo.r)
 							GetTempTable foo
 							GetTempTable foo`,
+	},
+	{
+		query: `insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", current_timestamp())`,
+		expect: `Insert person person.person_id person.first_name person.last_name person.modified_date [(0x1 "Foo" "Bar" (ZetaSQL:current_timestamp))]
+					TableFreeScan`,
+	},
+	{
+		query: `insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", (select current_timestamp()))`,
+		expect: `Insert person person.person_id person.first_name person.last_name person.modified_date [(0x1 "Foo" "Bar" $expr_subquery.$col1)]
+					SingleJoin
+						Project (ZetaSQL:current_timestamp):$expr_subquery.$col1
+							TableFreeScan
+						TableFreeScan`,
 	},
 }

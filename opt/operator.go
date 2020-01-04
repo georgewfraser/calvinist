@@ -25,6 +25,7 @@ const (
 	LogicalLimitType
 	LogicalSortType
 	LogicalSetOperationType
+	LogicalInsertType
 
 	TableFreeScanType
 	SeqScanType
@@ -40,6 +41,7 @@ const (
 	SetOperationType
 	CreateTempTableType
 	GetTempTableType
+	InsertType
 )
 
 // IsPhysical indicates op is a physical operator.
@@ -47,13 +49,15 @@ func (op OperatorType) IsPhysical() bool {
 	switch op {
 	case LogicalGetType, LogicalFilterType, LogicalProjectType,
 		LogicalJoinType, LogicalSingleJoinType, LogicalMarkJoinType,
+		LogicalWithType, LogicalGetWithType,
 		LogicalAggregateType, LogicalLimitType, LogicalSortType, LogicalSetOperationType,
-		LogicalWithType, LogicalGetWithType:
+		LogicalInsertType:
 		return false
 	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType,
 		NestedLoopType, HashJoinType, SingleJoinType, MarkJoinType,
 		AggregateType, LimitType, SortType, SetOperationType,
-		CreateTempTableType, GetTempTableType:
+		CreateTempTableType, GetTempTableType,
+		InsertType:
 		return true
 	default:
 		panic(op)
@@ -88,6 +92,8 @@ func (op OperatorType) String() string {
 		return "LogicalSortType"
 	case LogicalSetOperationType:
 		return "LogicalSetOperationType"
+	case LogicalInsertType:
+		return "LogicalInsertType"
 	case TableFreeScanType:
 		return "TableFreeScanType"
 	case SeqScanType:
@@ -116,6 +122,8 @@ func (op OperatorType) String() string {
 		return "CreateTempTableType"
 	case GetTempTableType:
 		return "GetTempTableType"
+	case InsertType:
+		return "Insert"
 	default:
 		panic(op)
 	}
@@ -207,6 +215,8 @@ func correlatedOperator(op Operator, inputs []Scope) bool {
 		}
 		return false
 	case LogicalSetOperation:
+		return false
+	case LogicalInsert:
 		return false
 	default:
 		panic(op)
@@ -305,6 +315,23 @@ func equalOperator(left, right Operator) bool {
 			return false
 		}
 		return true
+	case LogicalInsert:
+		right := right.(LogicalInsert)
+		if !equalTable(left.Table, right.Table) {
+			return false
+		}
+		if !equalColumns(left.Columns, right.Columns) {
+			return false
+		}
+		if len(left.Rows) != len(right.Rows) {
+			return false
+		}
+		for i := range left.Rows {
+			if !equalExprs(left.Rows[i], right.Rows[i]) {
+				return false
+			}
+		}
+		return true
 	default:
 		panic(left)
 	}
@@ -320,10 +347,10 @@ func hashOperator(op Operator, h hash.Hash32) {
 			// and we need separate multiExpr's for each appearence.
 			hashColumns(op.Table.GetParent().ColumnList, h)
 		}
-		hashPredicates(op.Predicates, h)
+		hashExprs(op.Predicates, h)
 	case LogicalFilter:
 		binary.Write(h, binary.LittleEndian, op.Type())
-		hashPredicates(op.Predicates, h)
+		hashExprs(op.Predicates, h)
 	case LogicalProject:
 		binary.Write(h, binary.LittleEndian, op.Type())
 		for _, e := range op.Exprs {
@@ -331,14 +358,14 @@ func hashOperator(op Operator, h hash.Hash32) {
 		}
 	case LogicalJoin:
 		binary.Write(h, binary.LittleEndian, op.JoinType)
-		hashPredicates(op.Predicates, h)
+		hashExprs(op.Predicates, h)
 	case LogicalSingleJoin:
 		binary.Write(h, binary.LittleEndian, op.Type())
-		hashPredicates(op.Predicates, h)
+		hashExprs(op.Predicates, h)
 	case LogicalMarkJoin:
 		binary.Write(h, binary.LittleEndian, op.Type())
 		binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
-		hashPredicates(op.Predicates, h)
+		hashExprs(op.Predicates, h)
 	case LogicalWith:
 		binary.Write(h, binary.LittleEndian, op.Type())
 		h.Write([]byte(op.Name))
@@ -362,6 +389,12 @@ func hashOperator(op Operator, h hash.Hash32) {
 		binary.Write(h, binary.LittleEndian, op.Type())
 		binary.Write(h, binary.LittleEndian, op.Operation)
 		binary.Write(h, binary.LittleEndian, op.Distinct)
+	case LogicalInsert:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		hashColumns(op.Columns, h)
+		for _, row := range op.Rows {
+			hashExprs(row, h)
+		}
 	}
 }
 

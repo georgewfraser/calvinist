@@ -9,8 +9,8 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-// Called by TestWithSql so we only launce ZetaSQL local service once
-func testCalcite(t *testing.T) {
+func IgnoreTestCalcite(t *testing.T) {
+	sql := zclient.MockZetaSql()
 	schema, stats := Calcite()
 	for _, tt := range calciteTests {
 		if tt.skip {

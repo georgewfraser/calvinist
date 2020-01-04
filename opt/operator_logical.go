@@ -126,6 +126,12 @@ type LogicalSetOperation struct {
 	Distinct  bool
 }
 
+type LogicalInsert struct {
+	Table   *zetasql.ResolvedTableScanProto
+	Columns []*zetasql.ResolvedColumnProto
+	Rows    [][]ScalarExpr
+}
+
 type SetOp int
 
 const (
@@ -164,6 +170,7 @@ func (LogicalAggregate) operatorNode()    {}
 func (LogicalLimit) operatorNode()        {}
 func (LogicalSort) operatorNode()         {}
 func (LogicalSetOperation) operatorNode() {}
+func (LogicalInsert) operatorNode()       {}
 
 func (LogicalGet) Type() OperatorType          { return LogicalGetType }
 func (LogicalFilter) Type() OperatorType       { return LogicalFilterType }
@@ -177,6 +184,7 @@ func (LogicalAggregate) Type() OperatorType    { return LogicalAggregateType }
 func (LogicalLimit) Type() OperatorType        { return LogicalLimitType }
 func (LogicalSort) Type() OperatorType         { return LogicalSortType }
 func (LogicalSetOperation) Type() OperatorType { return LogicalSetOperationType }
+func (LogicalInsert) Type() OperatorType       { return LogicalInsertType }
 
 func (op Attr) hash(h hash.Hash32) {
 	if op.Expr != nil {
@@ -310,6 +318,34 @@ func (op LogicalSetOperation) String() string {
 		s.WriteString(" Distinct")
 	} else {
 		s.WriteString(" All")
+	}
+	return s.String()
+}
+func (op LogicalInsert) String() string {
+	var s strings.Builder
+	s.WriteString(reflect.TypeOf(op).Name())
+	s.WriteRune(' ')
+	s.WriteString(*op.Table.Table.FullName)
+	for _, c := range op.Columns {
+		s.WriteRune(' ')
+		s.WriteString(Column{c}.String())
+	}
+	if len(op.Rows) > 0 {
+		s.WriteString(" [")
+		for i, row := range op.Rows {
+			s.WriteRune('(')
+			for j, value := range row {
+				s.WriteString(value.String())
+				if j < len(row)-1 {
+					s.WriteRune(' ')
+				}
+			}
+			s.WriteRune(')')
+			if i < len(op.Rows)-1 {
+				s.WriteRune(' ')
+			}
+		}
+		s.WriteRune(']')
 	}
 	return s.String()
 }
