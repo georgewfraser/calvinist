@@ -575,17 +575,24 @@ func (conv *converter) convertUpdateStmt(q *zetasql.ResolvedUpdateStmtProto) Ope
 		where := conv.convertPredicate(q.WhereExpr, &input)
 		input = makeExpr(LogicalFilter{where}, input)
 	}
-	updates := make([]UpdateItem, len(q.UpdateItemList))
-	for i, update := range q.UpdateItemList {
-		updates[i] = conv.convertUpdateItem(update, &input)
+	var projects []Attr
+	var updates []UpdateItem
+	for i, item := range q.UpdateItemList {
+		// TODO structs, protos
+		target := item.Target.Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode).ResolvedColumnRefNode.Column
+		if column, ok := item.SetValue.Value.Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode); ok {
+			projects = append(projects, Attr{nil, column.ResolvedColumnRefNode.Column})
+			updates = append(updates, UpdateItem{target, column.ResolvedColumnRefNode.Column})
+			continue
+		}
+		if _, setDefault := item.SetValue.Value.Node.(*zetasql.AnyResolvedExprProto_ResolvedDmldefaultNode); setDefault {
+			updates = append(updates, UpdateItem{target, nil})
+			continue
+		}
+		expr := conv.convertExpr(item.SetValue.Value, &input)
+		intermediate := conv.createColumn("$update", fmt.Sprintf("$col%d", i+1))
+		projects = append(projects, Attr{expr, intermediate})
+		updates = append(updates, UpdateItem{target, intermediate})
 	}
-	return makeExpr(LogicalUpdate{updates}, input)
-}
-
-func (conv *converter) convertUpdateItem(update *zetasql.ResolvedUpdateItemProto, input *OperatorExpr) UpdateItem {
-	var item UpdateItem
-	// TODO structs, protos
-	item.Target = update.Target.Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode).ResolvedColumnRefNode.Column
-	item.Value = conv.convertExpr(update.SetValue.Value, input)
-	return item
+	return makeExpr(LogicalUpdate{updates}, makeExpr(LogicalProject{projects}, input))
 }

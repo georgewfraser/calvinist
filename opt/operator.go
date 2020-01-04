@@ -340,18 +340,7 @@ func equalOperator(left, right Operator) bool {
 		return true
 	case LogicalUpdate:
 		right := right.(LogicalUpdate)
-		if len(left.Updates) != len(right.Updates) {
-			return false
-		}
-		for i := range left.Updates {
-			if *left.Updates[i].Target.ColumnId != *right.Updates[i].Target.ColumnId {
-				return false
-			}
-			if !left.Updates[i].Value.equal(right.Updates[i].Value) {
-				return false
-			}
-		}
-		return true
+		return equalUpdateItems(left.Updates, right.Updates)
 	default:
 		panic(left)
 	}
@@ -419,7 +408,9 @@ func hashOperator(op Operator, h hash.Hash32) {
 		binary.Write(h, binary.LittleEndian, op.Type())
 		for _, item := range op.Updates {
 			binary.Write(h, binary.LittleEndian, *item.Target.ColumnId)
-			item.Value.hash(h)
+			if item.Value != nil {
+				binary.Write(h, binary.LittleEndian, *item.Value.ColumnId)
+			}
 		}
 	}
 }

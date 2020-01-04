@@ -145,8 +145,8 @@ type LogicalUpdate struct {
 }
 
 type UpdateItem struct {
-	Target *zetasql.ResolvedColumnProto
-	Value  ScalarExpr
+	// If Value is nil, that means set to default
+	Target, Value *zetasql.ResolvedColumnProto
 }
 
 func (op SetOp) String() string {
@@ -367,7 +367,11 @@ func (op LogicalUpdate) String() string {
 		s.WriteRune(' ')
 		s.WriteString(Column{update.Target}.String())
 		s.WriteRune('=')
-		s.WriteString(update.Value.String())
+		if update.Value != nil {
+			s.WriteString(Column{update.Value}.String())
+		} else {
+			s.WriteString("default")
+		}
 	}
 	return s.String()
 }
@@ -435,6 +439,29 @@ func equalAggregates(left, right []CallAggregateFn) bool {
 		if !left[i].equal(right[i]) {
 			return false
 		}
+	}
+	return true
+}
+func equalUpdateItems(left, right []UpdateItem) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if !equalUpdateItem(left[i], right[i]) {
+			return false
+		}
+	}
+	return true
+}
+func equalUpdateItem(left, right UpdateItem) bool {
+	if *left.Target.ColumnId != *right.Target.ColumnId {
+		return false
+	}
+	if left.Value == nil || right.Value == nil {
+		return left.Value == nil && right.Value == nil
+	}
+	if *left.Value.ColumnId != *right.Value.ColumnId {
+		return false
 	}
 	return true
 }

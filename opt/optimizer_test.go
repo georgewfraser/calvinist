@@ -454,34 +454,36 @@ var optTests = []struct {
 	},
 	{
 		query: `update person set first_name = 'Foo' where person_id = 1`,
-		expect: `Update person.first_name="Foo"
-					SeqScan (ZetaSQL:$equal person.person_id 1) person`,
+		expect: `Update person.first_name=$update.$col1
+					Project "Foo":$update.$col1
+						SeqScan (ZetaSQL:$equal person.person_id 1) person`,
 	},
 	{
 		query: `update person set first_name = (select last_name) where person_id = 1`,
-		expect: `Update person.first_name=$expr_subquery.last_name
-					Project person.last_name:$expr_subquery.last_name
+		expect: `Update person.first_name=$update.$col1
+					Project person.last_name:$update.$col1
 						SeqScan (ZetaSQL:$equal person.person_id 1) person`,
 	},
 	{
 		query: `update customer set account_number = account_number + 1 from person where customer.person_id = person.person_id`,
-		expect: `Update customer.account_number=(ZetaSQL:$add customer.account_number 0x1)
-					HashJoin InnerJoinType (ZetaSQL:$equal customer.person_id person.person_id)
-						SeqScan person
-						SeqScan customer`,
+		expect: `Update customer.account_number=$update.$col1
+					Project (ZetaSQL:$add customer.account_number 0x1):$update.$col1
+						HashJoin InnerJoinType (ZetaSQL:$equal customer.person_id person.person_id)
+							SeqScan person
+							SeqScan customer`,
 	},
 	{
 		query: `update customer set account_number = (select person.person_id) from person where customer.person_id = person.person_id`,
-		expect: `Update customer.account_number=$expr_subquery.person_id
-					Project person.person_id:$expr_subquery.person_id
+		expect: `Update customer.account_number=$update.$col1
+					Project person.person_id:$update.$col1
 						HashJoin InnerJoinType (ZetaSQL:$equal customer.person_id person.person_id)
 							SeqScan person
 							SeqScan customer`,
 	},
 	{
 		query: `update customer set account_number = 0 where person_id in (select person_id from person where first_name = 'Joe')`,
-		expect: `Update customer.account_number=0x0
-					Project true:$mark.$in
+		expect: `Update customer.account_number=$update.$col1
+					Project 0x0:$update.$col1
 						HashJoin SemiJoinType (ZetaSQL:$equal customer.person_id person.person_id)
 							Project person.person_id
 								SeqScan (ZetaSQL:$equal person.first_name "Joe") person
