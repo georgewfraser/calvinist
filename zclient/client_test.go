@@ -12,9 +12,7 @@ import (
 var sql zetasql.ZetaSqlLocalServiceClient
 
 func TestClient(t *testing.T) {
-	mockSql, cleanup := zclient.MockZetaSql()
-	defer cleanup()
-	sql = mockSql
+	sql = zclient.MockZetaSql()
 
 	t.Run("FormatSql", testFormatSqlRequest)
 	t.Run("Analyze", testAnalyze)
