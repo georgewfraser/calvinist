@@ -457,6 +457,49 @@ var optTests = []struct {
 							TableFreeScan
 						TableFreeScan`,
 	},
+	{
+		query: `update person set first_name = 'Foo' where person_id = 1`,
+		expect: `Update person.first_name="Foo"
+					SeqScan (ZetaSQL:$equal person.person_id 1) person`,
+	},
+	{
+		query: `update person set first_name = (select last_name) where person_id = 1`,
+		// TODO need to pull project through single-join, then recognize that single-join is a no-op and remove it
+		expect: `LogicalUpdate person.first_name=$expr_subquery.last_name
+					LogicalSingleJoin
+						LogicalProject person.last_name:$expr_subquery.last_name
+							LogicalGet
+						LogicalFilter (ZetaSQL:$equal person.person_id 1)
+							LogicalGet person`,
+	},
+	{
+		query: `update customer set account_number = account_number + 1 from person where customer.person_id = person.person_id`,
+		expect: `Update customer.account_number=(ZetaSQL:$add customer.account_number 0x1)
+					HashJoin InnerJoinType (ZetaSQL:$equal customer.person_id person.person_id)
+						SeqScan person
+						SeqScan customer`,
+	},
+	{
+		query: `update customer set account_number = (select person.person_id) from person where customer.person_id = person.person_id`,
+		// TODO need to pull project through single-join, then recognize that single-join is a no-op and remove it
+		expect: `LogicalUpdate customer.account_number=$expr_subquery.person_id
+					LogicalSingleJoin
+						LogicalProject person.person_id:$expr_subquery.person_id
+							LogicalGet
+						LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id)
+							LogicalJoin InnerJoinType
+								LogicalGet customer
+								LogicalGet person`,
+	},
+	{
+		query: `update customer set account_number = 0 where person_id in (select person_id from person where first_name = 'Joe')`,
+		expect: `Update customer.account_number=0x0
+					Project true:$mark.$in
+						HashJoin SemiJoinType (ZetaSQL:$equal customer.person_id person.person_id)
+							Project person.person_id
+								SeqScan (ZetaSQL:$equal person.first_name "Joe") person
+							SeqScan customer`,
+	},
 }
 
 func TestOptimize(t *testing.T) {

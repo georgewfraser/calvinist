@@ -37,6 +37,7 @@ func (conv *converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) Oper
 		return conv.convertInsertStmt(node.ResolvedInsertStmtNode)
 	case *zetasql.AnyResolvedStatementProto_ResolvedDeleteStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedUpdateStmtNode:
+		return conv.convertUpdateStmt(node.ResolvedUpdateStmtNode)
 	case *zetasql.AnyResolvedStatementProto_ResolvedGrantOrRevokeStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedAlterTableSetOptionsStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedRenameStmtNode:
@@ -533,6 +534,15 @@ func singleColumn(q *zetasql.AnyResolvedScanProto) *zetasql.ResolvedColumnProto 
 }
 
 func (conv *converter) convertInsertStmt(q *zetasql.ResolvedInsertStmtProto) OperatorExpr {
+	if *q.InsertMode != zetasql.ResolvedInsertStmtEnums_OR_ERROR {
+		panic("TODO alternative insert modes")
+	}
+	if q.AssertRowsModified != nil {
+		panic("TODO assert_rows_modified")
+	}
+	if q.InsertColumnList == nil {
+		panic("TODO nested insert")
+	}
 	input := makeExpr(LogicalGet{})
 	if q.Query != nil {
 		input = conv.convertAnyResolvedScan(q.Query)
@@ -550,4 +560,32 @@ func (conv *converter) convertRow(row *zetasql.ResolvedInsertRowProto, input *Op
 		values[i] = conv.convertExpr(value.Value, input)
 	}
 	return values
+}
+
+func (conv *converter) convertUpdateStmt(q *zetasql.ResolvedUpdateStmtProto) OperatorExpr {
+	if q.TableScan == nil {
+		panic("TODO nested updates")
+	}
+	input := conv.convertTableScan(q.TableScan)
+	if q.FromScan != nil {
+		from := conv.convertAnyResolvedScan(q.FromScan)
+		input = makeExpr(LogicalJoin{InnerJoinType, nil}, input, from)
+	}
+	if q.WhereExpr != nil {
+		where := conv.convertPredicate(q.WhereExpr, &input)
+		input = makeExpr(LogicalFilter{where}, input)
+	}
+	updates := make([]UpdateItem, len(q.UpdateItemList))
+	for i, update := range q.UpdateItemList {
+		updates[i] = conv.convertUpdateItem(update, &input)
+	}
+	return makeExpr(LogicalUpdate{updates}, input)
+}
+
+func (conv *converter) convertUpdateItem(update *zetasql.ResolvedUpdateItemProto, input *OperatorExpr) UpdateItem {
+	var item UpdateItem
+	// TODO structs, protos
+	item.Target = update.Target.Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode).ResolvedColumnRefNode.Column
+	item.Value = conv.convertExpr(update.SetValue.Value, input)
+	return item
 }

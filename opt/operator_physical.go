@@ -80,14 +80,19 @@ type Sort struct {
 	LogicalSort
 }
 
-// SetOperation is the canonical implementation of LogicalSetOperation
+// SetOperation is the canonical implementation of LogicalSetOperation.
 type SetOperation struct {
 	LogicalSetOperation
 }
 
-// Insert is the canonical implementation of LogicalInsert
+// Insert is the canonical implementation of LogicalInsert.
 type Insert struct {
 	LogicalInsert
+}
+
+// Update is the canonical implementation of LogicalUpdate.
+type Update struct {
+	LogicalUpdate
 }
 
 func (TableFreeScan) operatorNode()   {}
@@ -105,6 +110,7 @@ func (Limit) operatorNode()           {}
 func (Sort) operatorNode()            {}
 func (SetOperation) operatorNode()    {}
 func (Insert) operatorNode()          {}
+func (Update) operatorNode()          {}
 
 func (TableFreeScan) Type() OperatorType   { return TableFreeScanType }
 func (SeqScan) Type() OperatorType         { return SeqScanType }
@@ -121,6 +127,7 @@ func (Limit) Type() OperatorType           { return LimitType }
 func (Sort) Type() OperatorType            { return SortType }
 func (SetOperation) Type() OperatorType    { return SetOperationType }
 func (Insert) Type() OperatorType          { return InsertType }
+func (Update) Type() OperatorType          { return UpdateType }
 
 func (op TableFreeScan) String() string {
 	return "TableFreeScan"
@@ -184,6 +191,9 @@ func (op SetOperation) String() string {
 }
 func (op Insert) String() string {
 	return fmt.Sprintf("Insert %s", argsOnly(op.LogicalInsert.String()))
+}
+func (op Update) String() string {
+	return fmt.Sprintf("Update %s", argsOnly(op.LogicalUpdate.String()))
 }
 
 func argsOnly(s string) string {

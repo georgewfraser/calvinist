@@ -126,12 +126,6 @@ type LogicalSetOperation struct {
 	Distinct  bool
 }
 
-type LogicalInsert struct {
-	Table   *zetasql.ResolvedTableScanProto
-	Columns []*zetasql.ResolvedColumnProto
-	Rows    [][]ScalarExpr
-}
-
 type SetOp int
 
 const (
@@ -139,6 +133,21 @@ const (
 	IntersectOperation
 	ExceptOperation
 )
+
+type LogicalInsert struct {
+	Table   *zetasql.ResolvedTableScanProto
+	Columns []*zetasql.ResolvedColumnProto
+	Rows    [][]ScalarExpr
+}
+
+type LogicalUpdate struct {
+	Updates []UpdateItem
+}
+
+type UpdateItem struct {
+	Target *zetasql.ResolvedColumnProto
+	Value  ScalarExpr
+}
 
 func (op SetOp) String() string {
 	switch op {
@@ -171,6 +180,7 @@ func (LogicalLimit) operatorNode()        {}
 func (LogicalSort) operatorNode()         {}
 func (LogicalSetOperation) operatorNode() {}
 func (LogicalInsert) operatorNode()       {}
+func (LogicalUpdate) operatorNode()       {}
 
 func (LogicalGet) Type() OperatorType          { return LogicalGetType }
 func (LogicalFilter) Type() OperatorType       { return LogicalFilterType }
@@ -185,6 +195,7 @@ func (LogicalLimit) Type() OperatorType        { return LogicalLimitType }
 func (LogicalSort) Type() OperatorType         { return LogicalSortType }
 func (LogicalSetOperation) Type() OperatorType { return LogicalSetOperationType }
 func (LogicalInsert) Type() OperatorType       { return LogicalInsertType }
+func (LogicalUpdate) Type() OperatorType       { return LogicalUpdateType }
 
 func (op Attr) hash(h hash.Hash32) {
 	if op.Expr != nil {
@@ -346,6 +357,17 @@ func (op LogicalInsert) String() string {
 			}
 		}
 		s.WriteRune(']')
+	}
+	return s.String()
+}
+func (op LogicalUpdate) String() string {
+	var s strings.Builder
+	s.WriteString(reflect.TypeOf(op).Name())
+	for _, update := range op.Updates {
+		s.WriteRune(' ')
+		s.WriteString(Column{update.Target}.String())
+		s.WriteRune('=')
+		s.WriteString(update.Value.String())
 	}
 	return s.String()
 }
