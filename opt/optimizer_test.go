@@ -489,6 +489,12 @@ var optTests = []struct {
 								SeqScan (ZetaSQL:$equal person.first_name "Joe") person
 							SeqScan customer`,
 	},
+	{
+		query: `update customer set account_number = default where person_id = 1`,
+		expect: `Update customer.account_number=default
+					Project 
+						SeqScan (ZetaSQL:$equal customer.person_id 1) customer`,
+	},
 }
 
 func TestOptimize(t *testing.T) {

@@ -1,6 +1,7 @@
 package opt
 
 import (
+	"fmt"
 	"sort"
 )
 
@@ -90,6 +91,9 @@ func (opt *Optimizer) applyRule(rule rule, mexpr *multiExpr, explore bool) {
 		after, ok := rule.substitute(before)
 		if !ok {
 			continue
+		}
+		if after.Op.Type() == LeafType {
+			panic(fmt.Sprint("rule", rule, "produced leaf"))
 		}
 		newMexpr := opt.ss.addToGroup(after, mexpr.parent)
 		// Do we already know about this substitution?
