@@ -49,171 +49,6 @@ func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	return mexpr
 }
 
-func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
-	inputs := make([]logicalProps, len(mexpr.inputs))
-	for i, gid := range mexpr.inputs {
-		inputs[i] = ss.groups[gid].props
-	}
-	switch op := mexpr.op.(type) {
-	case LogicalGet:
-		var props logicalProps
-		if op.Table == nil {
-			props.cardinality = 1
-			props.schema = emptyScope
-			return props
-		}
-		props.cardinality = ss.stats.cardinality(op.Table.Table)
-		if len(op.Predicates) > 0 {
-			props.cardinality /= 2
-		}
-		props.schema = makeScope(op.Table.Parent.ColumnList...)
-		return props
-	case LogicalFilter:
-		var props logicalProps
-		props.cardinality = inputs[0].cardinality
-		if len(op.Predicates) > 0 {
-			props.cardinality /= 2
-		}
-		props.schema = inputs[0].schema
-		return props
-	case LogicalProject:
-		var props logicalProps
-		props.cardinality = inputs[0].cardinality
-		props.schema = schemaFromAttrs(op.Exprs)
-		return props
-	case LogicalJoin:
-		var props logicalProps
-		props.cardinality = op.cardinality(inputs)
-		props.schema = inputs[0].schema.Union(inputs[1].schema)
-		return props
-	case LogicalSingleJoin:
-		var props logicalProps
-		props.cardinality = inputs[1].cardinality
-		props.schema = inputs[0].schema.Union(inputs[1].schema)
-		return props
-	case LogicalMarkJoin:
-		var props logicalProps
-		props.cardinality = inputs[1].cardinality
-		props.schema = inputs[1].schema.Union(makeScope(op.Mark))
-		return props
-	case LogicalWith:
-		var props logicalProps
-		props.cardinality = inputs[1].cardinality
-		props.schema = inputs[1].schema
-		return props
-	case LogicalGetWith:
-		gid, ok := ss.withs[*op.With.WithQueryName]
-		if !ok {
-			panic(*op.With.WithQueryName)
-		}
-		var props logicalProps
-		props.cardinality = ss.groups[gid].props.cardinality
-		props.schema = makeScope(op.With.Parent.ColumnList...)
-		return props
-	case LogicalAggregate:
-		var props logicalProps
-		props.cardinality = inputs[0].cardinality / 2
-		props.schema = make(Scope)
-		props.schema.AddAll(op.GroupBy...)
-		for _, call := range op.Aggregate {
-			props.schema.Add(call.Column)
-		}
-		return props
-	case LogicalLimit:
-		var props logicalProps
-		props.cardinality = inputs[0].cardinality / 2
-		props.schema = inputs[0].schema
-		return props
-	case LogicalSort:
-		var props logicalProps
-		props.cardinality = inputs[0].cardinality
-		props.schema = inputs[0].schema
-		return props
-	case LogicalSetOperation:
-		var props logicalProps
-		props.cardinality = op.cardinality(inputs)
-		props.schema = inputs[0].schema
-		return props
-	default:
-		panic(op)
-	}
-}
-func schemaFromAttrs(attrs []Attr) Scope {
-	schema := make(Scope)
-	for _, a := range attrs {
-		schema.Add(a.Column)
-	}
-	return schema
-}
-
-func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
-	output := ss.groups[mexpr.parent].props
-	inputs := make([]logicalProps, len(mexpr.inputs))
-	for i, gid := range mexpr.inputs {
-		inputs[i] = ss.groups[gid].props
-	}
-	switch op := mexpr.op.(type) {
-	case TableFreeScan:
-		return Cost(0)
-	case SeqScan:
-		width := int64(len(op.Table.Parent.ColumnList))
-		length := ss.stats.cardinality(op.Table.Table)
-		return Cost(length*width) * (costCPUReadWrite + costIO)
-	case Filter:
-		return Cost(inputs[0].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy
-	case Project:
-		return Cost(output.cardinality) * costTouchCopy
-	case NestedLoop:
-		left, right := inputs[0].cardinality, inputs[1].cardinality
-		total := Cost(left)*costTouchCopy + Cost(output.cardinality)*costTouchCopy
-		if len(op.Predicates) > 0 {
-			total += Cost(left*right) * costCPUPred
-		}
-		return total
-	case HashJoin:
-		left, right := inputs[0].cardinality, inputs[1].cardinality
-		total := Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
-		if len(op.OtherPredicates) > 0 {
-			total += Cost(right) * costCPUPred
-		}
-		return total
-	case SingleJoin:
-		left, right := inputs[0].cardinality, inputs[1].cardinality
-		return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
-	case MarkJoin:
-		left, right := inputs[0].cardinality, inputs[1].cardinality
-		// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)
-		// If we ever allow pushing predicates into joins, filters, and table scans, we will want to eliminate this
-		outputAndProjectMark := Cost(output.cardinality) * costTouchCopy * 2
-		return Cost(left)*costHashBuild + Cost(right)*costHashProbe + outputAndProjectMark
-	case CreateTempTable:
-		width := int64(inputs[0].schema.Size())
-		length := inputs[0].cardinality
-		return Cost(length*width) * (costCPUReadWrite + costIO)
-	case GetTempTable:
-		gid := ss.withs[*op.LogicalGetWith.With.WithQueryName]
-		length := ss.groups[gid].props.cardinality
-		width := int64(len(op.With.Parent.ColumnList))
-		return Cost(length*width) * (costCPUReadWrite + costIO)
-	case Aggregate:
-		costPerRow := costHashBuild + Cost(len(op.Aggregate))*costCPUApply
-		return Cost(inputs[0].cardinality)*costPerRow + Cost(output.cardinality)*costTouchCopy
-	case Limit:
-		return Cost(0)
-	case Sort:
-		card := float64(output.cardinality)
-		if card == 0 {
-			card = 1
-		}
-		log := 2 * card * math.Log2(card)
-		return Cost(log) * costCPUCompMove
-	case SetOperation:
-		return Cost(output.cardinality) * costTouchCopy
-	default:
-		panic(op)
-	}
-}
-
 func (ss *sspace) addToGroup(expr OperatorExpr, parent groupID) *multiExpr {
 	mexpr := ss.makeMultiExpr(expr)
 	mexpr.parent = parent
@@ -314,5 +149,177 @@ func (ss *sspace) explain(mexpr *multiExpr, indent int, s *strings.Builder) {
 	for _, gid := range mexpr.inputs {
 		s.WriteRune('\n')
 		ss.explain(ss.canonical(gid), indent+1, s)
+	}
+}
+
+// logicalProps computes the logical properties of a group, for example the cardinality of output.
+// We use the logical multi-expression that initilized the group (the one stored at group.logicalExprs[0])
+// to figure calculate the group's logical properties. Later, we will add other logical and physical multi-expressions to the group,
+// but we won't recalculate the logical properties, because by the definition of a group they are the same.
+func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
+	inputs := make([]logicalProps, len(mexpr.inputs))
+	for i, gid := range mexpr.inputs {
+		inputs[i] = ss.groups[gid].props
+	}
+	switch op := mexpr.op.(type) {
+	case LogicalGet:
+		var props logicalProps
+		if op.Table == nil {
+			props.cardinality = 1
+			props.schema = emptyScope
+			return props
+		}
+		props.cardinality = ss.stats.cardinality(op.Table.Table)
+		if len(op.Predicates) > 0 {
+			props.cardinality /= 2
+		}
+		props.schema = makeScope(op.Table.Parent.ColumnList...)
+		return props
+	case LogicalFilter:
+		var props logicalProps
+		props.cardinality = inputs[0].cardinality
+		if len(op.Predicates) > 0 {
+			props.cardinality /= 2
+		}
+		props.schema = inputs[0].schema
+		return props
+	case LogicalProject:
+		var props logicalProps
+		props.cardinality = inputs[0].cardinality
+		props.schema = schemaFromAttrs(op.Exprs)
+		return props
+	case LogicalJoin:
+		var props logicalProps
+		props.cardinality = op.cardinality(inputs)
+		props.schema = inputs[0].schema.Union(inputs[1].schema)
+		return props
+	case LogicalSingleJoin:
+		var props logicalProps
+		props.cardinality = inputs[1].cardinality
+		props.schema = inputs[0].schema.Union(inputs[1].schema)
+		return props
+	case LogicalMarkJoin:
+		var props logicalProps
+		props.cardinality = inputs[1].cardinality
+		props.schema = inputs[1].schema.Union(makeScope(op.Mark))
+		return props
+	case LogicalWith:
+		var props logicalProps
+		props.cardinality = inputs[1].cardinality
+		props.schema = inputs[1].schema
+		return props
+	case LogicalGetWith:
+		gid, ok := ss.withs[*op.With.WithQueryName]
+		if !ok {
+			panic(*op.With.WithQueryName)
+		}
+		var props logicalProps
+		props.cardinality = ss.groups[gid].props.cardinality
+		props.schema = makeScope(op.With.Parent.ColumnList...)
+		return props
+	case LogicalAggregate:
+		var props logicalProps
+		props.cardinality = inputs[0].cardinality / 2
+		props.schema = make(Scope)
+		props.schema.AddAll(op.GroupBy...)
+		for _, call := range op.Aggregate {
+			props.schema.Add(call.Column)
+		}
+		return props
+	case LogicalLimit:
+		var props logicalProps
+		props.cardinality = inputs[0].cardinality / 2
+		props.schema = inputs[0].schema
+		return props
+	case LogicalSort:
+		var props logicalProps
+		props.cardinality = inputs[0].cardinality
+		props.schema = inputs[0].schema
+		return props
+	case LogicalSetOperation:
+		var props logicalProps
+		props.cardinality = op.cardinality(inputs)
+		props.schema = inputs[0].schema
+		return props
+	default:
+		panic(op)
+	}
+}
+func schemaFromAttrs(attrs []Attr) Scope {
+	schema := make(Scope)
+	for _, a := range attrs {
+		schema.Add(a.Column)
+	}
+	return schema
+}
+
+// physicalCost computes the local cost of the physical operator at the head of a multi-expression tree.
+// To compute the total physical cost of an expression, you need to choose a single physical expression
+// at every node of the tree and add up the local costs.
+func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
+	output := ss.groups[mexpr.parent].props
+	inputs := make([]logicalProps, len(mexpr.inputs))
+	for i, gid := range mexpr.inputs {
+		inputs[i] = ss.groups[gid].props
+	}
+	switch op := mexpr.op.(type) {
+	case TableFreeScan:
+		return Cost(0)
+	case SeqScan:
+		width := int64(len(op.Table.Parent.ColumnList))
+		length := ss.stats.cardinality(op.Table.Table)
+		return Cost(length*width) * (costCPUReadWrite + costIO)
+	case Filter:
+		return Cost(inputs[0].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy
+	case Project:
+		return Cost(output.cardinality) * costTouchCopy
+	case NestedLoop:
+		left, right := inputs[0].cardinality, inputs[1].cardinality
+		total := Cost(left)*costTouchCopy + Cost(output.cardinality)*costTouchCopy
+		if len(op.Predicates) > 0 {
+			total += Cost(left*right) * costCPUPred
+		}
+		return total
+	case HashJoin:
+		left, right := inputs[0].cardinality, inputs[1].cardinality
+		total := Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
+		if len(op.OtherPredicates) > 0 {
+			total += Cost(right) * costCPUPred
+		}
+		return total
+	case SingleJoin:
+		left, right := inputs[0].cardinality, inputs[1].cardinality
+		return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
+	case MarkJoin:
+		left, right := inputs[0].cardinality, inputs[1].cardinality
+		// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)
+		// If we ever allow pushing predicates into joins, filters, and table scans, we will want to eliminate this
+		outputAndProjectMark := Cost(output.cardinality) * costTouchCopy * 2
+		return Cost(left)*costHashBuild + Cost(right)*costHashProbe + outputAndProjectMark
+	case CreateTempTable:
+		width := int64(inputs[0].schema.Size())
+		length := inputs[0].cardinality
+		return Cost(length*width) * (costCPUReadWrite + costIO)
+	case GetTempTable:
+		gid := ss.withs[*op.LogicalGetWith.With.WithQueryName]
+		length := ss.groups[gid].props.cardinality
+		width := int64(len(op.With.Parent.ColumnList))
+		return Cost(length*width) * (costCPUReadWrite + costIO)
+	case Aggregate:
+		costPerRow := costHashBuild + Cost(len(op.Aggregate))*costCPUApply
+		return Cost(inputs[0].cardinality)*costPerRow + Cost(output.cardinality)*costTouchCopy
+	case Limit:
+		return Cost(0)
+	case Sort:
+		card := float64(output.cardinality)
+		if card == 0 {
+			card = 1
+		}
+		log := 2 * card * math.Log2(card)
+		return Cost(log) * costCPUCompMove
+	case SetOperation:
+		return Cost(output.cardinality) * costTouchCopy
+	default:
+		panic(op)
 	}
 }

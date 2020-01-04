@@ -4,6 +4,10 @@ import (
 	"sort"
 )
 
+// Our implementation of tasks differs from Columbia/Cascades:
+// we use ordinary functions and recursion rather than task objects and a stack of pending tasks.
+// However, the logic and the order of invocation should be exactly the same.
+
 func (opt *Optimizer) optimizeGroup(gid groupID) {
 	group := opt.ss.groups[gid]
 	if prune && group.lowerBound >= group.upperBound || group.winner != nil {
@@ -115,11 +119,15 @@ func (opt *Optimizer) exploreGroup(gid groupID) {
 }
 
 func (opt *Optimizer) optimizeInputs(mexpr *multiExpr) {
-	physicalCost, inputCosts := opt.initCosts(mexpr)
-	if opt.stopEarly(mexpr.parent, physicalCost, inputCosts) {
-		return
-	}
+	// Initially, physicalCost is the actual physical cost of the operator at the head of the multi-expression,
+	// and inputCosts are the total physical cost of the winning strategy for each input group.
+	// If we don't yet have a winner for an inputGroup, we use the lower bound.
+	// Thus, physicalCost + sum(inputCosts) = a lower-bound for the total cost of the best strategy for this group.
+	physicalCost, inputCosts := opt.initCostsUsingLowerBound(mexpr)
 	for inputNumber := range mexpr.inputs {
+		if opt.stopEarly(mexpr.parent, physicalCost, inputCosts) {
+			return
+		}
 		// Optimize input group
 		inputGroup := opt.ss.groups[mexpr.inputs[inputNumber]]
 		parentUpperBound := opt.ss.groups[mexpr.parent].upperBound
@@ -150,13 +158,16 @@ func (opt *Optimizer) tryToDeclareWinner(mexpr *multiExpr, physicalCost Cost, in
 	}
 }
 
-func (opt *Optimizer) initCosts(mexpr *multiExpr) (physicalCost Cost, inputCosts []Cost) {
-	// Calculate local physicalCost
+func (opt *Optimizer) initCostsUsingLowerBound(mexpr *multiExpr) (physicalCost Cost, inputCosts []Cost) {
 	physicalCost = opt.ss.physicalCost(mexpr)
-	// Initialize inputCosts with lower-bounds
 	inputCosts = make([]Cost, len(mexpr.inputs))
 	for i, gid := range mexpr.inputs {
-		inputCosts[i] = opt.ss.groups[gid].lowerBound
+		inputGroup := opt.ss.groups[gid]
+		if inputGroup.winner != nil {
+			inputCosts[i] = inputGroup.winner.cost
+		} else {
+			inputCosts[i] = inputGroup.lowerBound
+		}
 	}
 	return
 }
