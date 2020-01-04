@@ -9,40 +9,6 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-func IgnoreTestCalcite(t *testing.T) {
-	sql := zclient.MockZetaSql()
-	schema, stats := Calcite()
-	for _, tt := range calciteTests {
-		if tt.skip {
-			continue
-		}
-		var req zetasql.AnalyzeRequest
-		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
-		req.Options = zclient.DefaultAnalyzerOptions()
-		req.SimpleCatalog = schema
-		resp, err := sql.Analyze(context.Background(), &req)
-		if err != nil {
-			t.Errorf("calcite:\n\tinput:\t\t%s\n\terror:\n\t\t%s", tt.query, err)
-			return
-		}
-		var opt Optimizer
-		expr := Convert(resp.GetResolvedStatement())
-		optimized, _ := opt.Optimize(expr, stats)
-		var s strings.Builder
-		optimized.explain(&opt.ss, 2, &s)
-		actual := s.String()
-		tt.same = strings.ReplaceAll(tt.same, "\n", "\n")
-		actual = strings.ReplaceAll(actual, "\n", "\n\t\t")
-		tt.same = strings.ReplaceAll(tt.same, "\r", "")
-		actual = strings.ReplaceAll(actual, "\r", "")
-		tt.same = strings.TrimSpace(tt.same)
-		actual = strings.TrimSpace(actual)
-		if tt.same != actual {
-			t.Errorf("calcite:\n\tinput:\t\t%s\n\texpected:\t%s\n\tactual:\t\t%s", tt.query, tt.same, actual)
-		}
-	}
-}
-
 const weakExpr = `case when e.sal < 11 then 11 else -1 * e.sal end`
 const strongExpr = `case when e.sal < 11 then -1 * e.sal else e.sal end`
 
@@ -877,4 +843,38 @@ var calciteTests = []struct {
 		query: `select * from emp WHERE job in ( select job from emp ee where ee.sal=34) AND EXISTS ( select * from emp e where emp.deptno = e.deptno)`,
 		same:  `select * from emp WHERE job in ( select job from emp ee where ee.sal=34) AND job in ( select deptno from emp)`,
 	},
+}
+
+func IgnoreTestCalcite(t *testing.T) {
+	sql := zclient.MockZetaSql()
+	schema, stats := Calcite()
+	for _, tt := range calciteTests {
+		if tt.skip {
+			continue
+		}
+		var req zetasql.AnalyzeRequest
+		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
+		req.Options = zclient.DefaultAnalyzerOptions()
+		req.SimpleCatalog = schema
+		resp, err := sql.Analyze(context.Background(), &req)
+		if err != nil {
+			t.Errorf("calcite:\n\tinput:\t\t%s\n\terror:\n\t\t%s", tt.query, err)
+			return
+		}
+		var opt Optimizer
+		expr := Convert(resp.GetResolvedStatement())
+		optimized, _ := opt.Optimize(expr, stats)
+		var s strings.Builder
+		optimized.explain(&opt.ss, 2, &s)
+		actual := s.String()
+		tt.same = strings.ReplaceAll(tt.same, "\n", "\n")
+		actual = strings.ReplaceAll(actual, "\n", "\n\t\t")
+		tt.same = strings.ReplaceAll(tt.same, "\r", "")
+		actual = strings.ReplaceAll(actual, "\r", "")
+		tt.same = strings.TrimSpace(tt.same)
+		actual = strings.TrimSpace(actual)
+		if tt.same != actual {
+			t.Errorf("calcite:\n\tinput:\t\t%s\n\texpected:\t%s\n\tactual:\t\t%s", tt.query, tt.same, actual)
+		}
+	}
 }

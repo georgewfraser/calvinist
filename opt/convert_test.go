@@ -9,44 +9,6 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-func TestConvert(t *testing.T) {
-	sql := zclient.MockZetaSql()
-	schema, _ := AdventureWorks()
-	only := false
-	for _, tt := range convertTests {
-		only = only || tt.only
-	}
-	for _, tt := range convertTests {
-		if tt.only != only {
-			continue
-		}
-		var req zetasql.AnalyzeRequest
-		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
-		req.Options = zclient.DefaultAnalyzerOptions()
-		req.SimpleCatalog = schema
-		resp, err := sql.Analyze(context.Background(), &req)
-		if err != nil {
-			panic(err)
-		}
-		expr := Convert(resp.GetResolvedStatement())
-		var s strings.Builder
-		expr.explain(nil, 2, &s)
-		actual := s.String()
-		tt.expect = strings.ReplaceAll(tt.expect, "\n", "\n")
-		actual = strings.ReplaceAll(actual, "\n", "\n\t\t")
-		tt.expect = strings.ReplaceAll(tt.expect, "\r", "")
-		actual = strings.ReplaceAll(actual, "\r", "")
-		tt.expect = strings.TrimSpace(tt.expect)
-		actual = strings.TrimSpace(actual)
-		if tt.expect != actual {
-			t.Errorf("optimize:\n\tinput:\t\t%s\n\texpected:\t%s\n\tactual:\t\t%s", tt.query, tt.expect, actual)
-		}
-	}
-	if only {
-		t.Error("not all tests were run")
-	}
-}
-
 var convertTests = []struct {
 	query, expect string
 	only          bool
@@ -316,4 +278,42 @@ var convertTests = []struct {
 							LogicalGet
 						LogicalGet`,
 	},
+}
+
+func TestConvert(t *testing.T) {
+	sql := zclient.MockZetaSql()
+	schema, _ := AdventureWorks()
+	only := false
+	for _, tt := range convertTests {
+		only = only || tt.only
+	}
+	for _, tt := range convertTests {
+		if tt.only != only {
+			continue
+		}
+		var req zetasql.AnalyzeRequest
+		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
+		req.Options = zclient.DefaultAnalyzerOptions()
+		req.SimpleCatalog = schema
+		resp, err := sql.Analyze(context.Background(), &req)
+		if err != nil {
+			panic(err)
+		}
+		expr := Convert(resp.GetResolvedStatement())
+		var s strings.Builder
+		expr.explain(nil, 2, &s)
+		actual := s.String()
+		tt.expect = strings.ReplaceAll(tt.expect, "\n", "\n")
+		actual = strings.ReplaceAll(actual, "\n", "\n\t\t")
+		tt.expect = strings.ReplaceAll(tt.expect, "\r", "")
+		actual = strings.ReplaceAll(actual, "\r", "")
+		tt.expect = strings.TrimSpace(tt.expect)
+		actual = strings.TrimSpace(actual)
+		if tt.expect != actual {
+			t.Errorf("optimize:\n\tinput:\t\t%s\n\texpected:\t%s\n\tactual:\t\t%s", tt.query, tt.expect, actual)
+		}
+	}
+	if only {
+		t.Error("not all tests were run")
+	}
 }

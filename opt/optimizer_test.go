@@ -9,53 +9,6 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-func TestOptimize(t *testing.T) {
-	sql := zclient.MockZetaSql()
-	schema, stats := AdventureWorks()
-	only := false
-	for _, tt := range optTests {
-		only = only || tt.only
-	}
-	for _, tt := range optTests {
-		if tt.only != only {
-			continue
-		}
-		var req zetasql.AnalyzeRequest
-		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
-		req.Options = zclient.DefaultAnalyzerOptions()
-		req.SimpleCatalog = schema
-		resp, err := sql.Analyze(context.Background(), &req)
-		if err != nil {
-			panic(err)
-		}
-		var opt Optimizer
-		if tt.rules != 0 {
-			opt.rules = tt.rules
-		} else {
-			opt.rules = allRules
-		}
-		expr := Convert(resp.GetResolvedStatement())
-		verbose = tt.verbose
-		optimized, _ := opt.Optimize(expr, stats)
-		var s strings.Builder
-		optimized.explain(&opt.ss, 2, &s)
-		actual := s.String()
-		tt.expect = strings.ReplaceAll(tt.expect, "\n", "\n")
-		actual = strings.ReplaceAll(actual, "\n", "\n\t\t")
-		tt.expect = strings.ReplaceAll(tt.expect, "\r", "")
-		actual = strings.ReplaceAll(actual, "\r", "")
-		tt.expect = strings.TrimSpace(tt.expect)
-		actual = strings.TrimSpace(actual)
-		if tt.expect != actual {
-			t.Errorf("optimize:\n\tinput:\t\t%s\n\texpected:\t%s\n\tactual:\t\t%s", tt.query, tt.expect, actual)
-		}
-		verbose = false
-	}
-	if only {
-		t.Error("not all tests were run")
-	}
-}
-
 var optTests = []struct {
 	query, expect string
 	rules         ruleMask
@@ -504,4 +457,51 @@ var optTests = []struct {
 							TableFreeScan
 						TableFreeScan`,
 	},
+}
+
+func TestOptimize(t *testing.T) {
+	sql := zclient.MockZetaSql()
+	schema, stats := AdventureWorks()
+	only := false
+	for _, tt := range optTests {
+		only = only || tt.only
+	}
+	for _, tt := range optTests {
+		if tt.only != only {
+			continue
+		}
+		var req zetasql.AnalyzeRequest
+		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
+		req.Options = zclient.DefaultAnalyzerOptions()
+		req.SimpleCatalog = schema
+		resp, err := sql.Analyze(context.Background(), &req)
+		if err != nil {
+			panic(err)
+		}
+		var opt Optimizer
+		if tt.rules != 0 {
+			opt.rules = tt.rules
+		} else {
+			opt.rules = allRules
+		}
+		expr := Convert(resp.GetResolvedStatement())
+		verbose = tt.verbose
+		optimized, _ := opt.Optimize(expr, stats)
+		var s strings.Builder
+		optimized.explain(&opt.ss, 2, &s)
+		actual := s.String()
+		tt.expect = strings.ReplaceAll(tt.expect, "\n", "\n")
+		actual = strings.ReplaceAll(actual, "\n", "\n\t\t")
+		tt.expect = strings.ReplaceAll(tt.expect, "\r", "")
+		actual = strings.ReplaceAll(actual, "\r", "")
+		tt.expect = strings.TrimSpace(tt.expect)
+		actual = strings.TrimSpace(actual)
+		if tt.expect != actual {
+			t.Errorf("optimize:\n\tinput:\t\t%s\n\texpected:\t%s\n\tactual:\t\t%s", tt.query, tt.expect, actual)
+		}
+		verbose = false
+	}
+	if only {
+		t.Error("not all tests were run")
+	}
 }
