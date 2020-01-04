@@ -9,11 +9,17 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-type Converter struct {
+func Convert(q *zetasql.AnyResolvedStatementProto) OperatorExpr {
+	var conv converter
+	result := conv.convertAnyStmt(q)
+	return result
+}
+
+type converter struct {
 	countColumns int64
 }
 
-func (conv *Converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) OperatorExpr {
+func (conv *converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) OperatorExpr {
 	switch node := q.Node.(type) {
 	case *zetasql.AnyResolvedStatementProto_ResolvedExplainStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedQueryStmtNode:
@@ -55,12 +61,12 @@ func (conv *Converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) Oper
 	panic(q.Node)
 }
 
-func (conv *Converter) convertQueryStmt(q *zetasql.ResolvedQueryStmtProto) OperatorExpr {
+func (conv *converter) convertQueryStmt(q *zetasql.ResolvedQueryStmtProto) OperatorExpr {
 	// OutputColumnsList is ignored because it doesn't impact the query plan
 	return conv.convertAnyResolvedScan(q.Query)
 }
 
-func (conv *Converter) convertAnyResolvedScan(q *zetasql.AnyResolvedScanProto) OperatorExpr {
+func (conv *converter) convertAnyResolvedScan(q *zetasql.AnyResolvedScanProto) OperatorExpr {
 	switch node := q.Node.(type) {
 	case *zetasql.AnyResolvedScanProto_ResolvedSingleRowScanNode:
 		return conv.convertSingleRow(node.ResolvedSingleRowScanNode)
@@ -95,15 +101,15 @@ func (conv *Converter) convertAnyResolvedScan(q *zetasql.AnyResolvedScanProto) O
 	panic(q.Node)
 }
 
-func (conv *Converter) convertSingleRow(q *zetasql.ResolvedSingleRowScanProto) OperatorExpr {
+func (conv *converter) convertSingleRow(q *zetasql.ResolvedSingleRowScanProto) OperatorExpr {
 	return makeExpr(LogicalGet{})
 }
 
-func (conv *Converter) convertTableScan(q *zetasql.ResolvedTableScanProto) OperatorExpr {
+func (conv *converter) convertTableScan(q *zetasql.ResolvedTableScanProto) OperatorExpr {
 	return makeExpr(LogicalGet{q, nil})
 }
 
-func (conv *Converter) convertJoin(q *zetasql.ResolvedJoinScanProto) OperatorExpr {
+func (conv *converter) convertJoin(q *zetasql.ResolvedJoinScanProto) OperatorExpr {
 	left := conv.convertAnyResolvedScan(q.LeftScan)
 	right := conv.convertAnyResolvedScan(q.RightScan)
 	input := asJoin(q, left, right)
@@ -129,13 +135,13 @@ func asJoin(q *zetasql.ResolvedJoinScanProto, left, right OperatorExpr) Operator
 	}
 }
 
-func (conv *Converter) convertFilter(q *zetasql.ResolvedFilterScanProto) OperatorExpr {
+func (conv *converter) convertFilter(q *zetasql.ResolvedFilterScanProto) OperatorExpr {
 	input := conv.convertAnyResolvedScan(q.InputScan)
 	filter := conv.convertPredicate(q.FilterExpr, &input)
 	return makeExpr(LogicalFilter{filter}, input)
 }
 
-func (conv *Converter) convertPredicate(predicate *zetasql.AnyResolvedExprProto, outer *OperatorExpr) []ScalarExpr {
+func (conv *converter) convertPredicate(predicate *zetasql.AnyResolvedExprProto, outer *OperatorExpr) []ScalarExpr {
 	if predicate == nil {
 		return nil
 	}
@@ -158,7 +164,7 @@ func (conv *Converter) convertPredicate(predicate *zetasql.AnyResolvedExprProto,
 	return and
 }
 
-func (conv *Converter) convertSetOperation(q *zetasql.ResolvedSetOperationScanProto) OperatorExpr {
+func (conv *converter) convertSetOperation(q *zetasql.ResolvedSetOperationScanProto) OperatorExpr {
 	var operation SetOp
 	var distinct bool
 	switch *q.OpType {
@@ -184,7 +190,7 @@ func (conv *Converter) convertSetOperation(q *zetasql.ResolvedSetOperationScanPr
 	return right
 }
 
-func (conv *Converter) convertOrderBy(q *zetasql.ResolvedOrderByScanProto) OperatorExpr {
+func (conv *converter) convertOrderBy(q *zetasql.ResolvedOrderByScanProto) OperatorExpr {
 	order := conv.convertOrderByList(q.OrderByItemList)
 	input := conv.convertAnyResolvedScan(q.InputScan)
 	sort := makeExpr(LogicalSort{order}, input)
@@ -192,7 +198,7 @@ func (conv *Converter) convertOrderBy(q *zetasql.ResolvedOrderByScanProto) Opera
 	return makeExpr(LogicalProject{outputs}, sort)
 }
 
-func (conv *Converter) convertOrderByList(os []*zetasql.ResolvedOrderByItemProto) []OrderBy {
+func (conv *converter) convertOrderByList(os []*zetasql.ResolvedOrderByItemProto) []OrderBy {
 	es := make([]OrderBy, len(os))
 	for i, o := range os {
 		// TODO collation, nulls first/last/unspecified
@@ -204,7 +210,7 @@ func (conv *Converter) convertOrderByList(os []*zetasql.ResolvedOrderByItemProto
 	return es
 }
 
-func (conv *Converter) convertColumnList(cs []*zetasql.ResolvedColumnProto) []Attr {
+func (conv *converter) convertColumnList(cs []*zetasql.ResolvedColumnProto) []Attr {
 	outputs := make([]Attr, len(cs))
 	for i, c := range cs {
 		outputs[i] = Attr{nil, c}
@@ -212,7 +218,7 @@ func (conv *Converter) convertColumnList(cs []*zetasql.ResolvedColumnProto) []At
 	return outputs
 }
 
-func (conv *Converter) convertLimitOffset(q *zetasql.ResolvedLimitOffsetScanProto) OperatorExpr {
+func (conv *converter) convertLimitOffset(q *zetasql.ResolvedLimitOffsetScanProto) OperatorExpr {
 	input := conv.convertAnyResolvedScan(q.InputScan)
 	limit := conv.convertExpr(q.Limit, &input)
 	offset := conv.convertExpr(q.Offset, &input)
@@ -222,7 +228,7 @@ func (conv *Converter) convertLimitOffset(q *zetasql.ResolvedLimitOffsetScanProt
 	return makeExpr(LogicalLimit{limit, offset}, input)
 }
 
-func (conv *Converter) convertProject(q *zetasql.ResolvedProjectScanProto) OperatorExpr {
+func (conv *converter) convertProject(q *zetasql.ResolvedProjectScanProto) OperatorExpr {
 	input := conv.convertAnyResolvedScan(q.InputScan)
 	computed := make(map[int64]ScalarExpr)
 	for _, c := range q.ExprList {
@@ -235,7 +241,7 @@ func (conv *Converter) convertProject(q *zetasql.ResolvedProjectScanProto) Opera
 	return makeExpr(LogicalProject{outputs}, input)
 }
 
-func (conv *Converter) convertWith(q *zetasql.ResolvedWithScanProto) OperatorExpr {
+func (conv *converter) convertWith(q *zetasql.ResolvedWithScanProto) OperatorExpr {
 	result := conv.convertAnyResolvedScan(q.Query)
 	for i := len(q.WithEntryList) - 1; i >= 0; i-- {
 		with := q.WithEntryList[i]
@@ -245,11 +251,11 @@ func (conv *Converter) convertWith(q *zetasql.ResolvedWithScanProto) OperatorExp
 	return result
 }
 
-func (conv *Converter) convertWithRef(q *zetasql.ResolvedWithRefScanProto) OperatorExpr {
+func (conv *converter) convertWithRef(q *zetasql.ResolvedWithRefScanProto) OperatorExpr {
 	return makeExpr(LogicalGetWith{q})
 }
 
-func (conv *Converter) convertAggregate(q *zetasql.ResolvedAggregateScanProto) OperatorExpr {
+func (conv *converter) convertAggregate(q *zetasql.ResolvedAggregateScanProto) OperatorExpr {
 	input := conv.convertAnyResolvedScan(q.Parent.InputScan)
 	projectGroupBy, groupBy := conv.convertGroupByExprs(q.Parent.GroupByList, &input)
 	projectAggregate, aggregate := conv.convertAggregateFns(q.Parent.AggregateList, &input)
@@ -260,7 +266,7 @@ func (conv *Converter) convertAggregate(q *zetasql.ResolvedAggregateScanProto) O
 	return makeExpr(LogicalAggregate{groupBy, aggregate}, input)
 }
 
-func (conv *Converter) convertGroupByExprs(es []*zetasql.ResolvedComputedColumnProto, outer *OperatorExpr) (project []Attr, groupBy []*zetasql.ResolvedColumnProto) {
+func (conv *converter) convertGroupByExprs(es []*zetasql.ResolvedComputedColumnProto, outer *OperatorExpr) (project []Attr, groupBy []*zetasql.ResolvedColumnProto) {
 	project = make([]Attr, len(es))
 	groupBy = make([]*zetasql.ResolvedColumnProto, len(es))
 	for i, e := range es {
@@ -271,7 +277,7 @@ func (conv *Converter) convertGroupByExprs(es []*zetasql.ResolvedComputedColumnP
 	return
 }
 
-func (conv *Converter) convertAggregateFns(es []*zetasql.ResolvedComputedColumnProto, outer *OperatorExpr) (project []Attr, aggregate []CallAggregateFn) {
+func (conv *converter) convertAggregateFns(es []*zetasql.ResolvedComputedColumnProto, outer *OperatorExpr) (project []Attr, aggregate []CallAggregateFn) {
 	for i, e := range es {
 		fnCall := e.Expr.Node.(*zetasql.AnyResolvedExprProto_ResolvedFunctionCallBaseNode).ResolvedFunctionCallBaseNode
 		nonScalarFnCall := fnCall.Node.(*zetasql.AnyResolvedFunctionCallBaseProto_ResolvedNonScalarFunctionCallBaseNode).ResolvedNonScalarFunctionCallBaseNode
@@ -306,7 +312,7 @@ func (conv *Converter) convertAggregateFns(es []*zetasql.ResolvedComputedColumnP
 	return
 }
 
-func (conv *Converter) convertExprList(es []*zetasql.AnyResolvedExprProto, outer *OperatorExpr) []ScalarExpr {
+func (conv *converter) convertExprList(es []*zetasql.AnyResolvedExprProto, outer *OperatorExpr) []ScalarExpr {
 	var outputs []ScalarExpr
 	for _, e := range es {
 		outputs = append(outputs, conv.convertExpr(e, outer))
@@ -314,7 +320,7 @@ func (conv *Converter) convertExprList(es []*zetasql.AnyResolvedExprProto, outer
 	return outputs
 }
 
-func (conv *Converter) convertExpr(e *zetasql.AnyResolvedExprProto, outer *OperatorExpr) ScalarExpr {
+func (conv *converter) convertExpr(e *zetasql.AnyResolvedExprProto, outer *OperatorExpr) ScalarExpr {
 	if e == nil {
 		return nil
 	}
@@ -344,7 +350,7 @@ func (conv *Converter) convertExpr(e *zetasql.AnyResolvedExprProto, outer *Opera
 	panic(e.Node)
 }
 
-func (conv *Converter) convertLiteral(e *zetasql.ResolvedLiteralProto) ScalarExpr {
+func (conv *converter) convertLiteral(e *zetasql.ResolvedLiteralProto) ScalarExpr {
 	return Literal{goValue(e.Value.Value), goType(e.Value.Type)}
 }
 
@@ -432,7 +438,7 @@ func goValue(e *zetasql.ValueProto) interface{} {
 	panic(e.Value)
 }
 
-func (conv *Converter) convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBaseProto, outer *OperatorExpr) ScalarExpr {
+func (conv *converter) convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBaseProto, outer *OperatorExpr) ScalarExpr {
 	switch node := e.Node.(type) {
 	case *zetasql.AnyResolvedFunctionCallBaseProto_ResolvedFunctionCallNode:
 		return conv.convertScalarFunctionCall(node.ResolvedFunctionCallNode, outer)
@@ -440,15 +446,15 @@ func (conv *Converter) convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBas
 	panic(e.Node)
 }
 
-func (conv *Converter) convertScalarFunctionCall(e *zetasql.ResolvedFunctionCallProto, outer *OperatorExpr) ScalarExpr {
+func (conv *converter) convertScalarFunctionCall(e *zetasql.ResolvedFunctionCallProto, outer *OperatorExpr) ScalarExpr {
 	return CallFn{parseBuiltInFn(*e.Parent.Function.Name), conv.convertExprList(e.Parent.ArgumentList, outer)}
 }
 
-func (conv *Converter) convertCast(e *zetasql.ResolvedCastProto, outer *OperatorExpr) ScalarExpr {
+func (conv *converter) convertCast(e *zetasql.ResolvedCastProto, outer *OperatorExpr) ScalarExpr {
 	return Cast{conv.convertExpr(e.Expr, outer), goType(e.Parent.Type)}
 }
 
-func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto, outer *OperatorExpr) ScalarExpr {
+func (conv *converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto, outer *OperatorExpr) ScalarExpr {
 	switch *e.SubqueryType {
 	case zetasql.ResolvedSubqueryExprEnums_SCALAR:
 		corr := conv.convertAnyResolvedScan(e.Subquery)
@@ -476,7 +482,7 @@ func (conv *Converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 	}
 }
 
-func (conv *Converter) createColumn(table, column string) *zetasql.ResolvedColumnProto {
+func (conv *converter) createColumn(table, column string) *zetasql.ResolvedColumnProto {
 	conv.countColumns--
 	id := conv.countColumns
 	return &zetasql.ResolvedColumnProto{

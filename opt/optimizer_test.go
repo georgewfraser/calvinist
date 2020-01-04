@@ -34,7 +34,7 @@ func testOptimize(t *testing.T) {
 		} else {
 			opt.rules = allRules
 		}
-		expr := opt.Convert(resp.GetResolvedStatement())
+		expr := Convert(resp.GetResolvedStatement())
 		verbose = tt.verbose
 		optimized, _ := opt.Optimize(expr, stats)
 		var s strings.Builder

@@ -26,7 +26,7 @@ func testCalcite(t *testing.T) {
 			return
 		}
 		var opt Optimizer
-		expr := opt.Convert(resp.GetResolvedStatement())
+		expr := Convert(resp.GetResolvedStatement())
 		optimized, _ := opt.Optimize(expr, stats)
 		var s strings.Builder
 		optimized.explain(&opt.ss, 2, &s)

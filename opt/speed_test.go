@@ -23,7 +23,7 @@ func BenchmarkOpt(b *testing.B) {
 		if err != nil {
 			panic(err)
 		}
-		var conv Converter
+		var conv converter
 		exprs[i] = conv.convertAnyStmt(resp.GetResolvedStatement())
 	}
 	b.Run("optimize", func(b *testing.B) {
