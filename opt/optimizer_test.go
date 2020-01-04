@@ -114,11 +114,8 @@ var optTests = []struct {
 	},
 	{
 		query: `select (select 1)`,
-		expect: `Project $expr_subquery.$col1:$query.$col1
-					SingleJoin
-						Project 1:$expr_subquery.$col1
-							TableFreeScan
-						TableFreeScan`,
+		expect: `Project 1:$query.$col1
+					TableFreeScan`,
 	},
 	{
 		query: `select first_name from person where person_id in (select person_id from customer)`,
@@ -452,9 +449,7 @@ var optTests = []struct {
 	{
 		query: `insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", (select current_timestamp()))`,
 		expect: `Insert person person.person_id person.first_name person.last_name person.modified_date [(0x1 "Foo" "Bar" $expr_subquery.$col1)]
-					SingleJoin
-						Project (ZetaSQL:current_timestamp):$expr_subquery.$col1
-							TableFreeScan
+					Project (ZetaSQL:current_timestamp):$expr_subquery.$col1
 						TableFreeScan`,
 	},
 	{
@@ -464,13 +459,9 @@ var optTests = []struct {
 	},
 	{
 		query: `update person set first_name = (select last_name) where person_id = 1`,
-		// TODO need to pull project through single-join, then recognize that single-join is a no-op and remove it
-		expect: `LogicalUpdate person.first_name=$expr_subquery.last_name
-					LogicalSingleJoin
-						LogicalProject person.last_name:$expr_subquery.last_name
-							LogicalGet
-						LogicalFilter (ZetaSQL:$equal person.person_id 1)
-							LogicalGet person`,
+		expect: `Update person.first_name=$expr_subquery.last_name
+					Project person.last_name:$expr_subquery.last_name
+						SeqScan (ZetaSQL:$equal person.person_id 1) person`,
 	},
 	{
 		query: `update customer set account_number = account_number + 1 from person where customer.person_id = person.person_id`,
@@ -481,15 +472,11 @@ var optTests = []struct {
 	},
 	{
 		query: `update customer set account_number = (select person.person_id) from person where customer.person_id = person.person_id`,
-		// TODO need to pull project through single-join, then recognize that single-join is a no-op and remove it
-		expect: `LogicalUpdate customer.account_number=$expr_subquery.person_id
-					LogicalSingleJoin
-						LogicalProject person.person_id:$expr_subquery.person_id
-							LogicalGet
-						LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id)
-							LogicalJoin InnerJoinType
-								LogicalGet customer
-								LogicalGet person`,
+		expect: `Update customer.account_number=$expr_subquery.person_id
+					Project person.person_id:$expr_subquery.person_id
+						HashJoin InnerJoinType (ZetaSQL:$equal customer.person_id person.person_id)
+							SeqScan person
+							SeqScan customer`,
 	},
 	{
 		query: `update customer set account_number = 0 where person_id in (select person_id from person where first_name = 'Joe')`,

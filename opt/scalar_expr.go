@@ -21,7 +21,6 @@ const (
 
 type ScalarExpr interface {
 	exprNode()
-	// TODO used can probably be eliminated and replaced with free
 	used() Scope
 	correlated(inputs []Scope) bool
 	hash(hash.Hash32)

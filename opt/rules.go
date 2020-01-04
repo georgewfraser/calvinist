@@ -20,6 +20,7 @@ const (
 	ruleEmbedFilterIntoGet
 	rulePullFilterThroughMarkJoin
 	ruleMarkJoinToSemiJoin
+	ruleRemoveSingleJoin
 	rulePullFilterThroughSingleJoin
 	rulePullFilterThroughProject
 	rulePullFilterThroughAggregate
@@ -58,6 +59,7 @@ var allRulesList = []rule{
 	ruleEmbedFilterIntoGet,
 	rulePullFilterThroughMarkJoin,
 	ruleMarkJoinToSemiJoin,
+	ruleRemoveSingleJoin,
 	rulePullFilterThroughSingleJoin,
 	rulePullFilterThroughProject,
 	rulePullFilterThroughAggregate,
@@ -103,6 +105,7 @@ var rewriteRules = makeRuleMask(
 	ruleEmbedFilterIntoGet,
 	rulePullFilterThroughMarkJoin,
 	ruleMarkJoinToSemiJoin,
+	ruleRemoveSingleJoin,
 	rulePullFilterThroughSingleJoin,
 	rulePullFilterThroughProject,
 	rulePullFilterThroughAggregate,
@@ -160,6 +163,8 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalMarkJoinType, makePattern(LogicalFilterType, makePattern(LeafType)), makePattern(LeafType))
 	case ruleMarkJoinToSemiJoin:
 		return makePattern(LogicalMarkJoinType, makePattern(LeafType), makePattern(LeafType))
+	case ruleRemoveSingleJoin:
+		return makePattern(LogicalSingleJoinType, makePattern(LogicalProjectType, makePattern(LeafType)), makePattern(LeafType))
 	case rulePullFilterThroughSingleJoin:
 		return makePattern(LogicalSingleJoinType, makePattern(LogicalFilterType, makePattern(LeafType)), makePattern(LeafType))
 	case rulePullFilterThroughProject:
@@ -233,6 +238,15 @@ func (r rule) condition(op OperatorExpr) bool {
 	case ruleMarkJoinToSemiJoin:
 		join := op.Op.(LogicalMarkJoin)
 		return isSemiJoin(join) || isAntiJoin(join)
+	case ruleRemoveSingleJoin:
+		project := op.Inputs[0].Op.(LogicalProject)
+		left := op.Inputs[0].Inputs[0]
+		for _, attr := range project.Exprs {
+			if attr.Expr == nil && left.props.schema.Contains(attr.Column) || attr.Expr != nil && attr.Expr.used().ContainsAny(left.props.schema) {
+				return false
+			}
+		}
+		return true
 	case ruleExpandDistinctAgggregate:
 		return containsDistinct(op.Op.(LogicalAggregate))
 	case ruleLogicalGetToTableFreeScan:
@@ -277,6 +291,10 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return pullFilterThroughMarkJoin(op.Op.(LogicalMarkJoin), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1]), true
 	case ruleMarkJoinToSemiJoin:
 		return markJoinToSemiJoin(op.Op.(LogicalMarkJoin), op.Inputs[0], op.Inputs[1]), true
+	case ruleRemoveSingleJoin:
+		project := op.Inputs[0].Op.(LogicalProject)
+		right := op.Inputs[1]
+		return makeExpr(project, right), true
 	case rulePullFilterThroughSingleJoin:
 		return pullFilterThroughSingleJoin(op.Op.(LogicalSingleJoin), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1]), true
 	case rulePullFilterThroughProject:
