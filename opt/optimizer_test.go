@@ -103,8 +103,8 @@ var optTests = []struct {
 		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
 		expect: `Project customer.customer_id store.store_id
 					HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
-						SeqScan customer
-						SeqScan store`,
+						SeqScan store
+						SeqScan customer`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
@@ -299,8 +299,8 @@ var optTests = []struct {
 						Project store.store_id
 							SeqScan store
 						HashJoin InnerJoinType (ZetaSQL:$equal person.person_id customer.person_id)
-							SeqScan person
-							SeqScan customer`,
+							SeqScan customer
+							SeqScan person`,
 	},
 	{
 		query: `select 1 from customer
@@ -409,8 +409,8 @@ var optTests = []struct {
 						Project customer.modified_date customer.account_number
 							SeqScan customer
 						HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
-							SeqScan customer
-							SeqScan store`,
+							SeqScan store
+							SeqScan customer`,
 	},
 	{
 		query: `select customer_id from (select *, account_number - 1 as prev_account_number from customer) c1 where person_id in (select person_id from customer c2 where c1.prev_account_number = c2.account_number)`,

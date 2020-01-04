@@ -2,7 +2,6 @@ package opt
 
 import (
 	"math"
-	"strings"
 
 	"github.com/georgewfraser/calvinist/zetasql"
 )
@@ -13,7 +12,6 @@ var prune = true
 type Optimizer struct {
 	ss           sspace
 	rules        ruleMask
-	tasks        []task
 	countColumns int64
 	maxSteps     int
 }
@@ -36,22 +34,8 @@ func (opt *Optimizer) Optimize(expr OperatorExpr, stats Stats) (OperatorExpr, Co
 	}
 	opt.ss.stats = stats
 	mexpr := opt.ss.newGroup(expr)
-	if verbose {
-		var s strings.Builder
-		opt.ss.explain(mexpr, 0, &s)
-		println(">", s.String())
-	}
 	opt.ss.root = mexpr.parent
-	opt.pushTask(&optimizeGroup{mexpr.parent})
-	steps := 0
-	for len(opt.tasks) > 0 {
-		next := opt.popTask()
-		next.perform(opt)
-		steps++
-		if steps > opt.maxSteps {
-			break
-		}
-	}
+	opt.optimizeGroup(mexpr.parent)
 	plan := opt.ss.winner(opt.ss.root)
 	cost := Cost(math.MaxFloat64)
 	winner := opt.ss.groups[opt.ss.root].winner
@@ -59,26 +43,4 @@ func (opt *Optimizer) Optimize(expr OperatorExpr, stats Stats) (OperatorExpr, Co
 		cost = winner.cost
 	}
 	return plan, cost
-}
-
-func (opt *Optimizer) pushTask(t task) {
-	opt.tasks = append(opt.tasks, t)
-}
-
-func (opt *Optimizer) popTask() task {
-	end := len(opt.tasks) - 1
-	last := opt.tasks[end]
-	opt.tasks[end] = nil
-	opt.tasks = opt.tasks[:end]
-	return last
-}
-
-func (opt *Optimizer) createColumn(table, column string) *zetasql.ResolvedColumnProto {
-	opt.countColumns--
-	id := opt.countColumns
-	return &zetasql.ResolvedColumnProto{
-		ColumnId:  &id,
-		TableName: &table,
-		Name:      &column,
-	}
 }

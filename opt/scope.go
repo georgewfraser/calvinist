@@ -1,11 +1,6 @@
 package opt
 
 import (
-	"encoding/binary"
-	"hash"
-	"sort"
-	"strings"
-
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
@@ -85,50 +80,6 @@ func (s Scope) RemoveAll(that Scope) {
 	for _, c := range that {
 		delete(s, *c.ColumnId)
 	}
-}
-
-type columnSorter []*zetasql.ResolvedColumnProto
-
-func (cs columnSorter) Len() int           { return len(cs) }
-func (cs columnSorter) Less(i, j int) bool { return *cs[i].ColumnId < *cs[j].ColumnId }
-func (cs columnSorter) Swap(i, j int)      { cs[i], cs[j] = cs[j], cs[i] }
-
-func (s Scope) String() string {
-	var cs columnSorter
-	for _, c := range s {
-		cs = append(cs, c)
-	}
-	sort.Sort(cs)
-	var str strings.Builder
-	str.WriteRune('[')
-	for i, c := range cs {
-		str.WriteString(Column{c}.String())
-		if i < len(cs)-1 {
-			str.WriteRune(' ')
-		}
-	}
-	str.WriteRune(']')
-	return str.String()
-}
-
-func (s Scope) hash(h hash.Hash32) {
-	var mask int64
-	for c := range s {
-		mask = mask ^ c
-	}
-	binary.Write(h, binary.LittleEndian, mask)
-}
-
-func (s Scope) equal(that Scope) bool {
-	if s.Size() != that.Size() {
-		return false
-	}
-	for c := range s {
-		if _, has := that[c]; !has {
-			return false
-		}
-	}
-	return true
 }
 
 func makeScope(columns ...*zetasql.ResolvedColumnProto) Scope {
