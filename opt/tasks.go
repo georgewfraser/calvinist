@@ -129,9 +129,9 @@ func (opt *Optimizer) optimizeInputs(mexpr *multiExpr) {
 			return
 		}
 		// Optimize input group
-		inputGroup := opt.ss.groups[mexpr.inputs[inputNumber]]
 		parentUpperBound := opt.ss.groups[mexpr.parent].upperBound
 		localCostPlusOtherInputs := costSoFar(physicalCost, inputCosts) - inputCosts[inputNumber]
+		inputGroup := opt.ss.groups[mexpr.inputs[inputNumber]]
 		inputGroup.upperBound = parentUpperBound - localCostPlusOtherInputs
 		opt.optimizeGroup(inputGroup.id)
 		// If we failed to declare a winner, give up

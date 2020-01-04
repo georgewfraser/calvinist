@@ -28,8 +28,7 @@ func testConvert(t *testing.T) {
 		if err != nil {
 			panic(err)
 		}
-		var conv converter
-		expr := conv.convertAnyStmt(resp.GetResolvedStatement())
+		expr := Convert(resp.GetResolvedStatement())
 		var s strings.Builder
 		expr.explain(nil, 2, &s)
 		actual := s.String()
