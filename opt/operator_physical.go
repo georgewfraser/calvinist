@@ -115,21 +115,6 @@ func (Limit) Type() OperatorType           { return LimitType }
 func (Sort) Type() OperatorType            { return SortType }
 func (SetOperation) Type() OperatorType    { return SetOperationType }
 
-func (TableFreeScan) correlated(inputs []Scope) bool   { panic("physical") }
-func (SeqScan) correlated(inputs []Scope) bool         { panic("physical") }
-func (Filter) correlated(inputs []Scope) bool          { panic("physical") }
-func (Project) correlated(inputs []Scope) bool         { panic("physical") }
-func (NestedLoop) correlated(inputs []Scope) bool      { panic("physical") }
-func (HashJoin) correlated(inputs []Scope) bool        { panic("physical") }
-func (SingleJoin) correlated(inputs []Scope) bool      { panic("physical") }
-func (MarkJoin) correlated(inputs []Scope) bool        { panic("physical") }
-func (CreateTempTable) correlated(inputs []Scope) bool { panic("physical") }
-func (GetTempTable) correlated(inputs []Scope) bool    { panic("physical") }
-func (Aggregate) correlated(inputs []Scope) bool       { panic("physical") }
-func (Limit) correlated(inputs []Scope) bool           { panic("physical") }
-func (Sort) correlated(inputs []Scope) bool            { panic("physical") }
-func (SetOperation) correlated(inputs []Scope) bool    { panic("physical") }
-
 func (TableFreeScan) hash(hash.Hash32)   { panic("physical") }
 func (SeqScan) hash(hash.Hash32)         { panic("physical") }
 func (Filter) hash(hash.Hash32)          { panic("physical") }

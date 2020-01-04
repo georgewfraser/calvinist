@@ -125,7 +125,6 @@ type Operator interface {
 	operatorNode()
 	// Type() is an enum indicating the type of operator.
 	Type() OperatorType
-	correlated(inputs []Scope) bool
 	hash(hash.Hash32)
 	equal(Operator) bool
 	String() string
@@ -145,11 +144,85 @@ func (op OperatorExpr) correlated() bool {
 	for i, in := range op.Inputs {
 		inputs[i] = in.props.schema
 	}
-	if op.Op.correlated(inputs) {
+	if correlated(op.Op, inputs) {
 		return true
 	}
 	for _, i := range op.Inputs {
 		if i.correlated() {
+			return true
+		}
+	}
+	return false
+}
+func correlated(op Operator, inputs []Scope) bool {
+	switch op := op.(type) {
+	case Leaf:
+		// We only check if the materialized part of the expression is correlated.
+		// We assemble a complete, un-correlated expression tree my making sure that every part is uncorrelated from the bottome up.
+		return false
+	case LogicalGet:
+		if op.Table == nil {
+			return len(op.Predicates) > 0
+		}
+		scope := makeScope(op.Table.Parent.ColumnList...)
+		return correlatedExprs(op.Predicates, []Scope{scope})
+	case LogicalFilter:
+		return correlatedExprs(op.Predicates, inputs)
+	case LogicalProject:
+		return correlatedAttrs(op.Exprs, inputs)
+	case LogicalJoin:
+		return correlatedExprs(op.Predicates, inputs)
+	case LogicalSingleJoin:
+		return correlatedExprs(op.Predicates, inputs)
+	case LogicalMarkJoin:
+		inputsWithMark := make([]Scope, len(inputs)+1)
+		copy(inputsWithMark, inputs)
+		inputsWithMark[len(inputs)] = makeScope(op.Mark)
+		return correlatedExprs(op.Predicates, inputsWithMark)
+	case LogicalWith:
+		return false
+	case LogicalGetWith:
+		return false
+	case LogicalAggregate:
+		for _, groupBy := range op.GroupBy {
+			if (Column{groupBy}).correlated(inputs) {
+				return true
+			}
+		}
+		for _, aggregate := range op.Aggregate {
+			if aggregate.Arg != nil && (Column{aggregate.Arg}).correlated(inputs) {
+				return true
+			}
+		}
+		return false
+	case LogicalLimit:
+		return op.Limit.correlated(inputs) || op.Offset.correlated(inputs)
+	case LogicalSort:
+		for _, o := range op.Order {
+			for _, schema := range inputs {
+				if !schema.Contains(o.Column) {
+					return true
+				}
+			}
+		}
+		return false
+	case LogicalSetOperation:
+		return false
+	default:
+		panic(op)
+	}
+}
+func correlatedExprs(es []ScalarExpr, inputs []Scope) bool {
+	for _, e := range es {
+		if e.correlated(inputs) {
+			return true
+		}
+	}
+	return false
+}
+func correlatedAttrs(es []Attr, inputs []Scope) bool {
+	for _, e := range es {
+		if e.Expr != nil && e.Expr.correlated(inputs) {
 			return true
 		}
 	}
@@ -178,13 +251,8 @@ type Leaf struct {
 	gid groupID
 }
 
-func (Leaf) operatorNode()      {}
-func (Leaf) Type() OperatorType { return LeafType }
-func (Leaf) correlated(inputs []Scope) bool {
-	// We only check if the materialized part of the expression is correlated.
-	// We assemble a complete, un-correlated expression tree my making sure that every part is uncorrelated from the bottome up.
-	return false
-}
+func (Leaf) operatorNode()       {}
+func (Leaf) Type() OperatorType  { return LeafType }
 func (Leaf) hash(hash.Hash32)    { panic("leaf") }
 func (Leaf) equal(Operator) bool { panic("leaf") }
 func (op Leaf) String() string {
