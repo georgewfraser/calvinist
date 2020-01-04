@@ -327,6 +327,12 @@ var convertTests = []struct {
 										LogicalGet person
 								LogicalGet customer`,
 	},
+	{
+		query: `delete customer where person_id = 1`,
+		expect: `LogicalDelete customer
+					LogicalFilter (ZetaSQL:$equal customer.person_id 1)
+						LogicalGet customer`,
+	},
 }
 
 func TestConvert(t *testing.T) {

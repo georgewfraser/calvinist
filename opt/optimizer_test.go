@@ -495,6 +495,32 @@ var optTests = []struct {
 					Project 
 						SeqScan (ZetaSQL:$equal customer.person_id 1) customer`,
 	},
+	{
+		query: `delete customer where person_id = 1`,
+		expect: `Delete customer
+					SeqScan (ZetaSQL:$equal customer.person_id 1) customer`,
+	},
+	{
+		query: `delete person where person_id in (select person_id from customer)`,
+		expect: `Delete person
+					Project true:$mark.$in
+						HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id)
+							Project customer.person_id
+								SeqScan customer
+							SeqScan person`,
+	},
+	{
+		query: `delete customer where person_id in (select person_id from customer where account_number = 0)`,
+		// TODO need some way to disambiguate which customer table we are referring to in the delete.
+		// SerializationId does not appear to be unique.
+		// Right idea is probably to impute a pseudo-column representing the tuple id, and then reference that in the delete (and update) step.
+		expect: `Delete customer
+					Project true:$mark.$in
+						HashJoin SemiJoinType (ZetaSQL:$equal customer.person_id customer.person_id)
+							Project customer.person_id
+								SeqScan (ZetaSQL:$equal customer.account_number 0) customer
+							SeqScan customer`,
+	},
 }
 
 func TestOptimize(t *testing.T) {

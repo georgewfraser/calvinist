@@ -47,6 +47,7 @@ const (
 	ruleLogicalGetWithToGetTempTable
 	ruleLogicalInsertToInsert
 	ruleLogicalUpdateToUpdate
+	ruleLogicalDeleteToDelete
 )
 
 var allRulesList = []rule{
@@ -85,6 +86,7 @@ var allRulesList = []rule{
 	ruleLogicalGetWithToGetTempTable,
 	ruleLogicalInsertToInsert,
 	ruleLogicalUpdateToUpdate,
+	ruleLogicalDeleteToDelete,
 }
 
 func makeRuleMask(rs ...rule) ruleMask {
@@ -134,6 +136,7 @@ var implementationRules = makeRuleMask(
 	ruleLogicalGetWithToGetTempTable,
 	ruleLogicalInsertToInsert,
 	ruleLogicalUpdateToUpdate,
+	ruleLogicalDeleteToDelete,
 )
 
 var allRules = rewriteRules | implementationRules
@@ -213,6 +216,8 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalInsertType, makePattern(LeafType))
 	case ruleLogicalUpdateToUpdate:
 		return makePattern(LogicalUpdateType, makePattern(LeafType))
+	case ruleLogicalDeleteToDelete:
+		return makePattern(LogicalDeleteType, makePattern(LeafType))
 	default:
 		panic(r)
 	}
@@ -348,6 +353,8 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return OperatorExpr{Insert{op.Op.(LogicalInsert)}, op.Inputs, nil}, true
 	case ruleLogicalUpdateToUpdate:
 		return OperatorExpr{Update{op.Op.(LogicalUpdate)}, op.Inputs, nil}, true
+	case ruleLogicalDeleteToDelete:
+		return OperatorExpr{Delete{op.Op.(LogicalDelete)}, op.Inputs, nil}, true
 	default:
 		panic(r)
 	}
@@ -806,6 +813,8 @@ func (r rule) String() string {
 		return "LogicalInsertToInsert"
 	case ruleLogicalUpdateToUpdate:
 		return "LogicalUpdateToUpdate"
+	case ruleLogicalDeleteToDelete:
+		return "LogicalDeleteToDelete"
 	default:
 		panic(int(r))
 	}

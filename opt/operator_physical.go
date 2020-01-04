@@ -95,6 +95,11 @@ type Update struct {
 	LogicalUpdate
 }
 
+// Delete is the canonical implementation of LogicalDelete.
+type Delete struct {
+	LogicalDelete
+}
+
 func (TableFreeScan) operatorNode()   {}
 func (SeqScan) operatorNode()         {}
 func (Filter) operatorNode()          {}
@@ -111,6 +116,7 @@ func (Sort) operatorNode()            {}
 func (SetOperation) operatorNode()    {}
 func (Insert) operatorNode()          {}
 func (Update) operatorNode()          {}
+func (Delete) operatorNode()          {}
 
 func (TableFreeScan) Type() OperatorType   { return TableFreeScanType }
 func (SeqScan) Type() OperatorType         { return SeqScanType }
@@ -128,6 +134,7 @@ func (Sort) Type() OperatorType            { return SortType }
 func (SetOperation) Type() OperatorType    { return SetOperationType }
 func (Insert) Type() OperatorType          { return InsertType }
 func (Update) Type() OperatorType          { return UpdateType }
+func (Delete) Type() OperatorType          { return DeleteType }
 
 func (op TableFreeScan) String() string {
 	return "TableFreeScan"
@@ -194,6 +201,9 @@ func (op Insert) String() string {
 }
 func (op Update) String() string {
 	return fmt.Sprintf("Update %s", argsOnly(op.LogicalUpdate.String()))
+}
+func (op Delete) String() string {
+	return fmt.Sprintf("Delete %s", argsOnly(op.LogicalDelete.String()))
 }
 
 func argsOnly(s string) string {

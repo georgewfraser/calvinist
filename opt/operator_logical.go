@@ -121,6 +121,11 @@ type LogicalSort struct {
 	Order []OrderBy
 }
 
+type OrderBy struct {
+	Column *zetasql.ResolvedColumnProto
+	Desc   bool
+}
+
 type LogicalSetOperation struct {
 	Operation SetOp
 	Distinct  bool
@@ -162,9 +167,8 @@ func (op SetOp) String() string {
 	}
 }
 
-type OrderBy struct {
-	Column *zetasql.ResolvedColumnProto
-	Desc   bool
+type LogicalDelete struct {
+	Table *zetasql.TableRefProto
 }
 
 func (LogicalGet) operatorNode()          {}
@@ -181,6 +185,7 @@ func (LogicalSort) operatorNode()         {}
 func (LogicalSetOperation) operatorNode() {}
 func (LogicalInsert) operatorNode()       {}
 func (LogicalUpdate) operatorNode()       {}
+func (LogicalDelete) operatorNode()       {}
 
 func (LogicalGet) Type() OperatorType          { return LogicalGetType }
 func (LogicalFilter) Type() OperatorType       { return LogicalFilterType }
@@ -196,6 +201,7 @@ func (LogicalSort) Type() OperatorType         { return LogicalSortType }
 func (LogicalSetOperation) Type() OperatorType { return LogicalSetOperationType }
 func (LogicalInsert) Type() OperatorType       { return LogicalInsertType }
 func (LogicalUpdate) Type() OperatorType       { return LogicalUpdateType }
+func (LogicalDelete) Type() OperatorType       { return LogicalDeleteType }
 
 func (op Attr) hash(h hash.Hash32) {
 	if op.Expr != nil {
@@ -373,6 +379,12 @@ func (op LogicalUpdate) String() string {
 			s.WriteString("default")
 		}
 	}
+	return s.String()
+}
+func (op LogicalDelete) String() string {
+	var s strings.Builder
+	s.WriteString("LogicalDelete ")
+	s.WriteString(*op.Table.FullName)
 	return s.String()
 }
 

@@ -27,6 +27,7 @@ const (
 	LogicalSetOperationType
 	LogicalInsertType
 	LogicalUpdateType
+	LogicalDeleteType
 
 	TableFreeScanType
 	SeqScanType
@@ -44,6 +45,7 @@ const (
 	GetTempTableType
 	InsertType
 	UpdateType
+	DeleteType
 )
 
 // IsPhysical indicates op is a physical operator.
@@ -53,13 +55,13 @@ func (op OperatorType) IsPhysical() bool {
 		LogicalJoinType, LogicalSingleJoinType, LogicalMarkJoinType,
 		LogicalWithType, LogicalGetWithType,
 		LogicalAggregateType, LogicalLimitType, LogicalSortType, LogicalSetOperationType,
-		LogicalInsertType, LogicalUpdateType:
+		LogicalInsertType, LogicalUpdateType, LogicalDeleteType:
 		return false
 	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType,
 		NestedLoopType, HashJoinType, SingleJoinType, MarkJoinType,
 		AggregateType, LimitType, SortType, SetOperationType,
 		CreateTempTableType, GetTempTableType,
-		InsertType, UpdateType:
+		InsertType, UpdateType, DeleteType:
 		return true
 	default:
 		panic(op)
@@ -98,6 +100,8 @@ func (op OperatorType) String() string {
 		return "LogicalInsertType"
 	case LogicalUpdateType:
 		return "LogicalUpdateType"
+	case LogicalDeleteType:
+		return "LogicalDeleteType"
 	case TableFreeScanType:
 		return "TableFreeScanType"
 	case SeqScanType:
@@ -130,6 +134,8 @@ func (op OperatorType) String() string {
 		return "Insert"
 	case UpdateType:
 		return "Update"
+	case DeleteType:
+		return "Delete"
 	default:
 		panic(op)
 	}
@@ -222,7 +228,7 @@ func correlatedOperator(op Operator, inputs []Scope) bool {
 		return false
 	case LogicalSetOperation:
 		return false
-	case LogicalInsert, LogicalUpdate:
+	case LogicalInsert, LogicalUpdate, LogicalDelete:
 		return false
 	default:
 		panic(op)
@@ -341,6 +347,9 @@ func equalOperator(left, right Operator) bool {
 	case LogicalUpdate:
 		right := right.(LogicalUpdate)
 		return equalUpdateItems(left.Updates, right.Updates)
+	case LogicalDelete:
+		right := right.(LogicalDelete)
+		return *left.Table.SerializationId == *right.Table.SerializationId
 	default:
 		panic(left)
 	}
@@ -412,6 +421,9 @@ func hashOperator(op Operator, h hash.Hash32) {
 				binary.Write(h, binary.LittleEndian, *item.Value.ColumnId)
 			}
 		}
+	case LogicalDelete:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		h.Write([]byte(*op.Table.FullName))
 	}
 }
 

@@ -36,6 +36,7 @@ func (conv *converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) Oper
 	case *zetasql.AnyResolvedStatementProto_ResolvedInsertStmtNode:
 		return conv.convertInsertStmt(node.ResolvedInsertStmtNode)
 	case *zetasql.AnyResolvedStatementProto_ResolvedDeleteStmtNode:
+		return conv.convertDeleteStmt(node.ResolvedDeleteStmtNode)
 	case *zetasql.AnyResolvedStatementProto_ResolvedUpdateStmtNode:
 		return conv.convertUpdateStmt(node.ResolvedUpdateStmtNode)
 	case *zetasql.AnyResolvedStatementProto_ResolvedGrantOrRevokeStmtNode:
@@ -595,4 +596,10 @@ func (conv *converter) convertUpdateStmt(q *zetasql.ResolvedUpdateStmtProto) Ope
 		updates = append(updates, UpdateItem{target, intermediate})
 	}
 	return makeExpr(LogicalUpdate{updates}, makeExpr(LogicalProject{projects}, input))
+}
+
+func (conv *converter) convertDeleteStmt(q *zetasql.ResolvedDeleteStmtProto) OperatorExpr {
+	input := conv.convertTableScan(q.TableScan)
+	predicates := conv.convertPredicate(q.WhereExpr, &input)
+	return makeExpr(LogicalDelete{q.TableScan.Table}, makeExpr(LogicalFilter{predicates}, input))
 }
