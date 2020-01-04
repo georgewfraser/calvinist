@@ -43,6 +43,9 @@ func testConvert(t *testing.T) {
 			t.Errorf("optimize:\n\tinput:\t\t%s\n\texpected:\t%s\n\tactual:\t\t%s", tt.query, tt.expect, actual)
 		}
 	}
+	if only {
+		t.Error("not all tests were run")
+	}
 }
 
 var convertTests = []struct {
@@ -149,7 +152,7 @@ var convertTests = []struct {
 	},
 	{
 		query: `with foo as (select customer_id from customer) select customer_id from foo`,
-		expect: `LogicalWith
+		expect: `LogicalWith foo
 					LogicalProject customer.customer_id
 						LogicalGet customer
 					LogicalProject foo.customer_id

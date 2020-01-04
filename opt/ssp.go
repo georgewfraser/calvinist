@@ -22,6 +22,8 @@ type sspace struct {
 	root groupID
 	// stats stores what we know about each table.
 	stats Stats
+	// withs tracks the groupID of every with-subquery.
+	withs map[string]groupID
 }
 
 const sspaceSize = 1 << 15
@@ -100,8 +102,12 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		props.schema = inputs[1].schema
 		return props
 	case LogicalGetWith:
+		gid, ok := ss.withs[*op.With.WithQueryName]
+		if !ok {
+			panic(*op.With.WithQueryName)
+		}
 		var props logicalProps
-		props.cardinality = 1 // TODO
+		props.cardinality = ss.groups[gid].props.cardinality
 		props.schema = makeScope(op.With.Parent.ColumnList...)
 		return props
 	case LogicalAggregate:
@@ -159,13 +165,18 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 		return Cost(output.cardinality) * costTouchCopy
 	case NestedLoop:
 		left, right := inputs[0].cardinality, inputs[1].cardinality
-		storeLeftSide := Cost(left) * costTouchCopy
-		insideOfLoop := Cost(left*right) * costCPUPred
-		copyToNextOperator := Cost(output.cardinality) * costTouchCopy
-		return storeLeftSide + insideOfLoop + copyToNextOperator
+		total := Cost(left)*costTouchCopy + Cost(output.cardinality)*costTouchCopy
+		if len(op.Predicates) > 0 {
+			total += Cost(left*right) * costCPUPred
+		}
+		return total
 	case HashJoin:
 		left, right := inputs[0].cardinality, inputs[1].cardinality
-		return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
+		total := Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
+		if len(op.OtherPredicates) > 0 {
+			total += Cost(right) * costCPUPred
+		}
+		return total
 	case SingleJoin:
 		left, right := inputs[0].cardinality, inputs[1].cardinality
 		return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
@@ -180,8 +191,9 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 		length := inputs[0].cardinality
 		return Cost(length*width) * (costCPUReadWrite + costIO)
 	case GetTempTable:
+		gid := ss.withs[*op.LogicalGetWith.With.WithQueryName]
+		length := ss.groups[gid].props.cardinality
 		width := int64(len(op.With.Parent.ColumnList))
-		length := int64(1) // TODO
 		return Cost(length*width) * (costCPUReadWrite + costIO)
 	case Aggregate:
 		costPerRow := costHashBuild + Cost(len(op.Aggregate))*costCPUApply
@@ -215,6 +227,18 @@ func (ss *sspace) addToGroup(expr OperatorExpr, parent groupID) *multiExpr {
 }
 
 func (ss *sspace) makeMultiExpr(expr OperatorExpr) *multiExpr {
+	// If this is a with clause, register left side groupID so we can find it later
+	if with, ok := expr.Op.(LogicalWith); ok {
+		if ss.withs == nil {
+			ss.withs = make(map[string]groupID)
+		}
+		left := expr.Inputs[0]
+		if left.Op.Type() == LeafType {
+			ss.withs[with.Name] = left.Op.(Leaf).gid
+		} else {
+			ss.withs[with.Name] = ss.newGroup(left).parent
+		}
+	}
 	var mexpr multiExpr
 	mexpr.op = expr.Op
 	mexpr.inputs = make([]groupID, len(expr.Inputs))
@@ -283,9 +307,9 @@ func (ss *sspace) explain(mexpr *multiExpr, indent int, s *strings.Builder) {
 	s.WriteString(fmt.Sprintf("%d:", mexpr.parent))
 	s.WriteString(mexpr.op.String())
 	if g.upperBound == math.MaxFloat64 {
-		s.WriteString(fmt.Sprintf(" [%e, Inf]", g.lowerBound))
+		s.WriteString(fmt.Sprintf(" <%d> [%e, Inf]", g.props.cardinality, g.lowerBound))
 	} else {
-		s.WriteString(fmt.Sprintf(" [%e, %e]", g.lowerBound, g.upperBound))
+		s.WriteString(fmt.Sprintf(" <%d> [%e, %e]", g.props.cardinality, g.lowerBound, g.upperBound))
 	}
 	for _, gid := range mexpr.inputs {
 		s.WriteRune('\n')

@@ -51,6 +51,9 @@ func testOptimize(t *testing.T) {
 		}
 		verbose = false
 	}
+	if only {
+		t.Error("not all tests were run")
+	}
 }
 
 var optTests = []struct {
@@ -444,7 +447,7 @@ var optTests = []struct {
 					Project customer.customer_id customer.store_id
 						SeqScan customer
 					Project foo.customer_id foo.customer_id
-						NestedLoop InnerJoinType (ZetaSQL:$equal foo.store_id foo.store_id)
+						HashJoin InnerJoinType (ZetaSQL:$equal foo.store_id foo.store_id)
 							GetTempTable foo
 							GetTempTable foo`,
 	},
@@ -473,7 +476,7 @@ var optTests = []struct {
 					Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date
 						SeqScan customer
 					Project foo.customer_id foo.customer_id
-						NestedLoop InnerJoinType (ZetaSQL:$equal foo.store_id foo.store_id)
+						HashJoin InnerJoinType (ZetaSQL:$equal foo.store_id foo.store_id)
 							GetTempTable foo
 							GetTempTable foo`,
 	},
@@ -484,7 +487,7 @@ var optTests = []struct {
 					Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date (ZetaSQL:current_date):foo.r
 						SeqScan customer
 					Project foo.customer_id foo.customer_id
-						NestedLoop InnerJoinType (ZetaSQL:$equal foo.r foo.r)
+						HashJoin InnerJoinType (ZetaSQL:$equal foo.r foo.r)
 							GetTempTable foo
 							GetTempTable foo`,
 	},

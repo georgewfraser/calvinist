@@ -9,8 +9,6 @@ import (
 
 type task interface {
 	perform(*Optimizer)
-	explain(*sspace) string
-	format(*sspace) string
 }
 
 type optimizeGroup struct {
@@ -33,24 +31,19 @@ func (t *optimizeGroup) perform(opt *Optimizer) {
 	}
 }
 
-func (t *optimizeGroup) format(ss *sspace) string {
-	return fmt.Sprintf("optimizeGroup %d", t.gid)
-}
-
-func (t *optimizeGroup) explain(ss *sspace) string {
-	var s strings.Builder
-	s.WriteString(t.format(ss))
-	s.WriteRune('\n')
-	ss.explain(ss.canonical(t.gid), 1, &s)
-	return s.String()
-}
-
 type optimizeExpr struct {
 	mexpr   *multiExpr
 	explore bool
 }
 
 func (t *optimizeExpr) perform(opt *Optimizer) {
+	if verbose {
+		if t.explore {
+			fmt.Printf("> optimizeExpr (explore) %d:%s\n", t.mexpr.parent, t.mexpr.op.String())
+		} else {
+			fmt.Printf("> optimizeExpr %d:%s\n", t.mexpr.parent, t.mexpr.op.String())
+		}
+	}
 	var promising todoList
 	for _, rule := range allRulesList {
 		// Is this rule active?
@@ -87,20 +80,12 @@ func (t *optimizeExpr) perform(opt *Optimizer) {
 		for i, inputPattern := range todo.rule.pattern().inputs {
 			if len(inputPattern.inputs) > 0 {
 				opt.pushTask(&exploreGroup{t.mexpr.inputs[i]})
+				if verbose {
+					fmt.Printf("\t< exploreGroup %d\n", t.mexpr.inputs[i])
+				}
 			}
 		}
 	}
-}
-
-func (t *optimizeExpr) format(ss *sspace) string {
-	if t.explore {
-		return fmt.Sprintf("optimizeExpr (explore) %d", t.mexpr.parent)
-	}
-	return fmt.Sprintf("optimizeExpr %d", t.mexpr.parent)
-}
-
-func (t *optimizeExpr) explain(ss *sspace) string {
-	return t.format(ss)
 }
 
 type todo struct {
@@ -126,12 +111,6 @@ func (t *applyRule) perform(opt *Optimizer) {
 	for _, before := range t.rule.pattern().bind(t.mexpr, &opt.ss) {
 		// Refuse to create physical plans with correlated subqueries:
 		if t.rule.outputIsPhysical() && before.correlated() {
-			if verbose {
-				var s strings.Builder
-				s.WriteString("X correlated\n")
-				before.explain(&opt.ss, 1, &s)
-				println(s.String())
-			}
 			continue
 		}
 		// Does this rule apply to this expr?
@@ -150,7 +129,7 @@ func (t *applyRule) perform(opt *Optimizer) {
 		}
 		if verbose {
 			var s strings.Builder
-			s.WriteString("* transform ")
+			s.WriteString("> applyRule ")
 			s.WriteString(t.rule.String())
 			g := opt.ss.groups[t.mexpr.parent]
 			s.WriteString(fmt.Sprintf(" %d", g.id))
@@ -168,32 +147,18 @@ func (t *applyRule) perform(opt *Optimizer) {
 		if newMexpr.op.Type().IsPhysical() {
 			// If rule produced a physical implementation, cost the implementation:
 			opt.pushTask(&optimizeInputs{mexpr: newMexpr})
+			if verbose {
+				fmt.Printf("\t< optimizeInputs %d:%s\n", newMexpr.parent, newMexpr.op.String())
+			}
 		} else {
 			// If rule produced a new new logical expression, optimize it:
 			opt.pushTask(&optimizeExpr{newMexpr, t.explore})
+			if verbose {
+				fmt.Printf("\t< optimizeExpr %d:%s\n", newMexpr.parent, newMexpr.op.String())
+			}
 		}
 	}
 	t.mexpr.fired.set(t.rule)
-}
-
-func (t *applyRule) format(ss *sspace) string {
-	var s strings.Builder
-	s.WriteString("applyRule")
-	if t.explore {
-		s.WriteString(" (explore)")
-	}
-	s.WriteRune(' ')
-	s.WriteString(t.rule.String())
-	s.WriteString(fmt.Sprintf(" %d:", t.mexpr.parent))
-	s.WriteString(t.mexpr.op.String())
-	for _, i := range t.mexpr.inputs {
-		s.WriteString(fmt.Sprintf(" %d", i))
-	}
-	return s.String()
-}
-
-func (t *applyRule) explain(ss *sspace) string {
-	return t.format(ss)
 }
 
 type exploreGroup struct {
@@ -201,22 +166,20 @@ type exploreGroup struct {
 }
 
 func (t *exploreGroup) perform(opt *Optimizer) {
+	if verbose {
+		fmt.Printf("> exploreGroup %d\n", t.gid)
+	}
 	group := opt.ss.groups[t.gid]
 	if group.explored {
 		return
 	}
 	for _, mexpr := range group.logical {
 		opt.pushTask(&optimizeExpr{mexpr, true})
+		if verbose {
+			fmt.Printf("> optimizeExpr %d:%s", mexpr.parent, mexpr.op.String())
+		}
 	}
 	group.explored = true
-}
-
-func (t *exploreGroup) format(ss *sspace) string {
-	return fmt.Sprintf("exploreGroup %d", t.gid)
-}
-
-func (t *exploreGroup) explain(ss *sspace) string {
-	return t.format(ss)
 }
 
 type optimizeInputs struct {
@@ -229,6 +192,9 @@ type optimizeInputs struct {
 }
 
 func (t *optimizeInputs) perform(opt *Optimizer) {
+	if verbose {
+		fmt.Printf("> optimizeInputs %d:%s\n", t.mexpr.parent, t.mexpr.op.String())
+	}
 	if !t.initialized {
 		t.initCosts(opt)
 	}
@@ -246,7 +212,7 @@ func (t *optimizeInputs) stopEarly(opt *Optimizer) bool {
 	g := opt.ss.groups[t.mexpr.parent]
 	if prune && costSoFar >= g.upperBound {
 		if verbose {
-			println(fmt.Sprintf("\tstop expanding %d:%s because cost so far %e >= %e", t.mexpr.parent, t.mexpr.op.String(), costSoFar, g.upperBound))
+			fmt.Printf("\tstop expanding %d:%s because cost so far %e >= %e\n", t.mexpr.parent, t.mexpr.op.String(), costSoFar, g.upperBound)
 		}
 		return true
 	}
@@ -286,13 +252,13 @@ func (t *optimizeInputs) tryToDeclareWinner(opt *Optimizer) {
 		g.upperBound = costSoFar
 		if verbose {
 			var s strings.Builder
-			s.WriteString(fmt.Sprintf("@ winner in %d\n", t.mexpr.parent))
+			s.WriteString(fmt.Sprintf("\t@ winner in %d\n", t.mexpr.parent))
 			opt.ss.explain(opt.ss.canonical(opt.ss.root), 1, &s)
 			println(s.String())
 		}
 	} else if verbose {
 		var s strings.Builder
-		s.WriteString(fmt.Sprintf("X cost %d:%s [%e] >= cost %d:%s [%e]\n", g.id, t.mexpr.op.String(), costSoFar, g.id, g.winner.plan.op.String(), g.winner.cost))
+		s.WriteString(fmt.Sprintf("\tX cost %d:%s [%e] >= cost %d:%s [%e]\n", g.id, t.mexpr.op.String(), costSoFar, g.id, g.winner.plan.op.String(), g.winner.cost))
 		opt.ss.explain(t.mexpr, 1, &s)
 		println(s.String())
 	}
@@ -315,12 +281,4 @@ func (t *optimizeInputs) costSoFar() Cost {
 		cost += inputCost
 	}
 	return cost
-}
-
-func (t *optimizeInputs) format(ss *sspace) string {
-	return fmt.Sprintf("optimizeInputs %d:%s (%d/%d)", t.mexpr.parent, t.mexpr.op.String(), t.inputNumber, len(t.mexpr.inputs))
-}
-
-func (t *optimizeInputs) explain(ss *sspace) string {
-	return t.format(ss)
 }

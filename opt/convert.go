@@ -238,8 +238,9 @@ func (conv *Converter) convertProject(q *zetasql.ResolvedProjectScanProto) Opera
 func (conv *Converter) convertWith(q *zetasql.ResolvedWithScanProto) OperatorExpr {
 	result := conv.convertAnyResolvedScan(q.Query)
 	for i := len(q.WithEntryList) - 1; i >= 0; i-- {
-		next := conv.convertAnyResolvedScan(q.WithEntryList[i].WithSubquery)
-		result = makeExpr(LogicalWith{}, next, result)
+		with := q.WithEntryList[i]
+		next := conv.convertAnyResolvedScan(with.WithSubquery)
+		result = makeExpr(LogicalWith{*with.WithQueryName}, next, result)
 	}
 	return result
 }

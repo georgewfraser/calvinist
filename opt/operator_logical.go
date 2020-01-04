@@ -98,7 +98,9 @@ type LogicalMarkJoin struct {
 
 // LogicalWith implements with subquery as (_) _
 // The with-subquery is always on the left.
-type LogicalWith struct{}
+type LogicalWith struct {
+	Name string
+}
 
 // LogicalGetWith reads the subquery that was created by LogicalWith.
 type LogicalGetWith struct {
@@ -294,6 +296,7 @@ func (op LogicalMarkJoin) hash(h hash.Hash32) {
 }
 func (op LogicalWith) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
+	h.Write([]byte(op.Name))
 }
 func (op LogicalGetWith) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Type())
@@ -392,8 +395,10 @@ func (op LogicalMarkJoin) equal(that Operator) bool {
 	return false
 }
 func (op LogicalWith) equal(that Operator) bool {
-	_, ok := that.(LogicalWith)
-	return ok
+	if that, ok := that.(LogicalWith); ok {
+		return op.Name == that.Name
+	}
+	return false
 }
 func (op LogicalGetWith) equal(that Operator) bool {
 	if that, ok := that.(LogicalGetWith); ok {
@@ -492,13 +497,23 @@ func (op LogicalMarkJoin) String() string {
 	return s.String()
 }
 func (op LogicalWith) String() string {
-	return reflect.TypeOf(op).Name()
+	var s strings.Builder
+	s.WriteString(reflect.TypeOf(op).Name())
+	s.WriteRune(' ')
+	s.WriteString(op.Name)
+	return s.String()
 }
 func (op LogicalGetWith) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
 	s.WriteRune(' ')
 	s.WriteString(*op.With.WithQueryName)
+	if verbose {
+		for _, c := range op.With.Parent.ColumnList {
+			s.WriteRune(' ')
+			s.WriteString(Column{c}.String())
+		}
+	}
 	return s.String()
 }
 func (op LogicalAggregate) String() string {

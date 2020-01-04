@@ -206,7 +206,7 @@ func (op CreateTempTable) String() string {
 	return "CreateTempTable"
 }
 func (op GetTempTable) String() string {
-	return fmt.Sprint("GetTempTable ", *op.With.WithQueryName)
+	return fmt.Sprintf("GetTempTable %s", argsOnly(op.LogicalGetWith.String()))
 }
 func (op Aggregate) String() string {
 	return fmt.Sprintf("Aggregate %s", argsOnly(op.LogicalAggregate.String()))

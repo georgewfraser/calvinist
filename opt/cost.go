@@ -50,7 +50,7 @@ const defaultCardinality = 100
 func (stats Stats) computeLowerBoundCost(mexpr *multiExpr, g group) Cost {
 	var total Cost
 	// GET operator does not have a CopyOut cost
-	if mexpr.op.Type() != LogicalGetType {
+	if mexpr.op.Type() != LogicalGetType && mexpr.op.Type() != LogicalGetWithType {
 		total += stats.touchCopyCost(g.props)
 	}
 	total += stats.fetchingCost(g.props)
@@ -70,12 +70,20 @@ func (stats Stats) columnUniqueCardinality(column *zetasql.ResolvedColumnProto) 
 	if fromColumn != 0 {
 		return fromColumn
 	}
-	return stats.TableCardinality[*column.TableName]
+	fromTable := stats.TableCardinality[*column.TableName]
+	if fromTable != 0 {
+		return fromTable
+	}
+	return defaultCardinality
 }
 
 func (stats Stats) touchCopyCost(cost logicalProps) Cost {
 	var total, min, max int64 = cost.cardinality, math.MaxInt64, 0
+	// TODO this should be based on the query size, not the table size
 	tableMaxCuCard := stats.tableMaxCuCards(cost.schema)
+	if len(tableMaxCuCard) == 0 {
+		return Cost(0)
+	}
 	for _, card := range tableMaxCuCard {
 		if card < min {
 			min = card
@@ -103,7 +111,7 @@ func (stats Stats) fetchingCost(cost logicalProps) Cost {
 func (stats Stats) tableMaxCuCards(scope Scope) map[string]int64 {
 	max := make(map[string]int64)
 	for _, c := range scope {
-		if stats.columnUniqueCardinality(c) > max[*c.TableName] {
+		if stats.columnUniqueCardinality(c) >= max[*c.TableName] {
 			max[*c.TableName] = stats.columnUniqueCardinality(c)
 		}
 	}

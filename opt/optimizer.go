@@ -46,9 +46,6 @@ func (opt *Optimizer) Optimize(expr OperatorExpr, stats Stats) (OperatorExpr, Co
 	steps := 0
 	for len(opt.tasks) > 0 {
 		next := opt.popTask()
-		if verbose {
-			println("!", next.explain(&opt.ss))
-		}
 		next.perform(opt)
 		steps++
 		if steps > opt.maxSteps {
@@ -65,9 +62,6 @@ func (opt *Optimizer) Optimize(expr OperatorExpr, stats Stats) (OperatorExpr, Co
 }
 
 func (opt *Optimizer) pushTask(t task) {
-	if verbose {
-		println("<", t.format(&opt.ss))
-	}
 	opt.tasks = append(opt.tasks, t)
 }
 
