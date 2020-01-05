@@ -49,6 +49,7 @@ func TestSimpleLocking(t *testing.T) {
 	}
 
 	// Txn 1 releases lock.  Txn 2 is granted write lock.
+	releaseRemoteReadLocks(lm, x1)
 	lm.Release(x1)
 	if lm.Status(a) != Write {
 		t.Fatal(lm.Status(a))
@@ -58,6 +59,7 @@ func TestSimpleLocking(t *testing.T) {
 	}
 
 	// Txn 2 releases lock.  Txn 3 is granted read lock.
+	releaseRemoteReadLocks(lm, x2)
 	lm.Release(x2)
 	if lm.Status(a) != Read {
 		t.Fatal(lm.Status(a))
@@ -101,5 +103,19 @@ func TestOutOfOrderLocking(t *testing.T) {
 	}
 	if !reflect.DeepEqual(lm.ready, []*txns.Txn{x1, x3, x4}) {
 		t.Fatal(lm.ready)
+	}
+}
+
+func releaseRemoteReadLocks(lm *Manager, x *txns.Txn) {
+	remoteReads := x.ActiveParticipants()
+	for _, k := range x.ReadSet {
+		for i := 0; i < remoteReads; i++ {
+			lm.ReleaseReadLock(k, x.Number)
+		}
+	}
+	for _, k := range x.ReadWriteSet {
+		for i := 0; i < remoteReads; i++ {
+			lm.ReleaseReadLock(k, x.Number)
+		}
 	}
 }

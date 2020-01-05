@@ -22,7 +22,7 @@ func TestTable(t *testing.T) {
 	if len(table.get(a)) != 2 {
 		t.Fatal(table.get(a))
 	}
-	table.remove(a, x1)
+	table.remove(a, x1.Number)
 	if table.status(a) != Write {
 		t.Fatal(table.status(a))
 	}

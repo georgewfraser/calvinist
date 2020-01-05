@@ -3,6 +3,7 @@ package sched
 import (
 	"net/rpc"
 	"sort"
+	"time"
 
 	"github.com/georgewfraser/calvinist/globals"
 	"github.com/georgewfraser/calvinist/locks"
@@ -18,7 +19,18 @@ type Scheduler struct {
 	local      store.Storage
 	partitions [globals.P]*rpc.Client
 	todo       chan *txns.Txn
+	done       chan completed
 	locks      *locks.Manager
+	// started tracks the newest transaction that has acquired its locks and started executing.
+	// It has a single writer, Execute(), and multiple readers Finish(x, aborted).
+	// We use started to ensure that we don't perform remote reads until the remote partition
+	// has acquired read locks and starting executing the transaction.
+	started int64
+}
+
+type completed struct {
+	x       int64
+	aborted bool
 }
 
 // NewScheduler creates a new scheduler.
@@ -28,8 +40,10 @@ func NewScheduler(partition int, since int64, local store.Storage, partitions [g
 	s.local = local
 	s.partitions = partitions
 	s.todo = make(chan *txns.Txn, globals.C)
+	s.done = make(chan completed, globals.C)
 	s.locks = locks.NewManager(partition)
 	go s.readBatches(since)
+	go s.acquireLocks()
 	return s
 }
 
@@ -45,6 +59,7 @@ func (s Scheduler) readBatches(since int64) {
 		for _, x := range batch {
 			s.todo <- x
 		}
+		since = until
 	}
 }
 
@@ -55,17 +70,23 @@ func (s Scheduler) readRemoteBatch(since, until int64, i int) []*txns.Txn {
 	return part
 }
 
-// Execute the next transaction.
-func (s Scheduler) Execute() (x int64, aborted chan bool) {
-	next := <-s.todo
-	s.locks.Lock(next)
-	reply := make(chan bool)
-	go s.Finish(next, reply)
-	return next.Number, reply
+func (s Scheduler) acquireLocks() {
+	for {
+		x := <-s.todo
+		s.locks.Lock(x)
+		s.started = x.Number
+		go s.Finish(x)
+	}
+}
+
+// Next blocks until it can return the next completed transaction.
+func (s Scheduler) Next() (x int64, aborted bool) {
+	next := <-s.done
+	return next.x, next.aborted
 }
 
 // Finish a transaction started by Execute.
-func (s Scheduler) Finish(x *txns.Txn, aborted chan bool) {
+func (s Scheduler) Finish(x *txns.Txn) {
 	receive := s.fetchRemoteReads(x)
 	reads := s.collectRemoteReads(x, receive)
 	writes, abort := x.Execute(snapshot(reads))
@@ -73,7 +94,7 @@ func (s Scheduler) Finish(x *txns.Txn, aborted chan bool) {
 		s.flushLocalWrites(writes)
 	}
 	s.locks.Release(x)
-	aborted <- abort
+	s.done <- completed{x.Number, abort}
 }
 
 func (s Scheduler) fetchRemoteReads(x *txns.Txn) chan txns.Row {
@@ -98,8 +119,12 @@ type ReadArgs struct {
 // Get a key at a specific transaction from a remote scehduler.
 // For simplicity, we use the same mechanism for local reads as well.
 func (s Scheduler) Get(read ReadArgs, reply *txns.Row) error {
+	// Wait until the requested transaction has acquired read locks.
+	for s.started < read.X {
+		time.Sleep(time.Duration(read.X - s.started))
+	}
 	s.local.Get(read.K, reply)
-	// TODO this could read older or newer versions if one partition is ahead of another
+	s.locks.ReleaseReadLock(read.K, read.X)
 	return nil
 }
 

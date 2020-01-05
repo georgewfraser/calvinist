@@ -43,54 +43,97 @@ func (m *Manager) Lock(x *txns.Txn) bool {
 	return notAcquired == 0
 }
 
-func (m *Manager) acquireWriteLocks(x *txns.Txn) int {
-	notAcquired := 0
-	for _, key := range x.WriteSet {
-		if key.Partition() == m.partition {
-			if m.locks.status(key) != Unlocked {
-				notAcquired++
-			}
-			m.locks.add(key, x, Write)
-		}
-	}
-	return notAcquired
-}
-
 func (m *Manager) acquireReadLocks(x *txns.Txn) int {
 	notAcquired := 0
-	for _, key := range x.ReadSet {
-		if key.Partition() == m.partition {
-			requests := m.locks.get(key)
-			if containsWrite(requests) {
-				notAcquired++
-			}
-			m.locks.add(key, x, Read)
+	remoteReads := x.ActiveParticipants()
+	for _, k := range x.ReadSet {
+		// Acquire 1 read lock which will be held until the end of the transaction, plus 1 read lock for every remote read.
+		// Every time a remote partition completes a read, it releases 1 read lock.
+		// When the transaction finishes, it will release the final read lock.
+		notAcquired += m.acquireReadLock(k, x, remoteReads+1)
+	}
+	for _, k := range x.ReadWriteSet {
+		// Acquire 1 read lock for every remote read.
+		// Every time a remote partition completes a read, it releases 1 read lock.
+		// Once all the read locks have been released, the transaction will acquire a write lock and begin executing.
+		// When the transaction finishes, it will release the write lock.
+		notAcquired += m.acquireReadLock(k, x, remoteReads)
+	}
+	return notAcquired
+}
+
+func (m *Manager) acquireReadLock(k txns.Key, x *txns.Txn, n int) int {
+	notAcquired := 0
+	if k.Partition() == m.partition {
+		requests := m.locks.get(k)
+		if containsWrite(requests) {
+			notAcquired++
+		}
+		for i := 0; i < n; i++ {
+			m.locks.add(k, x, Read)
 		}
 	}
 	return notAcquired
 }
 
-// Release all locks held by a transaction.
+func (m *Manager) acquireWriteLocks(x *txns.Txn) int {
+	notAcquired := 0
+	for _, k := range x.ReadWriteSet {
+		// Acquire 1 write lock for every key in the write set.
+		// The transaction will initially be blocked by its own read locks until all remote reads are served.
+		// Then, the write lock will be held until the transaction is complete.
+		notAcquired += m.acquireWriteLock(k, x)
+	}
+	for _, k := range x.WriteSet {
+		// Acquire 1 write lock for every key in the write set.
+		notAcquired += m.acquireWriteLock(k, x)
+	}
+	return notAcquired
+}
+
+func (m *Manager) acquireWriteLock(k txns.Key, x *txns.Txn) int {
+	notAcquired := 0
+	if k.Partition() == m.partition {
+		if m.locks.status(k) != Unlocked {
+			notAcquired++
+		}
+		m.locks.add(k, x, Write)
+	}
+	return notAcquired
+}
+
+// ReleaseReadLock releases a read lock held by a remote partition for the purpose of serving remote reads.
+// For simplicity, we use the same mechanism for serving local reads.
+func (m *Manager) ReleaseReadLock(k txns.Key, x int64) {
+	m.latch.Lock()
+	defer m.latch.Unlock()
+	m.releaseKey(x, k)
+}
+
+// Release releases all locks held by the local partition for the purpose of isolation.
 func (m *Manager) Release(x *txns.Txn) {
 	m.latch.Lock()
 	defer m.latch.Unlock()
-	for _, key := range x.ReadSet {
-		m.releaseKey(key, x)
+	for _, k := range x.ReadSet {
+		m.releaseKey(x.Number, k)
 	}
-	for _, key := range x.WriteSet {
-		m.releaseKey(key, x)
+	for _, k := range x.ReadWriteSet {
+		m.releaseKey(x.Number, k)
+	}
+	for _, k := range x.WriteSet {
+		m.releaseKey(x.Number, k)
 	}
 }
 
-func (m *Manager) releaseKey(key txns.Key, x *txns.Txn) {
-	if key.Partition() != m.partition {
+func (m *Manager) releaseKey(x int64, k txns.Key) {
+	if k.Partition() != m.partition {
 		return
 	}
-	requests := m.locks.get(key)
+	requests := m.locks.get(k)
 	firstRequest := true
 	firstWriteRequest := true
 	i := 0
-	for requests[i].x.Number != x.Number {
+	for requests[i].x.Number != x {
 		firstRequest = false
 		if requests[i].mode == Write {
 			firstWriteRequest = false
@@ -98,7 +141,7 @@ func (m *Manager) releaseKey(key txns.Key, x *txns.Txn) {
 		i++
 	}
 	m.releaseLock(requests[i:], firstRequest, firstWriteRequest)
-	m.locks.remove(key, x)
+	m.locks.remove(k, x)
 }
 
 func (m *Manager) releaseLock(target []*request, firstRequest, firstWriteRequest bool) {

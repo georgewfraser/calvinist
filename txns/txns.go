@@ -6,7 +6,6 @@ import (
 	"errors"
 	"hash/crc32"
 	"io"
-	"sort"
 	"strings"
 )
 
@@ -14,13 +13,10 @@ const MaxTransactionSize = 65535
 
 // Txn represents a deterministic transaction that can be executed against a key-value store.
 type Txn struct {
-	Number     int64
-	Contents   string
-	IsAnalyzed bool
-	// ReadSet contains all the keys that we expect this transaction to read, not including any keys in WriteSet.
-	ReadSet []Key
-	// WriteSet contains all the keys that we expect this transaction to write.
-	WriteSet []Key
+	Number                          int64
+	Contents                        string
+	IsAnalyzed                      bool
+	ReadSet, WriteSet, ReadWriteSet []Key
 }
 
 // Reader allows an executing transaction to get values from a key-value store.
@@ -36,35 +32,37 @@ func (x *Txn) Analyze(store Reader) {
 	if err != nil {
 		panic(err)
 	}
-	x.ReadSet = keys(mock.Reads)
-	x.WriteSet = keys(mock.Writes)
+	reads, writes := make(map[string]bool), make(map[string]bool)
+	for _, k := range mock.Reads {
+		reads[k] = true
+	}
+	for _, k := range mock.Writes {
+		writes[k] = true
+	}
+	for _, k := range mock.Reads {
+		if writes[k] {
+			x.ReadWriteSet = append(x.ReadWriteSet, Key{1, []byte(k)})
+		} else {
+			x.ReadSet = append(x.ReadSet, Key{1, []byte(k)})
+		}
+	}
+	for _, k := range mock.Writes {
+		if !reads[k] {
+			x.WriteSet = append(x.WriteSet, Key{1, []byte(k)})
+		}
+	}
 	x.IsAnalyzed = true
 }
 
-func keys(ss []string) []Key {
-	var ks []Key
-	for _, s := range ss {
-		var k Key
-		k.Table = 1
-		k.Key = []byte(s)
-		ks = append(ks, k)
-	}
-	return ks
-}
-
-func (x *Txn) ActiveParticipants() []int {
+func (x *Txn) ActiveParticipants() int {
 	set := make(map[int]bool)
+	for _, k := range x.ReadWriteSet {
+		set[k.Partition()] = true
+	}
 	for _, k := range x.WriteSet {
 		set[k.Partition()] = true
 	}
-	list := make([]int, len(set))
-	i := 0
-	for p := range set {
-		list[i] = p
-		i++
-	}
-	sort.Ints(list)
-	return list
+	return len(set)
 }
 
 // Execute runs a transaction against a key-value store.
@@ -75,9 +73,15 @@ func (x *Txn) Execute(store Reader) ([]Row, bool) {
 	for _, k := range x.ReadSet {
 		store.Get(k)
 	}
-	writes := make([]Row, len(x.WriteSet))
+	for _, k := range x.ReadWriteSet {
+		store.Get(k)
+	}
+	writes := make([]Row, len(x.WriteSet)+len(x.ReadWriteSet))
 	for i, k := range x.WriteSet {
 		writes[i] = Row{k, []byte("X")}
+	}
+	for i, k := range x.ReadWriteSet {
+		writes[len(x.WriteSet)+i] = Row{k, []byte("X")}
 	}
 	return writes, false
 }

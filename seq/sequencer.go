@@ -73,6 +73,11 @@ func filterWritesPartition(xs []*txns.Txn, partition int) []*txns.Txn {
 }
 
 func writesPartition(x *txns.Txn, partition int) bool {
+	for _, key := range x.ReadWriteSet {
+		if key.Partition() == partition {
+			return true
+		}
+	}
 	for _, key := range x.WriteSet {
 		if key.Partition() == partition {
 			return true

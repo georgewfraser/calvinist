@@ -22,8 +22,8 @@ type request struct {
 	x    *txns.Txn
 }
 
-func (r *request) contains(key txns.Key, x *txns.Txn) bool {
-	return r.key.Equal(key) && r.x.Number == x.Number
+func (r *request) contains(key txns.Key, x int64) bool {
+	return r.key.Equal(key) && r.x.Number == x
 }
 
 type lockTable [tableSize]*request
@@ -42,7 +42,7 @@ func (t *lockTable) get(key txns.Key) []*request {
 	return t[i:j]
 }
 
-func (t *lockTable) remove(key txns.Key, x *txns.Txn) {
+func (t *lockTable) remove(key txns.Key, x int64) {
 	// Find slot we want to remove
 	i := key.Hash() % tableSize
 	for t[i] != nil && !t[i].contains(key, x) {

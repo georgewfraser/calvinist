@@ -42,11 +42,11 @@ func TestScheduler(t *testing.T) {
 	partitions[test.Key.Partition()].storage.Put(test)
 	x := txns.MockTxn("a", "a")
 	partitions[0].sequencer.Submit(x)
-	next, abort := partitions[0].scheduler.Execute()
+	next, abort := partitions[0].scheduler.Next()
 	if next != x.Number {
 		t.Error(x, next)
 	}
-	if <-abort {
+	if abort {
 		t.Error("aborted")
 	}
 	var read txns.Row
