@@ -6,5 +6,5 @@ const DefaultPort = 1588
 // P is the number of partitions in the cluster.
 const P = 4
 
-// Concurrency is the number of concurrent transactions executing per partition.
-const Concurrency = 100
+// C is the number of concurrent transactions executing per partition.
+const C = 100

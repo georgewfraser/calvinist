@@ -78,6 +78,7 @@ func (xs *Log) Scan(since, until int64) []*txns.Txn {
 			panic(err)
 		}
 		scanFile(file, since, until, &page)
+		file.Close()
 	}
 	return page
 }

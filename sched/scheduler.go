@@ -27,7 +27,7 @@ func NewScheduler(partition int, since int64, local store.Storage, partitions [g
 	s.partition = partition
 	s.local = local
 	s.partitions = partitions
-	s.todo = make(chan *txns.Txn, globals.Concurrency)
+	s.todo = make(chan *txns.Txn, globals.C)
 	s.locks = locks.NewManager(partition)
 	go s.readBatches(since)
 	return s
@@ -55,43 +55,62 @@ func (s Scheduler) readRemoteBatch(since, until int64, i int) []*txns.Txn {
 	return part
 }
 
-// Execute the next transaction. This method is not thread-safe! It should be called repeatedly by a single thread per node.
-func (s Scheduler) Execute() {
-	x := <-s.todo
-	s.locks.Lock(x)
-	// TODO read needs to block until locks for x have been acquired
-	receive := s.requestRemoteReads(x)
-	rows := s.collectRemoteReads(receive, len(x.ReadSet))
-	writes, abort := x.Execute(snapshot(rows))
+// Execute the next transaction.
+func (s Scheduler) Execute() (x int64, aborted chan bool) {
+	next := <-s.todo
+	s.locks.Lock(next)
+	reply := make(chan bool)
+	go s.Finish(next, reply)
+	return next.Number, reply
+}
+
+// Finish a transaction started by Execute.
+func (s Scheduler) Finish(x *txns.Txn, aborted chan bool) {
+	receive := s.fetchRemoteReads(x)
+	reads := s.collectRemoteReads(x, receive)
+	writes, abort := x.Execute(snapshot(reads))
 	if !abort {
 		s.flushLocalWrites(writes)
 	}
 	s.locks.Release(x)
+	aborted <- abort
 }
 
-func (s Scheduler) requestRemoteReads(x *txns.Txn) chan txns.Row {
+func (s Scheduler) fetchRemoteReads(x *txns.Txn) chan txns.Row {
 	receive := make(chan txns.Row)
 	for _, k := range x.ReadSet {
-		go s.fetchRemoteRead(k, receive)
+		go s.fetchRemoteRead(x, k, receive)
 	}
 	return receive
 }
 
-func (s Scheduler) fetchRemoteRead(k txns.Key, receive chan txns.Row) {
-	var reply txns.Row
-	s.partitions[k.Partition()].Call("Storage.Read", k, &reply)
-	receive <- reply
+func (s Scheduler) fetchRemoteRead(x *txns.Txn, k txns.Key, receive chan txns.Row) {
+	var row txns.Row
+	s.partitions[k.Partition()].Call("Scheduler.Get", ReadArgs{x.Number, k}, &row)
+	receive <- row
 }
 
-func (s Scheduler) collectRemoteReads(receive chan txns.Row, n int) []txns.Row {
-	rows := make([]txns.Row, n)
-	for i := 0; i < n; i++ {
-		rows[i] = <-receive
+type ReadArgs struct {
+	X int64
+	K txns.Key
+}
+
+// Get a key at a specific transaction from a remote scehduler.
+// For simplicity, we use the same mechanism for local reads as well.
+func (s Scheduler) Get(read ReadArgs, reply *txns.Row) error {
+	s.local.Get(read.K, reply)
+	// TODO this could read older or newer versions if one partition is ahead of another
+	return nil
+}
+
+func (s Scheduler) collectRemoteReads(x *txns.Txn, receive chan txns.Row) []txns.Row {
+	reads := make([]txns.Row, len(x.ReadSet))
+	for i := range x.ReadSet {
+		reads[i] = <-receive
 	}
-	return rows
+	return reads
 }
 
-// TODO we don't need to buffer reads and writes under pessimistic concurrency control, we can just directly
 func (s Scheduler) flushLocalWrites(writes []txns.Row) {
 	for _, row := range writes {
 		if row.Key.Partition() == s.partition {

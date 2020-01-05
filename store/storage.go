@@ -53,7 +53,7 @@ var writeAsync = pebble.WriteOptions{
 
 // Put a row in the DB, overwriting any existing row with the same key.
 func (s Storage) Put(row txns.Row) {
-	err := s.db.Set(row.Key.Encode(), row.Value.Encode(), &writeAsync)
+	err := s.db.Set(row.Key.Encode(), row.Value, &writeAsync)
 	if err != nil {
 		panic(err)
 	}
@@ -72,7 +72,7 @@ func (s Storage) Get(key txns.Key, reply *txns.Row) error {
 	// Decode bytes
 	var row txns.Row
 	row.Key = key
-	row.Value = txns.DecodeValue(bytes)
+	row.Value = bytes
 	*reply = row
 	return nil
 }
@@ -95,7 +95,7 @@ func (s Storage) Scan(args ScanArgs, reply *[]txns.Row) error {
 	var rows []txns.Row
 	for iter.First(); iter.Valid(); iter.Next() {
 		key := txns.DecodeKey(iter.Key())
-		value := txns.DecodeValue(iter.Value())
+		value := iter.Value()
 		rows = append(rows, txns.Row{
 			Key:   key,
 			Value: value,

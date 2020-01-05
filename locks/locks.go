@@ -1,13 +1,16 @@
 package locks
 
 import (
+	"sync"
+
 	"github.com/georgewfraser/calvinist/txns"
 )
 
 // Manager tracks all the locks on a single partition.
 type Manager struct {
 	partition int
-	locks     *lockTable
+	latch     sync.Mutex
+	locks     lockTable
 	ready     []*txns.Txn
 	waiting   map[int64]int
 }
@@ -16,18 +19,21 @@ type Manager struct {
 func NewManager(partition int) *Manager {
 	var manager Manager
 	manager.partition = partition
-	manager.locks = new(lockTable)
 	manager.waiting = make(map[int64]int)
 	return &manager
 }
 
 // Status tells us what lock is currently held on key.
 func (m *Manager) Status(key txns.Key) Mode {
+	m.latch.Lock()
+	defer m.latch.Unlock()
 	return m.locks.status(key)
 }
 
 // Lock all keys associated with a transaction before we run it.
 func (m *Manager) Lock(x *txns.Txn) bool {
+	m.latch.Lock()
+	defer m.latch.Unlock()
 	notAcquired := m.acquireReadLocks(x) + m.acquireWriteLocks(x)
 	if notAcquired > 0 {
 		m.waiting[x.Number] = notAcquired
@@ -66,6 +72,8 @@ func (m *Manager) acquireReadLocks(x *txns.Txn) int {
 
 // Release all locks held by a transaction.
 func (m *Manager) Release(x *txns.Txn) {
+	m.latch.Lock()
+	defer m.latch.Unlock()
 	for _, key := range x.ReadSet {
 		m.releaseKey(key, x)
 	}

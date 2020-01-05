@@ -1,5 +1,5 @@
 {
-    "go.testTimeout": "15s",
+    "go.testTimeout": "5s",
     "go.testFlags": ["-v"],
     "go.lintFlags": [
         "--exclude='should have comment'",

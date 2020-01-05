@@ -46,12 +46,12 @@ func TestScan(t *testing.T) {
 	var rowA txns.Row
 	rowA.Key.Table = 1
 	rowA.Key.Key = a
-	rowA.Value.Value = A
+	rowA.Value = A
 	db.Put(rowA)
 	var rowB txns.Row
 	rowB.Key.Table = 1
 	rowB.Key.Key = b
-	rowB.Value.Value = B
+	rowB.Value = B
 	db.Put(rowB)
 	var scan []txns.Row
 	db.Scan(ScanArgs{rowA.Key, rowB.Key}, &scan)
@@ -68,7 +68,7 @@ func TestWriteRead(t *testing.T) {
 	var foo txns.Row
 	foo.Key.Table = 1
 	foo.Key.Key = []byte("foo")
-	foo.Value.Value = []byte("bar")
+	foo.Value = []byte("bar")
 	db.Put(foo)
 	var get txns.Row
 	db.Get(foo.Key, &get)
@@ -78,7 +78,7 @@ func TestWriteRead(t *testing.T) {
 	var Foo txns.Row
 	Foo.Key.Table = 1
 	Foo.Key.Key = []byte("Foo")
-	Foo.Value.Value = []byte("Bar")
+	Foo.Value = []byte("Bar")
 	db.Put(Foo)
 	if bytes.Compare(Foo.Key.Encode(), foo.Key.Encode()) >= 0 {
 		panic("out of order")

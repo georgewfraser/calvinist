@@ -16,18 +16,6 @@ func TestEncodeDecodeKey(t *testing.T) {
 	}
 }
 
-func TestEncodeDecodeValue(t *testing.T) {
-	before := Value{
-		SharedLocks:    1,
-		ExclusiveLocks: 2,
-		Value:          []byte("foo"),
-	}
-	after := DecodeValue(before.Encode())
-	if !reflect.DeepEqual(before, after) {
-		t.Errorf("%v", after)
-	}
-}
-
 func TestString(t *testing.T) {
 	key := Key{
 		Table: 1,
@@ -36,11 +24,7 @@ func TestString(t *testing.T) {
 	if key.String() != "1.foo" {
 		t.Error(key.String())
 	}
-	value := Value{
-		SharedLocks:    1,
-		ExclusiveLocks: 2,
-		Value:          []byte("foo"),
-	}
+	value := Value([]byte("foo"))
 	if value.String() != "foo" {
 		t.Error(value.String())
 	}

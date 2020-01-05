@@ -56,7 +56,7 @@ func generateFakeData(storage [globals.P]Storage) []txns.Row {
 	for i := range rows {
 		var row txns.Row
 		row.Key = key(i)
-		row.Value.Value = []byte(string('A' + i))
+		row.Value = []byte(string('A' + i))
 		rows[i] = row
 		p := row.Partition()
 		storage[p].Put(row)

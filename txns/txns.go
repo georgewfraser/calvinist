@@ -6,6 +6,7 @@ import (
 	"errors"
 	"hash/crc32"
 	"io"
+	"sort"
 	"strings"
 )
 
@@ -51,16 +52,34 @@ func keys(ss []string) []Key {
 	return ks
 }
 
+func (x *Txn) ActiveParticipants() []int {
+	set := make(map[int]bool)
+	for _, k := range x.WriteSet {
+		set[k.Partition()] = true
+	}
+	list := make([]int, len(set))
+	i := 0
+	for p := range set {
+		list[i] = p
+		i++
+	}
+	sort.Ints(list)
+	return list
+}
+
 // Execute runs a transaction against a key-value store.
 func (x *Txn) Execute(store Reader) ([]Row, bool) {
 	if !x.IsAnalyzed {
 		panic("transaction has not been analyzed")
 	}
-	var writes [1]Row
-	writes[0].Key.Table = 1
-	writes[0].Key.Key = []byte(x.Contents)
-	writes[0].Value.Value = []byte("X")
-	return writes[:], false
+	for _, k := range x.ReadSet {
+		store.Get(k)
+	}
+	writes := make([]Row, len(x.WriteSet))
+	for i, k := range x.WriteSet {
+		writes[i] = Row{k, []byte("X")}
+	}
+	return writes, false
 }
 
 const headerSize = 8 + 2

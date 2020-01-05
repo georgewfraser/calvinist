@@ -27,6 +27,7 @@ func mockServers() (partitions [globals.P]testNode, cleanup func()) {
 		partitions[i].scheduler = NewScheduler(i, 0, partitions[i].storage, clients)
 		servers[i].Register(partitions[i].storage)
 		servers[i].Register(partitions[i].sequencer)
+		servers[i].Register(partitions[i].scheduler)
 	}
 	return
 }
@@ -34,7 +35,23 @@ func mockServers() (partitions [globals.P]testNode, cleanup func()) {
 func TestScheduler(t *testing.T) {
 	partitions, cleanup := mockServers()
 	defer cleanup()
-	x := txns.Write0a()
+	var test txns.Row
+	test.Key.Table = 1
+	test.Key.Key = []byte("a")
+	test.Value = []byte("x")
+	partitions[test.Key.Partition()].storage.Put(test)
+	x := txns.MockTxn("a", "a")
 	partitions[0].sequencer.Submit(x)
-	partitions[0].scheduler.Execute()
+	next, abort := partitions[0].scheduler.Execute()
+	if next != x.Number {
+		t.Error(x, next)
+	}
+	if <-abort {
+		t.Error("aborted")
+	}
+	var read txns.Row
+	partitions[test.Key.Partition()].storage.Get(test.Key, &read)
+	if read.Value.String() != "X" {
+		t.Error(read.Value.String())
+	}
 }

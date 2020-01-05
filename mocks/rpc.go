@@ -16,6 +16,8 @@ const SeqPort = globals.DefaultPort + 200
 const StorePort = globals.DefaultPort + 300
 
 func Servers(startPort int) (servers [globals.P]*rpc.Server, clients [globals.P]*rpc.Client, cleanup func()) {
+	os.RemoveAll(RocksDir)
+	os.RemoveAll(LogDir)
 	var listeners [globals.P]net.Listener
 	for i := 0; i < globals.P; i++ {
 		port := startPort + i

@@ -16,17 +16,13 @@ type Key struct {
 	Key   []byte
 }
 
-// Value holds the value of a single row, plus the locks.
-type Value struct {
-	SharedLocks, ExclusiveLocks uint16
-	Value                       []byte
-}
-
 // Row contains one version of a row in a key-value store.
 type Row struct {
 	Key
 	Value
 }
+
+type Value []byte
 
 // NotFound indicates there is no row matching the requested key.
 var NotFound Row
@@ -73,15 +69,6 @@ func (k Key) String() string {
 	return fmt.Sprintf("%d.%s", k.Table, pebble.DefaultComparer.Format(k.Key))
 }
 
-// Encode a value as bytes.
-func (v Value) Encode() []byte {
-	var buf bytes.Buffer
-	binary.Write(&buf, binary.LittleEndian, v.SharedLocks)
-	binary.Write(&buf, binary.LittleEndian, v.ExclusiveLocks)
-	binary.Write(&buf, binary.LittleEndian, v.Value)
-	return buf.Bytes()
-}
-
 // Equal reports if two keys are equal.
 func (k Key) Equal(l Key) bool {
 	return k.Table == l.Table && bytes.Equal(k.Key, l.Key)
@@ -101,18 +88,9 @@ func (k Key) Between(since, until Key) bool {
 	return since.Compare(k) <= 0 && k.Compare(until) < 0
 }
 
-// DecodeValue is the inverse of Value.Encode()
-func DecodeValue(bs []byte) Value {
-	return Value{
-		SharedLocks:    binary.LittleEndian.Uint16(bs[:2]),
-		ExclusiveLocks: binary.LittleEndian.Uint16(bs[2:4]),
-		Value:          copyBytes(bs[4:]),
-	}
-}
-
 // String representation of value.
 func (v Value) String() string {
-	return fmt.Sprintf("%s", pebble.DefaultComparer.Format(v.Value))
+	return fmt.Sprintf("%s", pebble.DefaultComparer.Format(v))
 }
 
 // String representation of row.

@@ -4,10 +4,12 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/georgewfraser/calvinist/globals"
 )
 
 func x(slot int, ticks int64) int64 {
-	ns := ticks*MaxSlots + int64(slot)
+	ns := ticks*globals.P + int64(slot)
 	return floor(ns, slot)
 }
 
@@ -70,7 +72,7 @@ func TestDuration(t *testing.T) {
 	since := x(1, 1)
 	until := x(10, 2)
 	ns := until - since
-	if ns != MaxSlots+10-1 {
+	if ns != globals.P+10-1 {
 		t.Error("(1, 100) until (10, 200) was", ns)
 	}
 }
