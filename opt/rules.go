@@ -48,6 +48,8 @@ const (
 	ruleLogicalInsertToInsert
 	ruleLogicalUpdateToUpdate
 	ruleLogicalDeleteToDelete
+	ruleLogicalDMLToExecuteDML
+	ruleLogicalDMLToCreateTableAs
 )
 
 var allRulesList = []rule{
@@ -87,6 +89,8 @@ var allRulesList = []rule{
 	ruleLogicalInsertToInsert,
 	ruleLogicalUpdateToUpdate,
 	ruleLogicalDeleteToDelete,
+	ruleLogicalDMLToExecuteDML,
+	ruleLogicalDMLToCreateTableAs,
 }
 
 func makeRuleMask(rs ...rule) ruleMask {
@@ -137,6 +141,8 @@ var implementationRules = makeRuleMask(
 	ruleLogicalInsertToInsert,
 	ruleLogicalUpdateToUpdate,
 	ruleLogicalDeleteToDelete,
+	ruleLogicalDMLToExecuteDML,
+	ruleLogicalDMLToCreateTableAs,
 )
 
 var allRules = rewriteRules | implementationRules
@@ -218,6 +224,10 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalUpdateType, makePattern(LeafType))
 	case ruleLogicalDeleteToDelete:
 		return makePattern(LogicalDeleteType, makePattern(LeafType))
+	case ruleLogicalDMLToExecuteDML:
+		return makePattern(LogicalDMLType)
+	case ruleLogicalDMLToCreateTableAs:
+		return makePattern(LogicalDMLType, makePattern(LeafType))
 	default:
 		panic(r)
 	}
@@ -268,6 +278,9 @@ func (r rule) condition(op OperatorExpr) bool {
 		return left.JoinType == InnerJoinType && middle.JoinType == InnerJoinType
 	case ruleLogicalAggregateToAggregateType:
 		return !containsDistinct(op.Op.(LogicalAggregate))
+	case ruleLogicalDMLToCreateTableAs:
+		_, ok := op.Op.(LogicalDML).Op.(CreateTable)
+		return ok
 	default:
 		return true
 	}
@@ -355,6 +368,10 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return OperatorExpr{Update{op.Op.(LogicalUpdate)}, op.Inputs, nil}, true
 	case ruleLogicalDeleteToDelete:
 		return OperatorExpr{Delete{op.Op.(LogicalDelete)}, op.Inputs, nil}, true
+	case ruleLogicalDMLToExecuteDML:
+		return OperatorExpr{ExecuteDML{op.Op.(LogicalDML).Op}, nil, nil}, true
+	case ruleLogicalDMLToCreateTableAs:
+		return OperatorExpr{CreateTableAs{op.Op.(LogicalDML).Op.(CreateTable)}, op.Inputs, nil}, true
 	default:
 		panic(r)
 	}
@@ -684,6 +701,9 @@ func canInlineAll(bottom []Attr) bool {
 	return true
 }
 func canInline(e ScalarExpr) bool {
+	if e == nil {
+		return true
+	}
 	switch e := e.(type) {
 	case Literal, Column:
 		return true
@@ -815,6 +835,10 @@ func (r rule) String() string {
 		return "LogicalUpdateToUpdate"
 	case ruleLogicalDeleteToDelete:
 		return "LogicalDeleteToDelete"
+	case ruleLogicalDMLToExecuteDML:
+		return "LogicalDMLToExecuteDML"
+	case ruleLogicalDMLToCreateTableAs:
+		return "LogicalDMLToCreateTableAs"
 	default:
 		panic(int(r))
 	}

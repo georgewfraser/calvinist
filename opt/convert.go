@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/big"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/georgewfraser/calvinist/zetasql"
@@ -25,6 +26,26 @@ func (conv *converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) Oper
 	case *zetasql.AnyResolvedStatementProto_ResolvedQueryStmtNode:
 		return conv.convertQueryStmt(node.ResolvedQueryStmtNode)
 	case *zetasql.AnyResolvedStatementProto_ResolvedCreateStatementNode:
+		switch node := node.ResolvedCreateStatementNode.Node.(type) {
+		case *zetasql.AnyResolvedCreateStatementProto_ResolvedCreateFunctionStmtNode:
+		case *zetasql.AnyResolvedCreateStatementProto_ResolvedCreateTableFunctionStmtNode:
+		case *zetasql.AnyResolvedCreateStatementProto_ResolvedCreateIndexStmtNode:
+			return conv.convertCreateIndex(node.ResolvedCreateIndexStmtNode)
+		case *zetasql.AnyResolvedCreateStatementProto_ResolvedCreateConstantStmtNode:
+		case *zetasql.AnyResolvedCreateStatementProto_ResolvedCreateTableStmtBaseNode:
+			switch node := node.ResolvedCreateTableStmtBaseNode.Node.(type) {
+			case *zetasql.AnyResolvedCreateTableStmtBaseProto_ResolvedCreateTableAsSelectStmtNode:
+				return conv.convertCreateTableAs(node.ResolvedCreateTableAsSelectStmtNode)
+			case *zetasql.AnyResolvedCreateTableStmtBaseProto_ResolvedCreateExternalTableStmtNode:
+			case *zetasql.AnyResolvedCreateTableStmtBaseProto_ResolvedCreateTableStmtNode:
+				return conv.convertCreateTable(node.ResolvedCreateTableStmtNode)
+			}
+			panic(node.ResolvedCreateTableStmtBaseNode.Node)
+		case *zetasql.AnyResolvedCreateStatementProto_ResolvedCreateModelStmtNode:
+		case *zetasql.AnyResolvedCreateStatementProto_ResolvedCreateViewBaseNode:
+		case *zetasql.AnyResolvedCreateStatementProto_ResolvedCreateProcedureStmtNode:
+		}
+		panic(node.ResolvedCreateStatementNode.Node)
 	case *zetasql.AnyResolvedStatementProto_ResolvedExportDataStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedDefineTableStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedDescribeStmtNode:
@@ -33,6 +54,7 @@ func (conv *converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) Oper
 	case *zetasql.AnyResolvedStatementProto_ResolvedCommitStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedRollbackStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedDropStmtNode:
+		return conv.convertDrop(node.ResolvedDropStmtNode)
 	case *zetasql.AnyResolvedStatementProto_ResolvedInsertStmtNode:
 		return conv.convertInsertStmt(node.ResolvedInsertStmtNode)
 	case *zetasql.AnyResolvedStatementProto_ResolvedDeleteStmtNode:
@@ -42,6 +64,7 @@ func (conv *converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) Oper
 	case *zetasql.AnyResolvedStatementProto_ResolvedGrantOrRevokeStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedAlterTableSetOptionsStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedRenameStmtNode:
+		return conv.convertRename(node.ResolvedRenameStmtNode)
 	case *zetasql.AnyResolvedStatementProto_ResolvedCreateRowAccessPolicyStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedDropRowAccessPolicyStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedDropFunctionStmtNode:
@@ -49,9 +72,19 @@ func (conv *converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) Oper
 	case *zetasql.AnyResolvedStatementProto_ResolvedImportStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedModuleStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedCreateDatabaseStmtNode:
+		return conv.convertCreateDatabase(node.ResolvedCreateDatabaseStmtNode)
 	case *zetasql.AnyResolvedStatementProto_ResolvedAssertStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedMergeStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedAlterObjectStmtNode:
+		switch node := node.ResolvedAlterObjectStmtNode.Node.(type) {
+		case *zetasql.AnyResolvedAlterObjectStmtProto_ResolvedAlterRowAccessPolicyStmtNode:
+		case *zetasql.AnyResolvedAlterObjectStmtProto_ResolvedAlterTableStmtNode:
+			return conv.convertAlterTable(node.ResolvedAlterTableStmtNode)
+		case *zetasql.AnyResolvedAlterObjectStmtProto_ResolvedAlterViewStmtNode:
+		case *zetasql.AnyResolvedAlterObjectStmtProto_ResolvedAlterMaterializedViewStmtNode:
+		case *zetasql.AnyResolvedAlterObjectStmtProto_ResolvedAlterDatabaseStmtNode:
+		}
+		panic(node.ResolvedAlterObjectStmtNode.Node)
 	case *zetasql.AnyResolvedStatementProto_ResolvedSetTransactionStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedDropMaterializedViewStmtNode:
 	case *zetasql.AnyResolvedStatementProto_ResolvedStartBatchStmtNode:
@@ -598,8 +631,172 @@ func (conv *converter) convertUpdateStmt(q *zetasql.ResolvedUpdateStmtProto) Ope
 	return makeExpr(LogicalUpdate{updates}, makeExpr(LogicalProject{projects}, input))
 }
 
+func (conv *converter) convertRename(q *zetasql.ResolvedRenameStmtProto) OperatorExpr {
+	var rename Rename
+	rename.ObjectType = convertObjectType(*q.ObjectType)
+	rename.From = q.OldNamePath
+	rename.To = q.NewNamePath
+	return makeExpr(LogicalDML{rename})
+}
+
 func (conv *converter) convertDeleteStmt(q *zetasql.ResolvedDeleteStmtProto) OperatorExpr {
 	input := conv.convertTableScan(q.TableScan)
 	predicates := conv.convertPredicate(q.WhereExpr, &input)
 	return makeExpr(LogicalDelete{q.TableScan.Table}, makeExpr(LogicalFilter{predicates}, input))
+}
+
+func (conv *converter) convertCreateIndex(q *zetasql.ResolvedCreateIndexStmtProto) OperatorExpr {
+	// TODO fail on unsupported options
+	var index CreateIndex
+	index.Name = q.Parent.NamePath
+	index.Unique = *q.IsUnique
+	for _, item := range q.IndexItemList {
+		var column Index
+		column.Name = *item.ColumnRef.Column.Name
+		column.Descending = *item.Descending
+		index.Columns = append(index.Columns, column)
+	}
+	return makeExpr(LogicalDML{index})
+}
+
+func (conv *converter) convertCreateTableAs(q *zetasql.ResolvedCreateTableAsSelectStmtProto) OperatorExpr {
+	input := conv.convertAnyResolvedScan(q.Query)
+	project := make([]Attr, len(q.OutputColumnList))
+	for i := range q.OutputColumnList {
+		inColumn := q.OutputColumnList[i].Column
+		outColumn := q.Parent.ColumnDefinitionList[i].Column
+		project[i] = Attr{Column{inColumn}, outColumn}
+	}
+	create := conv.convertCreateTableBase(q.Parent)
+	return makeExpr(LogicalDML{create}, makeExpr(LogicalProject{project}, input))
+}
+
+func (conv *converter) convertCreateTable(q *zetasql.ResolvedCreateTableStmtProto) OperatorExpr {
+	return makeExpr(LogicalDML{conv.convertCreateTableBase(q.Parent)})
+}
+
+func (conv *converter) convertCreateTableBase(q *zetasql.ResolvedCreateTableStmtBaseProto) CreateTable {
+	// TODO fail on unsupported options
+	var create CreateTable
+	create.Name = q.Parent.NamePath
+	for _, c := range q.ColumnDefinitionList {
+		create.Columns = append(create.Columns, conv.convertColumnDefinition(c))
+	}
+	if q.PrimaryKey != nil {
+		for _, c := range q.PrimaryKey.ColumnOffsetList {
+			create.PrimaryKey = append(create.PrimaryKey, int(c))
+		}
+	}
+	for _, key := range q.ForeignKeyList {
+		var fk ForeignKeyConstraint
+		fk.Name = *key.ConstraintName
+		fk.Table = *key.ReferencedTable.FullName
+		for _, c := range key.ReferencingColumnOffsetList {
+			fk.From = append(fk.From, int(c))
+		}
+		for _, c := range key.ReferencedColumnOffsetList {
+			fk.To = append(fk.To, int(c))
+		}
+		// TODO fail if enforced, not going to support that for now
+		fk.Enforced = *key.Enforced
+		create.ForeignKeys = append(create.ForeignKeys, fk)
+	}
+	indexOf := func(target *zetasql.ResolvedColumnProto) int {
+		for i, candidate := range q.ColumnDefinitionList {
+			if *candidate.Column.ColumnId == *target.ColumnId {
+				return i
+			}
+		}
+		panic(target)
+	}
+	for _, expr := range q.PartitionByList {
+		// TODO fail if something other than column
+		target := expr.Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode).ResolvedColumnRefNode.Column
+		create.PartitionBy = append(create.PartitionBy, indexOf(target))
+	}
+	for _, expr := range q.ClusterByList {
+		// TODO fail if something other than column
+		target := expr.Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode).ResolvedColumnRefNode.Column
+		create.ClusterBy = append(create.ClusterBy, indexOf(target))
+	}
+	if *q.Parent.CreateMode == zetasql.ResolvedCreateStatementEnums_CREATE_OR_REPLACE {
+		create.ReplaceIfNotExists = true
+	}
+	return create
+}
+
+func (conv *converter) convertColumnDefinition(c *zetasql.ResolvedColumnDefinitionProto) ColumnDefinition {
+	var column ColumnDefinition
+	column.Name = *c.Column.Name
+	column.Type = goType(c.Type)
+	if c.Annotations != nil {
+		column.NotNull = *c.Annotations.NotNull
+	}
+	if c.GeneratedColumnInfo != nil {
+		column.Default = conv.convertExpr(c.GeneratedColumnInfo.Expression, nil)
+	}
+	return column
+}
+
+func (conv *converter) convertDrop(q *zetasql.ResolvedDropStmtProto) OperatorExpr {
+	// TODO fail on unsupported options
+	var drop Drop
+	drop.ObjectType = convertObjectType(*q.ObjectType)
+	drop.Name = q.NamePath
+	drop.DoNothingIfNotExists = *q.IsIfExists
+	return makeExpr(LogicalDML{drop})
+}
+
+func convertObjectType(name string) ObjectType {
+	switch strings.ToLower(name) {
+	case "database":
+		return ObjectTypeDatabase
+	case "table":
+		return ObjectTypeTable
+	case "index":
+		return ObjectTypeIndex
+	case "column":
+		return ObjectTypeColumn
+	default:
+		panic(name)
+	}
+}
+
+func (conv *converter) convertCreateDatabase(q *zetasql.ResolvedCreateDatabaseStmtProto) OperatorExpr {
+	// TODO fail on unsupported options
+	var create CreateDatabase
+	create.Name = q.NamePath
+	return makeExpr(LogicalDML{create})
+}
+
+func (conv *converter) convertAlterTable(q *zetasql.ResolvedAlterTableStmtProto) OperatorExpr {
+	// TODO fail on unsupported options
+	var alter AlterTable
+	alter.Name = q.Parent.NamePath
+	for _, action := range q.Parent.AlterActionList {
+		alter.Actions = append(alter.Actions, conv.alterAction(action))
+	}
+	alter.DoNothingIfNotExists = *q.Parent.IsIfExists
+	return makeExpr(LogicalDML{alter})
+}
+
+func (conv *converter) alterAction(action *zetasql.AnyResolvedAlterActionProto) AlterAction {
+	switch node := action.Node.(type) {
+	case *zetasql.AnyResolvedAlterActionProto_ResolvedSetOptionsActionNode:
+	case *zetasql.AnyResolvedAlterActionProto_ResolvedAddColumnActionNode:
+		var add AddColumn
+		add.Column = conv.convertColumnDefinition(node.ResolvedAddColumnActionNode.ColumnDefinition)
+		add.DoNothingIfNotExists = *node.ResolvedAddColumnActionNode.IsIfNotExists
+		return add
+	case *zetasql.AnyResolvedAlterActionProto_ResolvedDropColumnActionNode:
+		var drop DropColumn
+		drop.Column = *node.ResolvedDropColumnActionNode.ColumnReference.Column.Name
+		drop.DoNothingIfNotExists = *node.ResolvedDropColumnActionNode.IsIfExists
+		return drop
+	case *zetasql.AnyResolvedAlterActionProto_ResolvedGrantToActionNode:
+	case *zetasql.AnyResolvedAlterActionProto_ResolvedFilterUsingActionNode:
+	case *zetasql.AnyResolvedAlterActionProto_ResolvedRevokeFromActionNode:
+	case *zetasql.AnyResolvedAlterActionProto_ResolvedRenameToActionNode:
+	}
+	panic(action.Node)
 }

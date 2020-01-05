@@ -521,6 +521,16 @@ var optTests = []struct {
 								SeqScan (ZetaSQL:$equal customer.account_number 0) customer
 							SeqScan customer`,
 	},
+	{
+		query:  `create table foo (person_id uint64 primary key, store_id uint64)`,
+		expect: `ExecuteDML CreateTable foo (person_id uint64) (store_id uint64) (PrimaryKey 0)`,
+	},
+	{
+		query: `create table foo (person_id uint64 primary key, store_id uint64) as select person_id, store_id from customer`,
+		expect: `CreateTableAs CreateTable foo (person_id uint64) (store_id uint64) (PrimaryKey 0)
+					Project customer.person_id:foo.person_id customer.store_id:foo.store_id
+						SeqScan customer`,
+	},
 }
 
 func TestOptimize(t *testing.T) {

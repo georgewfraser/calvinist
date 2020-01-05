@@ -100,6 +100,16 @@ type Delete struct {
 	LogicalDelete
 }
 
+// ExecuteDML implements LogicalDML except when the DML operation is `create table`.
+type ExecuteDML struct {
+	DML
+}
+
+// CreateTableAs implements LogicalDML when the DML operation is `create table`.
+type CreateTableAs struct {
+	CreateTable
+}
+
 func (TableFreeScan) operatorNode()   {}
 func (SeqScan) operatorNode()         {}
 func (Filter) operatorNode()          {}
@@ -117,6 +127,8 @@ func (SetOperation) operatorNode()    {}
 func (Insert) operatorNode()          {}
 func (Update) operatorNode()          {}
 func (Delete) operatorNode()          {}
+func (ExecuteDML) operatorNode()      {}
+func (CreateTableAs) operatorNode()   {}
 
 func (TableFreeScan) Type() OperatorType   { return TableFreeScanType }
 func (SeqScan) Type() OperatorType         { return SeqScanType }
@@ -135,6 +147,8 @@ func (SetOperation) Type() OperatorType    { return SetOperationType }
 func (Insert) Type() OperatorType          { return InsertType }
 func (Update) Type() OperatorType          { return UpdateType }
 func (Delete) Type() OperatorType          { return DeleteType }
+func (ExecuteDML) Type() OperatorType      { return ExecuteDMLType }
+func (CreateTableAs) Type() OperatorType   { return ExecuteDMLType }
 
 func (op TableFreeScan) String() string {
 	return "TableFreeScan"
@@ -205,6 +219,12 @@ func (op Update) String() string {
 func (op Delete) String() string {
 	return fmt.Sprintf("Delete %s", argsOnly(op.LogicalDelete.String()))
 }
+func (op ExecuteDML) String() string {
+	return fmt.Sprintf("ExecuteDML %s", op.DML.String())
+}
+func (op CreateTableAs) String() string {
+	return fmt.Sprintf("CreateTableAs %s", op.CreateTable.String())
+}
 
 func argsOnly(s string) string {
 	i := strings.IndexRune(s, ' ')
@@ -213,6 +233,8 @@ func argsOnly(s string) string {
 	}
 	return s[i+1:]
 }
+
+// TODO don't these hash functions belong somewhere else?
 
 func hashExprs(ps []ScalarExpr, h hash.Hash32) {
 	for _, p := range ps {

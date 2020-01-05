@@ -171,6 +171,10 @@ type LogicalDelete struct {
 	Table *zetasql.TableRefProto
 }
 
+type LogicalDML struct {
+	Op DML
+}
+
 func (LogicalGet) operatorNode()          {}
 func (LogicalFilter) operatorNode()       {}
 func (LogicalProject) operatorNode()      {}
@@ -186,6 +190,7 @@ func (LogicalSetOperation) operatorNode() {}
 func (LogicalInsert) operatorNode()       {}
 func (LogicalUpdate) operatorNode()       {}
 func (LogicalDelete) operatorNode()       {}
+func (LogicalDML) operatorNode()          {}
 
 func (LogicalGet) Type() OperatorType          { return LogicalGetType }
 func (LogicalFilter) Type() OperatorType       { return LogicalFilterType }
@@ -202,6 +207,7 @@ func (LogicalSetOperation) Type() OperatorType { return LogicalSetOperationType 
 func (LogicalInsert) Type() OperatorType       { return LogicalInsertType }
 func (LogicalUpdate) Type() OperatorType       { return LogicalUpdateType }
 func (LogicalDelete) Type() OperatorType       { return LogicalDeleteType }
+func (LogicalDML) Type() OperatorType          { return LogicalDMLType }
 
 func (op Attr) hash(h hash.Hash32) {
 	if op.Expr != nil {
@@ -385,6 +391,12 @@ func (op LogicalDelete) String() string {
 	var s strings.Builder
 	s.WriteString("LogicalDelete ")
 	s.WriteString(*op.Table.FullName)
+	return s.String()
+}
+func (op LogicalDML) String() string {
+	var s strings.Builder
+	s.WriteString("LogicalDML ")
+	s.WriteString(op.Op.String())
 	return s.String()
 }
 

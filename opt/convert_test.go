@@ -333,6 +333,77 @@ var convertTests = []struct {
 					LogicalFilter (ZetaSQL:$equal customer.person_id 1)
 						LogicalGet customer`,
 	},
+	{
+		query:  `create database foo`,
+		expect: `LogicalDML CreateDatabase foo`,
+	},
+	{
+		query:  `create table foo (id int64 primary key, attr string)`,
+		expect: `LogicalDML CreateTable foo (id int64) (attr string) (PrimaryKey 0)`,
+	},
+	{
+		query:  `create or replace table foo (id int64 primary key, attr string)`,
+		expect: `LogicalDML CreateTable foo (id int64) (attr string) (PrimaryKey 0) OrReplace`,
+	},
+	{
+		query:  `create table foo (not_null int64 not null)`,
+		expect: `LogicalDML CreateTable foo (not_null int64 NotNull)`,
+	},
+	{
+		query:  `create table foo (not_null int64 as (0))`,
+		expect: `LogicalDML CreateTable foo (not_null int64 (Default 0))`,
+	},
+	{
+		query:  `create table foo (foo_customer int64 references customer (person_id))`,
+		expect: `LogicalDML CreateTable foo (foo_customer int64) (ForeignKey [0] customer [1]))`,
+	},
+	{
+		query:  `create table foo (id int64, data string) partition by (id) cluster by (id)`,
+		expect: `LogicalDML CreateTable foo (id int64) (data string) (PartitionBy 0) (ClusterBy 0)`,
+	},
+	{
+		query: `create table foo (person_id uint64 primary key, store_id uint64) as select person_id, store_id from customer`,
+		expect: `LogicalDML CreateTable foo (person_id uint64) (store_id uint64) (PrimaryKey 0)
+					LogicalProject customer.person_id:foo.person_id customer.store_id:foo.store_id
+						LogicalProject customer.person_id customer.store_id
+							LogicalGet customer`,
+	},
+	{
+		query:  `create index first_name_index on person (first_name)`,
+		expect: `LogicalDML CreateIndex first_name_index (first_name)`,
+	},
+	{
+		query:  `create index first_name_index on person (first_name desc)`,
+		expect: `LogicalDML CreateIndex first_name_index (first_name Desc)`,
+	},
+	{
+		query:  `create unique index first_name_index on person (first_name)`,
+		expect: `LogicalDML CreateIndex first_name_index (first_name) Unique`,
+	},
+	{
+		query:  `alter table customer add column foo string`,
+		expect: `LogicalDML AlterTable customer (AddColumn foo string)`,
+	},
+	{
+		query:  `alter table if exists customer add column foo string`,
+		expect: `LogicalDML AlterTable customer IfExists (AddColumn foo string)`,
+	},
+	{
+		query:  `rename column person.last_name to name`,
+		expect: `LogicalDML Rename ObjectTypeColumn person.last_name name`,
+	},
+	{
+		query:  `RENAME COLUMN PERSON.LAST_NAME TO NAME`,
+		expect: `LogicalDML Rename ObjectTypeColumn PERSON.LAST_NAME NAME`,
+	},
+	{
+		query:  `alter table person drop column last_name`,
+		expect: `LogicalDML AlterTable person (DropColumn last_name)`,
+	},
+	{
+		query:  `drop table person`,
+		expect: `LogicalDML Drop person`,
+	},
 }
 
 func TestConvert(t *testing.T) {

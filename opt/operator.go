@@ -28,6 +28,7 @@ const (
 	LogicalInsertType
 	LogicalUpdateType
 	LogicalDeleteType
+	LogicalDMLType
 
 	TableFreeScanType
 	SeqScanType
@@ -46,6 +47,8 @@ const (
 	InsertType
 	UpdateType
 	DeleteType
+	ExecuteDMLType
+	CreateTableAsType
 )
 
 // IsPhysical indicates op is a physical operator.
@@ -55,13 +58,13 @@ func (op OperatorType) IsPhysical() bool {
 		LogicalJoinType, LogicalSingleJoinType, LogicalMarkJoinType,
 		LogicalWithType, LogicalGetWithType,
 		LogicalAggregateType, LogicalLimitType, LogicalSortType, LogicalSetOperationType,
-		LogicalInsertType, LogicalUpdateType, LogicalDeleteType:
+		LogicalInsertType, LogicalUpdateType, LogicalDeleteType, LogicalDMLType:
 		return false
 	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType,
 		NestedLoopType, HashJoinType, SingleJoinType, MarkJoinType,
 		AggregateType, LimitType, SortType, SetOperationType,
 		CreateTempTableType, GetTempTableType,
-		InsertType, UpdateType, DeleteType:
+		InsertType, UpdateType, DeleteType, ExecuteDMLType, CreateTableAsType:
 		return true
 	default:
 		panic(op)
@@ -102,6 +105,8 @@ func (op OperatorType) String() string {
 		return "LogicalUpdateType"
 	case LogicalDeleteType:
 		return "LogicalDeleteType"
+	case LogicalDMLType:
+		return "LogicalDMLType"
 	case TableFreeScanType:
 		return "TableFreeScanType"
 	case SeqScanType:
@@ -136,6 +141,10 @@ func (op OperatorType) String() string {
 		return "Update"
 	case DeleteType:
 		return "Delete"
+	case ExecuteDMLType:
+		return "ExecuteDMLType"
+	case CreateTableAsType:
+		return "CreateTableAsType"
 	default:
 		panic(op)
 	}
@@ -228,7 +237,7 @@ func correlatedOperator(op Operator, inputs []Scope) bool {
 		return false
 	case LogicalSetOperation:
 		return false
-	case LogicalInsert, LogicalUpdate, LogicalDelete:
+	case LogicalInsert, LogicalUpdate, LogicalDelete, LogicalDML:
 		return false
 	default:
 		panic(op)
@@ -350,6 +359,9 @@ func equalOperator(left, right Operator) bool {
 	case LogicalDelete:
 		right := right.(LogicalDelete)
 		return *left.Table.SerializationId == *right.Table.SerializationId
+	case LogicalDML:
+		right := right.(LogicalDML)
+		return equalDML(left.Op, right.Op)
 	default:
 		panic(left)
 	}
@@ -424,6 +436,9 @@ func hashOperator(op Operator, h hash.Hash32) {
 	case LogicalDelete:
 		binary.Write(h, binary.LittleEndian, op.Type())
 		h.Write([]byte(*op.Table.FullName))
+	case LogicalDML:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		hashDML(op.Op, h)
 	}
 }
 
