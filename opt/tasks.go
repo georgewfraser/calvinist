@@ -10,14 +10,14 @@ import (
 // However, the logic and the order of invocation should be exactly the same.
 
 func (opt *Optimizer) optimizeGroup(gid groupID) {
-	group := opt.ss.groups[gid]
-	if prune && group.lowerBound >= group.upperBound || group.winner != nil {
+	g := opt.ss.groups[gid]
+	if prune && g.lowerBound >= g.upperBound || g.winner != nil {
 		return
 	}
-	for _, mexpr := range group.physical {
+	for _, mexpr := range g.physical {
 		opt.optimizeInputs(mexpr)
 	}
-	for _, mexpr := range group.logical {
+	for _, mexpr := range g.logical {
 		opt.optimizeExpr(mexpr, false)
 	}
 }
@@ -112,14 +112,14 @@ func (opt *Optimizer) applyRule(rule rule, mexpr *multiExpr, explore bool) {
 }
 
 func (opt *Optimizer) exploreGroup(gid groupID) {
-	group := opt.ss.groups[gid]
-	if group.explored {
+	g := opt.ss.groups[gid]
+	if g.explored {
 		return
 	}
-	for _, mexpr := range group.logical {
+	for _, mexpr := range g.logical {
 		opt.optimizeExpr(mexpr, true)
 	}
-	group.explored = true
+	g.explored = true
 }
 
 func (opt *Optimizer) optimizeInputs(mexpr *multiExpr) {
@@ -154,11 +154,11 @@ func (opt *Optimizer) stopEarly(gid groupID, physicalCost Cost, inputCosts []Cos
 }
 
 func (opt *Optimizer) tryToDeclareWinner(mexpr *multiExpr, physicalCost Cost, inputCosts []Cost) {
-	group := opt.ss.groups[mexpr.parent]
+	g := opt.ss.groups[mexpr.parent]
 	costSoFar := costSoFar(physicalCost, inputCosts)
-	if group.winner == nil || costSoFar < group.winner.cost {
-		group.winner = &winner{mexpr, costSoFar}
-		group.upperBound = costSoFar
+	if g.winner == nil || costSoFar < g.winner.cost {
+		g.winner = &winner{mexpr, costSoFar}
+		g.upperBound = costSoFar
 	}
 }
 

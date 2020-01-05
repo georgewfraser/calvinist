@@ -112,20 +112,20 @@ func (ss *sspace) internLogicalExpr(mexpr *multiExpr, newGroup bool) *multiExpr 
 }
 
 func (ss *sspace) canonical(gid groupID) *multiExpr {
-	group := ss.groups[gid]
-	if group.winner == nil {
-		return group.logical[0]
+	g := ss.groups[gid]
+	if g.winner == nil {
+		return g.logical[0]
 	}
-	return group.winner.plan
+	return g.winner.plan
 }
 
 func (ss *sspace) winner(gid groupID) OperatorExpr {
 	var mexpr *multiExpr
-	group := ss.groups[gid]
-	if group.winner != nil {
-		mexpr = group.winner.plan
+	g := ss.groups[gid]
+	if g.winner != nil {
+		mexpr = g.winner.plan
 	} else {
-		mexpr = group.logical[0]
+		mexpr = g.logical[0]
 	}
 	inputs := make([]OperatorExpr, len(mexpr.inputs))
 	for i, gid := range mexpr.inputs {
@@ -250,10 +250,10 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		panic(op)
 	}
 }
-func schemaFromAttrs(attrs []Attr) Scope {
+func schemaFromAttrs(ass []As) Scope {
 	schema := make(Scope)
-	for _, a := range attrs {
-		schema.Add(a.Column)
+	for _, as := range ass {
+		schema.Add(as.Column)
 	}
 	return schema
 }

@@ -17,9 +17,9 @@ func makePattern(op OperatorType, inputs ...pattern) pattern {
 
 // bind generates all OperatorExpr instantiations of a multi-expression that match a pattern.
 func (pat pattern) bind(mexpr *multiExpr, ss *sspace) []OperatorExpr {
-	group := ss.groups[mexpr.parent]
+	g := ss.groups[mexpr.parent]
 	if pat.op == LeafType {
-		leaf := OperatorExpr{Leaf{mexpr.parent}, nil, &group.props}
+		leaf := OperatorExpr{Leaf{mexpr.parent}, nil, &g.props}
 		return []OperatorExpr{leaf}
 	}
 	if mexpr.op.Type() != pat.op {
@@ -32,7 +32,7 @@ func (pat pattern) bind(mexpr *multiExpr, ss *sspace) []OperatorExpr {
 	combos := combinations(inputs)
 	result := make([]OperatorExpr, len(combos))
 	for i, inputs := range combos {
-		result[i] = OperatorExpr{mexpr.op, inputs, &group.props}
+		result[i] = OperatorExpr{mexpr.op, inputs, &g.props}
 	}
 	return result
 }

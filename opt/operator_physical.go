@@ -9,106 +9,108 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-// TableFreeScan is a pseudo-operator for queries with no FROM clause.
-type TableFreeScan struct{}
+type (
+	// TableFreeScan is a pseudo-operator for queries with no FROM clause.
+	TableFreeScan struct{}
 
-// SeqScan is the canonical implementation of LogicalGet.
-// It reads every row of a table in physical order.
-type SeqScan struct {
-	LogicalGet
-}
+	// SeqScan is the canonical implementation of LogicalGet.
+	// It reads every row of a table in physical order.
+	SeqScan struct {
+		LogicalGet
+	}
 
-// Filter is the canonical implementation of LogicalFilter.
-// It's always more efficient to embed predicates into Get and Join operations, so Filter should not appear in optimized plans.
-type Filter struct {
-	LogicalFilter
-}
+	// Filter is the canonical implementation of LogicalFilter.
+	// It's always more efficient to embed predicates into Get and Join operations, so Filter should not appear in optimized plans.
+	Filter struct {
+		LogicalFilter
+	}
 
-// Project is the canonical implementation of LogicalProject.
-// It selects a subset of columns, and creates new columns from expressions.
-type Project struct {
-	LogicalProject
-}
+	// Project is the canonical implementation of LogicalProject.
+	// It selects a subset of columns, and creates new columns from expressions.
+	Project struct {
+		LogicalProject
+	}
 
-// NestedLoop is the canonical implementation of LogicalJoin.
-// The left side is read in its entirety and stored.
-// The right side is read one tuple at a time.
-// The query planner should reorder the join to place the larger input on the right side.
-// If there are >1 rows on both sides, it's very inefficient because it generates n^2 intermediate values.
-type NestedLoop struct {
-	LogicalJoin
-}
+	// NestedLoop is the canonical implementation of LogicalJoin.
+	// The left side is read in its entirety and stored.
+	// The right side is read one tuple at a time.
+	// The query planner should reorder the join to place the larger input on the right side.
+	// If there are >1 rows on both sides, it's very inefficient because it generates n^2 intermediate values.
+	NestedLoop struct {
+		LogicalJoin
+	}
 
-// HashJoin joins two tables by hashing both sides of an equality predicate.
-// It joins two tables by hashing both sides of an equality predicate.
-// The left side is always the build side of the join.
-// The query planner should reorder the join to place the larger input on the right side.
-type HashJoin struct {
-	JoinType                        JoinType
-	EquiPredicates, OtherPredicates []ScalarExpr
-}
+	// HashJoin joins two tables by hashing both sides of an equality predicate.
+	// It joins two tables by hashing both sides of an equality predicate.
+	// The left side is always the build side of the join.
+	// The query planner should reorder the join to place the larger input on the right side.
+	HashJoin struct {
+		JoinType                        JoinType
+		EquiPredicates, OtherPredicates []ScalarExpr
+	}
 
-// SingleJoin implements a decorrelated single-join.
-type SingleJoin struct {
-	Predicates []ScalarExpr
-}
+	// SingleJoin implements a decorrelated single-join.
+	SingleJoin struct {
+		Predicates []ScalarExpr
+	}
 
-// MarkJoin implements a decorrelated mark-join.
-type MarkJoin struct {
-	Mark       *zetasql.ResolvedColumnProto
-	Predicates []ScalarExpr
-}
+	// MarkJoin implements a decorrelated mark-join.
+	MarkJoin struct {
+		Mark       *zetasql.ResolvedColumnProto
+		Predicates []ScalarExpr
+	}
 
-type CreateTempTable struct{}
+	CreateTempTable struct{}
 
-type GetTempTable struct {
-	LogicalGetWith
-}
+	GetTempTable struct {
+		LogicalGetWith
+	}
 
-// Aggregate is the canonical implementation of LogicalAggregate.
-type Aggregate struct {
-	LogicalAggregate
-}
+	// Aggregate is the canonical implementation of LogicalAggregate.
+	Aggregate struct {
+		LogicalAggregate
+	}
 
-// Limit is the canonical implementation of LogicalLimit.
-type Limit struct {
-	LogicalLimit
-}
+	// Limit is the canonical implementation of LogicalLimit.
+	Limit struct {
+		LogicalLimit
+	}
 
-// Sort is the canonical implementation of LogicalSort.
-type Sort struct {
-	LogicalSort
-}
+	// Sort is the canonical implementation of LogicalSort.
+	Sort struct {
+		LogicalSort
+	}
 
-// SetOperation is the canonical implementation of LogicalSetOperation.
-type SetOperation struct {
-	LogicalSetOperation
-}
+	// SetOperation is the canonical implementation of LogicalSetOperation.
+	SetOperation struct {
+		LogicalSetOperation
+	}
 
-// Insert is the canonical implementation of LogicalInsert.
-type Insert struct {
-	LogicalInsert
-}
+	// Insert is the canonical implementation of LogicalInsert.
+	Insert struct {
+		LogicalInsert
+	}
 
-// Update is the canonical implementation of LogicalUpdate.
-type Update struct {
-	LogicalUpdate
-}
+	// Update is the canonical implementation of LogicalUpdate.
+	Update struct {
+		LogicalUpdate
+	}
 
-// Delete is the canonical implementation of LogicalDelete.
-type Delete struct {
-	LogicalDelete
-}
+	// Delete is the canonical implementation of LogicalDelete.
+	Delete struct {
+		LogicalDelete
+	}
 
-// ExecuteDML implements LogicalDML except when the DML operation is `create table`.
-type ExecuteDML struct {
-	DML
-}
+	// ExecuteDML implements LogicalDML except when the DML operation is `create table`.
+	ExecuteDML struct {
+		DML
+	}
 
-// CreateTableAs implements LogicalDML when the DML operation is `create table`.
-type CreateTableAs struct {
-	CreateTable
-}
+	// CreateTableAs implements LogicalDML when the DML operation is `create table`.
+	CreateTableAs struct {
+		CreateTable
+	}
+)
 
 func (TableFreeScan) operatorNode()   {}
 func (SeqScan) operatorNode()         {}
@@ -241,7 +243,7 @@ func hashExprs(ps []ScalarExpr, h hash.Hash32) {
 		p.hash(h)
 	}
 }
-func hashAttrs(ps []Attr, h hash.Hash32) {
+func hashAttrs(ps []As, h hash.Hash32) {
 	for _, p := range ps {
 		p.hash(h)
 	}

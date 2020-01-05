@@ -256,8 +256,8 @@ func (r rule) condition(op OperatorExpr) bool {
 	case ruleRemoveSingleJoin:
 		project := op.Inputs[0].Op.(LogicalProject)
 		left := op.Inputs[0].Inputs[0]
-		for _, attr := range project.Exprs {
-			if attr.Expr == nil && left.props.schema.Contains(attr.Column) || attr.Expr != nil && attr.Expr.used().ContainsAny(left.props.schema) {
+		for _, as := range project.Exprs {
+			if as.Expr == nil && left.props.schema.Contains(as.Column) || as.Expr != nil && as.Expr.used().ContainsAny(left.props.schema) {
 				return false
 			}
 		}
@@ -488,14 +488,14 @@ func pullFilterThroughMarkJoin(join LogicalMarkJoin, filter LogicalFilter, left,
 }
 
 func markJoinToSemiJoin(join LogicalMarkJoin, left, right OperatorExpr) OperatorExpr {
-	projectMark := Attr{Literal{true, reflect.TypeOf(true)}, join.Mark}
+	projectMark := As{Literal{true, reflect.TypeOf(true)}, join.Mark}
 	if isSemiJoin(join) {
 		semi := makeExpr(LogicalJoin{SemiJoinType, removeMarkPredicate(join)}, left, right)
-		return makeExpr(LogicalProject{[]Attr{projectMark}}, semi)
+		return makeExpr(LogicalProject{[]As{projectMark}}, semi)
 	}
 	if isAntiJoin(join) {
 		semi := makeExpr(LogicalJoin{AntiJoinType, removeNotMarkPredicate(join)}, left, right)
-		return makeExpr(LogicalProject{[]Attr{projectMark}}, semi)
+		return makeExpr(LogicalProject{[]As{projectMark}}, semi)
 	}
 	panic("should have failed condition")
 }
@@ -543,7 +543,7 @@ func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, inpu
 	}
 	// Create a new project operation
 	var newProject LogicalProject
-	newProject.Exprs = make([]Attr, len(project.Exprs))
+	newProject.Exprs = make([]As, len(project.Exprs))
 	copy(newProject.Exprs, project.Exprs)
 	// Determine the scope of the new project operation from scratch
 	var newScope = make(Scope)
@@ -554,7 +554,7 @@ func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, inpu
 	for _, predicate := range corr {
 		for _, c := range predicate.used() {
 			if input.props.schema.Contains(c) && !newScope.Contains(c) {
-				newProject.Exprs = append(newProject.Exprs, Attr{nil, c})
+				newProject.Exprs = append(newProject.Exprs, As{nil, c})
 				newScope.Add(c)
 			}
 		}
@@ -632,11 +632,11 @@ func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, inpu
 	return result, true
 }
 
-func splitFreePredicates(filter []ScalarExpr, project []Attr) (free, stuck []ScalarExpr) {
+func splitFreePredicates(filter []ScalarExpr, project []As) (free, stuck []ScalarExpr) {
 	added := make(Scope)
-	for _, attr := range project {
-		if attr.Expr != nil {
-			added.Add(attr.Column)
+	for _, as := range project {
+		if as.Expr != nil {
+			added.Add(as.Column)
 		}
 	}
 	for _, p := range filter {
@@ -662,39 +662,39 @@ func combineConsecutiveProjects(top, bottom LogicalProject, input OperatorExpr) 
 		return OperatorExpr{}, false
 	}
 	subst := substMap(used)
-	combined := make([]Attr, len(top.Exprs))
-	for i, attr := range top.Exprs {
-		combined[i] = Attr{inline(attr.Expr, subst), attr.Column}
+	combined := make([]As, len(top.Exprs))
+	for i, as := range top.Exprs {
+		combined[i] = As{inline(as.Expr, subst), as.Column}
 	}
 	return makeExpr(LogicalProject{combined}, input), true
 }
-func removeUnused(top, bottom []Attr) []Attr {
+func removeUnused(top, bottom []As) []As {
 	used := make(Scope)
-	for _, attr := range top {
-		if attr.Expr != nil {
-			used.Merge(attr.Expr.used())
+	for _, as := range top {
+		if as.Expr != nil {
+			used.Merge(as.Expr.used())
 		}
 	}
-	var keep []Attr
-	for _, attr := range bottom {
-		if used.Contains(attr.Column) {
-			keep = append(keep, attr)
+	var keep []As
+	for _, as := range bottom {
+		if used.Contains(as.Column) {
+			keep = append(keep, as)
 		}
 	}
 	return keep
 }
-func substMap(bottom []Attr) map[int64]ScalarExpr {
+func substMap(bottom []As) map[int64]ScalarExpr {
 	subst := make(map[int64]ScalarExpr, len(bottom))
-	for _, attr := range bottom {
-		if attr.Expr != nil {
-			subst[*attr.Column.ColumnId] = attr.Expr
+	for _, as := range bottom {
+		if as.Expr != nil {
+			subst[*as.Column.ColumnId] = as.Expr
 		}
 	}
 	return subst
 }
-func canInlineAll(bottom []Attr) bool {
-	for _, attr := range bottom {
-		if !canInline(attr.Expr) {
+func canInlineAll(bottom []As) bool {
+	for _, as := range bottom {
+		if !canInline(as.Expr) {
 			return false
 		}
 	}

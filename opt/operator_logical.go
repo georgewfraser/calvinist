@@ -11,28 +11,101 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-// LogicalGet implements the FROM clause.
-type LogicalGet struct {
-	Table      *zetasql.ResolvedTableScanProto
-	Predicates []ScalarExpr
-}
+type (
+	// LogicalGet implements the FROM clause.
+	LogicalGet struct {
+		Table      *zetasql.ResolvedTableScanProto
+		Predicates []ScalarExpr
+	}
 
-// LogicalFilter implements the WHERE/HAVING clauses.
-type LogicalFilter struct {
-	Predicates []ScalarExpr
-}
+	// LogicalFilter implements the WHERE/HAVING clauses.
+	LogicalFilter struct {
+		Predicates []ScalarExpr
+	}
 
-// LogicalProject implements the SELECT clause.
-type LogicalProject struct {
-	Exprs []Attr
-}
+	// LogicalProject implements the SELECT clause.
+	LogicalProject struct {
+		Exprs []As
+	}
 
-type Attr struct {
+	// LogicalJoin implements the standard SQL joins, whether specified explicitly using JOIN or implicitly using FROM.
+	LogicalJoin struct {
+		JoinType   JoinType
+		Predicates []ScalarExpr
+	}
+
+	// LogicalSingleJoin implements "Single Join" from http://btw2017.informatik.uni-stuttgart.de/slidesandpapers/F1-10-37/paper_web.pdf
+	// The correlated subquery is always on the left.
+	LogicalSingleJoin struct {
+		Predicates []ScalarExpr
+	}
+
+	// LogicalMarkJoin implements "Mark Join" from http://btw2017.informatik.uni-stuttgart.de/slidesandpapers/F1-10-37/paper_web.pdf
+	// The correlated subquery is always on the left.
+	LogicalMarkJoin struct {
+		Mark       *zetasql.ResolvedColumnProto
+		Predicates []ScalarExpr
+	}
+
+	// LogicalWith implements with subquery as (_) _
+	// The with-subquery is always on the left.
+	LogicalWith struct {
+		Name string
+	}
+
+	// LogicalGetWith reads the subquery that was created by LogicalWith.
+	LogicalGetWith struct {
+		With *zetasql.ResolvedWithRefScanProto
+	}
+
+	LogicalAggregate struct {
+		GroupBy   []*zetasql.ResolvedColumnProto
+		Aggregate []CallAggregateFn
+	}
+
+	LogicalLimit struct {
+		// Limit and Offset must by non-negative integers or query parameters
+		Limit, Offset ScalarExpr
+	}
+
+	LogicalSort struct {
+		Order []OrderBy
+	}
+
+	LogicalSetOperation struct {
+		Operation SetOp
+		Distinct  bool
+	}
+
+	LogicalInsert struct {
+		Table   *zetasql.ResolvedTableScanProto
+		Columns []*zetasql.ResolvedColumnProto
+		Rows    [][]ScalarExpr
+	}
+
+	LogicalUpdate struct {
+		Updates []UpdateItem
+	}
+
+	UpdateItem struct {
+		// If Value is nil, that means set to default
+		Target, Value *zetasql.ResolvedColumnProto
+	}
+	LogicalDelete struct {
+		Table *zetasql.TableRefProto
+	}
+
+	LogicalDML struct {
+		Op DML
+	}
+)
+
+type As struct {
 	Expr   ScalarExpr
 	Column *zetasql.ResolvedColumnProto
 }
 
-func (op Attr) String() string {
+func (op As) String() string {
 	var s strings.Builder
 	if op.Expr != nil {
 		s.WriteString(op.Expr.String())
@@ -40,12 +113,6 @@ func (op Attr) String() string {
 	}
 	s.WriteString(Column{op.Column}.String())
 	return s.String()
-}
-
-// LogicalJoin implements the standard SQL joins, whether specified explicitly using JOIN or implicitly using FROM.
-type LogicalJoin struct {
-	JoinType   JoinType
-	Predicates []ScalarExpr
 }
 
 // JoinType differentiates the various types of join in LogicalJoin.
@@ -83,52 +150,9 @@ func (op JoinType) String() string {
 	}
 }
 
-// LogicalSingleJoin implements "Single Join" from http://btw2017.informatik.uni-stuttgart.de/slidesandpapers/F1-10-37/paper_web.pdf
-// The correlated subquery is always on the left.
-type LogicalSingleJoin struct {
-	Predicates []ScalarExpr
-}
-
-// LogicalMarkJoin implements "Mark Join" from http://btw2017.informatik.uni-stuttgart.de/slidesandpapers/F1-10-37/paper_web.pdf
-// The correlated subquery is always on the left.
-type LogicalMarkJoin struct {
-	Mark       *zetasql.ResolvedColumnProto
-	Predicates []ScalarExpr
-}
-
-// LogicalWith implements with subquery as (_) _
-// The with-subquery is always on the left.
-type LogicalWith struct {
-	Name string
-}
-
-// LogicalGetWith reads the subquery that was created by LogicalWith.
-type LogicalGetWith struct {
-	With *zetasql.ResolvedWithRefScanProto
-}
-
-type LogicalAggregate struct {
-	GroupBy   []*zetasql.ResolvedColumnProto
-	Aggregate []CallAggregateFn
-}
-
-type LogicalLimit struct {
-	// Limit and Offset must by non-negative integers or query parameters
-	Limit, Offset ScalarExpr
-}
-
-type LogicalSort struct {
-	Order []OrderBy
-}
-
 type OrderBy struct {
 	Column *zetasql.ResolvedColumnProto
 	Desc   bool
-}
-
-type LogicalSetOperation struct {
-	Operation SetOp
-	Distinct  bool
 }
 
 type SetOp int
@@ -138,21 +162,6 @@ const (
 	IntersectOperation
 	ExceptOperation
 )
-
-type LogicalInsert struct {
-	Table   *zetasql.ResolvedTableScanProto
-	Columns []*zetasql.ResolvedColumnProto
-	Rows    [][]ScalarExpr
-}
-
-type LogicalUpdate struct {
-	Updates []UpdateItem
-}
-
-type UpdateItem struct {
-	// If Value is nil, that means set to default
-	Target, Value *zetasql.ResolvedColumnProto
-}
 
 func (op SetOp) String() string {
 	switch op {
@@ -165,14 +174,6 @@ func (op SetOp) String() string {
 	default:
 		panic(op)
 	}
-}
-
-type LogicalDelete struct {
-	Table *zetasql.TableRefProto
-}
-
-type LogicalDML struct {
-	Op DML
 }
 
 func (LogicalGet) operatorNode()          {}
@@ -209,7 +210,7 @@ func (LogicalUpdate) Type() OperatorType       { return LogicalUpdateType }
 func (LogicalDelete) Type() OperatorType       { return LogicalDeleteType }
 func (LogicalDML) Type() OperatorType          { return LogicalDMLType }
 
-func (op Attr) hash(h hash.Hash32) {
+func (op As) hash(h hash.Hash32) {
 	if op.Expr != nil {
 		op.Expr.hash(h)
 	}
@@ -220,7 +221,7 @@ func (op OrderBy) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, op.Desc)
 }
 
-func (op Attr) equal(that Attr) bool {
+func (op As) equal(that As) bool {
 	if *op.Column.ColumnId != *that.Column.ColumnId {
 		return false
 	}
@@ -407,7 +408,7 @@ func writePredicates(ps []ScalarExpr, s *strings.Builder) {
 	}
 }
 
-func writeProjects(projects []Attr, s *strings.Builder) {
+func writeProjects(projects []As, s *strings.Builder) {
 	for _, e := range projects {
 		s.WriteRune(' ')
 		s.WriteString(e.String())
@@ -444,7 +445,7 @@ func equalExprs(left, right []ScalarExpr) bool {
 	}
 	return true
 }
-func equalProjects(left, right []Attr) bool {
+func equalProjects(left, right []As) bool {
 	if len(left) != len(right) {
 		return false
 	}

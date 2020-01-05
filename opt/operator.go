@@ -251,7 +251,7 @@ func correlatedExprs(es []ScalarExpr, inputs []Scope) bool {
 	}
 	return false
 }
-func correlatedAttrs(es []Attr, inputs []Scope) bool {
+func correlatedAttrs(es []As, inputs []Scope) bool {
 	for _, e := range es {
 		if e.Expr != nil && e.Expr.correlated(inputs) {
 			return true
