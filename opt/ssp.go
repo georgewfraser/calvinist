@@ -195,11 +195,6 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		props.cardinality = op.cardinality(inputs)
 		props.schema = inputs[0].schema.Union(inputs[1].schema)
 		return props
-	case LogicalSingleJoin:
-		var props logicalProps
-		props.cardinality = inputs[1].cardinality
-		props.schema = inputs[0].schema.Union(inputs[1].schema)
-		return props
 	case LogicalMarkJoin:
 		var props logicalProps
 		props.cardinality = inputs[1].cardinality
@@ -285,9 +280,6 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 			total += Cost(right) * costCPUPred
 		}
 		return total
-	case SingleJoin:
-		left, right := inputs[0].cardinality, inputs[1].cardinality
-		return Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
 	case MarkJoin:
 		left, right := inputs[0].cardinality, inputs[1].cardinality
 		// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)

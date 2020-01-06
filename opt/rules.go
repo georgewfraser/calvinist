@@ -15,8 +15,6 @@ const (
 	rulePushImplicitFilterThroughJoin
 	rulePushExplicitFilterThroughMarkJoin
 	rulePushImplicitFilterThroughMarkJoin
-	rulePushExplicitFilterThroughSingleJoin
-	rulePushImplicitFilterThroughSingleJoin
 	ruleEmbedFilterIntoGet
 	rulePullFilterThroughMarkJoin
 	ruleMarkJoinToSemiJoin
@@ -37,7 +35,6 @@ const (
 	ruleLogicalProjectToProject
 	ruleLogicalJoinToNestedLoop
 	ruleLogicalJoinToHashJoin
-	ruleLogicalSingleJoinToSingleJoin
 	ruleLogicalMarkJoinToMarkJoin
 	ruleLogicalAggregateToAggregateType
 	ruleLogicalLimitToLimitType
@@ -57,8 +54,6 @@ var allRulesList = []rule{
 	rulePushImplicitFilterThroughJoin,
 	rulePushExplicitFilterThroughMarkJoin,
 	rulePushImplicitFilterThroughMarkJoin,
-	rulePushExplicitFilterThroughSingleJoin,
-	rulePushImplicitFilterThroughSingleJoin,
 	ruleEmbedFilterIntoGet,
 	rulePullFilterThroughMarkJoin,
 	ruleMarkJoinToSemiJoin,
@@ -78,7 +73,6 @@ var allRulesList = []rule{
 	ruleLogicalProjectToProject,
 	ruleLogicalJoinToNestedLoop,
 	ruleLogicalJoinToHashJoin,
-	ruleLogicalSingleJoinToSingleJoin,
 	ruleLogicalMarkJoinToMarkJoin,
 	ruleLogicalAggregateToAggregateType,
 	ruleLogicalLimitToLimitType,
@@ -106,8 +100,6 @@ var rewriteRules = makeRuleMask(
 	rulePushImplicitFilterThroughJoin,
 	rulePushExplicitFilterThroughMarkJoin,
 	rulePushImplicitFilterThroughMarkJoin,
-	rulePushExplicitFilterThroughSingleJoin,
-	rulePushImplicitFilterThroughSingleJoin,
 	ruleEmbedFilterIntoGet,
 	rulePullFilterThroughMarkJoin,
 	ruleMarkJoinToSemiJoin,
@@ -130,7 +122,6 @@ var implementationRules = makeRuleMask(
 	ruleLogicalProjectToProject,
 	ruleLogicalJoinToNestedLoop,
 	ruleLogicalJoinToHashJoin,
-	ruleLogicalSingleJoinToSingleJoin,
 	ruleLogicalMarkJoinToMarkJoin,
 	ruleLogicalAggregateToAggregateType,
 	ruleLogicalLimitToLimitType,
@@ -162,10 +153,6 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalFilterType, makePattern(LogicalMarkJoinType, makePattern(LeafType), makePattern(LeafType)))
 	case rulePushImplicitFilterThroughMarkJoin:
 		return makePattern(LogicalMarkJoinType, makePattern(LeafType), makePattern(LeafType))
-	case rulePushExplicitFilterThroughSingleJoin:
-		return makePattern(LogicalFilterType, makePattern(LogicalSingleJoinType, makePattern(LeafType), makePattern(LeafType)))
-	case rulePushImplicitFilterThroughSingleJoin:
-		return makePattern(LogicalSingleJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleEmbedFilterIntoGet:
 		return makePattern(LogicalFilterType, makePattern(LogicalGetType))
 	case rulePullFilterThroughMarkJoin:
@@ -173,9 +160,9 @@ func (r rule) pattern() pattern {
 	case ruleMarkJoinToSemiJoin:
 		return makePattern(LogicalMarkJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleRemoveSingleJoin:
-		return makePattern(LogicalSingleJoinType, makePattern(LogicalProjectType, makePattern(LeafType)), makePattern(LeafType))
+		return makePattern(LogicalJoinType, makePattern(LogicalProjectType, makePattern(LeafType)), makePattern(LeafType))
 	case rulePullFilterThroughSingleJoin:
-		return makePattern(LogicalSingleJoinType, makePattern(LogicalFilterType, makePattern(LeafType)), makePattern(LeafType))
+		return makePattern(LogicalJoinType, makePattern(LogicalFilterType, makePattern(LeafType)), makePattern(LeafType))
 	case rulePullFilterThroughProject:
 		return makePattern(LogicalProjectType, makePattern(LogicalFilterType, makePattern(LeafType)))
 	case rulePullFilterThroughAggregate:
@@ -202,8 +189,6 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalJoinToHashJoin:
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
-	case ruleLogicalSingleJoinToSingleJoin:
-		return makePattern(LogicalSingleJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalMarkJoinToMarkJoin:
 		return makePattern(LogicalMarkJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleLogicalAggregateToAggregateType:
@@ -248,12 +233,16 @@ func (r rule) condition(op OperatorExpr) bool {
 		return len(op.Op.(LogicalJoin).Predicates) > 0
 	case rulePushImplicitFilterThroughMarkJoin:
 		return len(op.Op.(LogicalMarkJoin).Predicates) > 0
-	case rulePushImplicitFilterThroughSingleJoin:
-		return len(op.Op.(LogicalSingleJoin).Predicates) > 0
 	case ruleMarkJoinToSemiJoin:
 		join := op.Op.(LogicalMarkJoin)
 		return isSemiJoin(join) || isAntiJoin(join)
+	case rulePullFilterThroughSingleJoin:
+		return op.Op.(LogicalJoin).JoinType == SingleJoinType
 	case ruleRemoveSingleJoin:
+		join := op.Op.(LogicalJoin)
+		if join.JoinType != SingleJoinType {
+			return false
+		}
 		project := op.Inputs[0].Op.(LogicalProject)
 		left := op.Inputs[0].Inputs[0]
 		for _, c := range project.Retain {
@@ -304,10 +293,6 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return pushExplicitFilterThroughMarkJoin(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalMarkJoin), op.Inputs[0].Inputs[0], op.Inputs[0].Inputs[1]), true
 	case rulePushImplicitFilterThroughMarkJoin:
 		return pushImplicitFilterThroughMarkJoin(op.Op.(LogicalMarkJoin), op.Inputs[0], op.Inputs[1])
-	case rulePushExplicitFilterThroughSingleJoin:
-		return pushExplicitFilterThroughSingleJoin(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalSingleJoin), op.Inputs[0].Inputs[0], op.Inputs[0].Inputs[1]), true
-	case rulePushImplicitFilterThroughSingleJoin:
-		return pushImplicitFilterThroughSingleJoin(op.Op.(LogicalSingleJoin), op.Inputs[0], op.Inputs[1])
 	case ruleEmbedFilterIntoGet:
 		return embedFilterIntoGet(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalGet)), true
 	case rulePullFilterThroughMarkJoin:
@@ -319,7 +304,7 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		right := op.Inputs[1]
 		return makeExpr(project, right), true
 	case rulePullFilterThroughSingleJoin:
-		return pullFilterThroughSingleJoin(op.Op.(LogicalSingleJoin), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1]), true
+		return pullFilterThroughSingleJoin(op.Op.(LogicalJoin), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1]), true
 	case rulePullFilterThroughProject:
 		return pullFilterThroughProject(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
 	case rulePullFilterThroughAggregate:
@@ -351,8 +336,6 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return OperatorExpr{NestedLoop{join}, op.Inputs, nil}, true
 	case ruleLogicalJoinToHashJoin:
 		return logicalJoinToHashJoin(op.Op.(LogicalJoin), op.Inputs[0], op.Inputs[1])
-	case ruleLogicalSingleJoinToSingleJoin:
-		return logicalSingleJoinToSingleJoin(op.Op.(LogicalSingleJoin), op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalMarkJoinToMarkJoin:
 		return logicalMarkJoinToMarkJoin(op.Op.(LogicalMarkJoin), op.Inputs[0], op.Inputs[1]), true
 	case ruleLogicalAggregateToAggregateType:
@@ -394,10 +377,6 @@ func logicalJoinToHashJoin(join LogicalJoin, left, right OperatorExpr) (Operator
 	newJoin := makeExpr(HashJoin{join.JoinType, equi, other}, left, right)
 	isHashable := len(equi) > 0
 	return newJoin, isHashable
-}
-
-func logicalSingleJoinToSingleJoin(join LogicalSingleJoin, left, right OperatorExpr) OperatorExpr {
-	return makeExpr(SingleJoin{join.Predicates}, left, right)
 }
 
 func logicalMarkJoinToMarkJoin(join LogicalMarkJoin, left, right OperatorExpr) OperatorExpr {
@@ -450,16 +429,6 @@ func pushExplicitFilterThroughMarkJoin(filter LogicalFilter, join LogicalMarkJoi
 func pushImplicitFilterThroughMarkJoin(join LogicalMarkJoin, left, right OperatorExpr) (OperatorExpr, bool) {
 	var newJoin LogicalMarkJoin
 	newJoin.Mark = join.Mark
-	newJoin.Predicates, left, right = pushPredicatesThroughJoin(join.Predicates, left, right)
-	pushedDown := len(newJoin.Predicates) < len(join.Predicates)
-	return makeExpr(newJoin, left, right), pushedDown
-}
-func pushExplicitFilterThroughSingleJoin(filter LogicalFilter, join LogicalSingleJoin, left, right OperatorExpr) OperatorExpr {
-	predicates := combinePredicates(filter.Predicates, join.Predicates)
-	return makeExpr(LogicalSingleJoin{predicates}, left, right)
-}
-func pushImplicitFilterThroughSingleJoin(join LogicalSingleJoin, left, right OperatorExpr) (OperatorExpr, bool) {
-	var newJoin LogicalSingleJoin
 	newJoin.Predicates, left, right = pushPredicatesThroughJoin(join.Predicates, left, right)
 	pushedDown := len(newJoin.Predicates) < len(join.Predicates)
 	return makeExpr(newJoin, left, right), pushedDown
@@ -536,9 +505,9 @@ func removePredicate(predicates []ScalarExpr, test ScalarExpr) []ScalarExpr {
 	return keep
 }
 
-func pullFilterThroughSingleJoin(join LogicalSingleJoin, filter LogicalFilter, left, right OperatorExpr) OperatorExpr {
+func pullFilterThroughSingleJoin(join LogicalJoin, filter LogicalFilter, left, right OperatorExpr) OperatorExpr {
 	predicates := combinePredicates(join.Predicates, filter.Predicates)
-	return makeExpr(LogicalSingleJoin{predicates}, left, right)
+	return makeExpr(LogicalJoin{SingleJoinType, predicates}, left, right)
 }
 
 func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, input OperatorExpr) (OperatorExpr, bool) {
@@ -754,10 +723,6 @@ func (r rule) String() string {
 		return "PushExplicitFilterThroughMarkJoin"
 	case rulePushImplicitFilterThroughMarkJoin:
 		return "PushImplicitFilterThroughMarkJoin"
-	case rulePushExplicitFilterThroughSingleJoin:
-		return "PushExplicitFilterThroughSingleJoin"
-	case rulePushImplicitFilterThroughSingleJoin:
-		return "PushImplicitFilterThroughSingleJoin"
 	case ruleEmbedFilterIntoGet:
 		return "EmbedFilterIntoGet"
 	case rulePullFilterThroughMarkJoin:
@@ -794,8 +759,6 @@ func (r rule) String() string {
 		return "LogicalJoinToNestedLoop"
 	case ruleLogicalJoinToHashJoin:
 		return "LogicalJoinToHashJoin"
-	case ruleLogicalSingleJoinToSingleJoin:
-		return "LogicalSingleJoinToSingleJoin"
 	case ruleLogicalMarkJoinToMarkJoin:
 		return "LogicalMarkJoinToMarkJoin"
 	case ruleLogicalAggregateToAggregateType:

@@ -493,7 +493,7 @@ func (conv *converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 	switch *e.SubqueryType {
 	case zetasql.ResolvedSubqueryExprEnums_SCALAR:
 		corr := conv.convertAnyResolvedScan(e.Subquery)
-		*outer = makeExpr(LogicalSingleJoin{nil}, corr, *outer)
+		*outer = makeExpr(LogicalJoin{SingleJoinType, nil}, corr, *outer)
 		return Column{singleColumn(e.Subquery)}
 	case zetasql.ResolvedSubqueryExprEnums_ARRAY:
 		panic("TODO")

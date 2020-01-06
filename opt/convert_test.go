@@ -157,7 +157,7 @@ var convertTests = []struct {
 	{
 		query: `select (select name from store where store.store_id = customer.store_id) from customer`,
 		expect: `LogicalProject store.name:$query.$col1
-					LogicalSingleJoin
+					LogicalJoin SingleJoinType
 						LogicalProject store.name
 							LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id)
 								LogicalGet store
@@ -273,7 +273,7 @@ var convertTests = []struct {
 	{
 		query: `insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", (select current_timestamp()))`,
 		expect: `LogicalInsert person person.person_id person.first_name person.last_name person.modified_date [(0x1 "Foo" "Bar" $expr_subquery.$col1)]
-					LogicalSingleJoin
+					LogicalJoin SingleJoinType
 						LogicalProject (ZetaSQL:current_timestamp):$expr_subquery.$col1
 							LogicalGet
 						LogicalGet`,
@@ -289,7 +289,7 @@ var convertTests = []struct {
 		query: `update person set first_name = (select last_name) where person_id = 1`,
 		expect: `LogicalUpdate person.first_name=$update.$col1
 					LogicalProject $expr_subquery.last_name:$update.$col1
-						LogicalSingleJoin
+						LogicalJoin SingleJoinType
 							LogicalProject person.last_name:$expr_subquery.last_name
 								LogicalGet
 							LogicalFilter (ZetaSQL:$equal person.person_id 1)
@@ -308,7 +308,7 @@ var convertTests = []struct {
 		query: `update customer set account_number = (select person.person_id) from person where customer.person_id = person.person_id`,
 		expect: `LogicalUpdate customer.account_number=$update.$col1
 					LogicalProject $expr_subquery.person_id:$update.$col1
-						LogicalSingleJoin
+						LogicalJoin SingleJoinType
 							LogicalProject person.person_id:$expr_subquery.person_id
 								LogicalGet
 							LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id)

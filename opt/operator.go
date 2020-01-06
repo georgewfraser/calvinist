@@ -19,7 +19,6 @@ const (
 	LogicalFilterType
 	LogicalProjectType
 	LogicalJoinType
-	LogicalSingleJoinType
 	LogicalMarkJoinType
 	LogicalWithType
 	LogicalGetWithType
@@ -38,7 +37,6 @@ const (
 	ProjectType
 	NestedLoopType
 	HashJoinType
-	SingleJoinType
 	MarkJoinType
 	AggregateType
 	LimitType
@@ -57,13 +55,13 @@ const (
 func (op OperatorType) IsPhysical() bool {
 	switch op {
 	case LogicalGetType, LogicalFilterType, LogicalProjectType,
-		LogicalJoinType, LogicalSingleJoinType, LogicalMarkJoinType,
+		LogicalJoinType, LogicalMarkJoinType,
 		LogicalWithType, LogicalGetWithType,
 		LogicalAggregateType, LogicalLimitType, LogicalSortType, LogicalSetOperationType,
 		LogicalInsertType, LogicalUpdateType, LogicalDeleteType, LogicalDMLType:
 		return false
 	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType,
-		NestedLoopType, HashJoinType, SingleJoinType, MarkJoinType,
+		NestedLoopType, HashJoinType, MarkJoinType,
 		AggregateType, LimitType, SortType, SetOperationType,
 		CreateTempTableType, GetTempTableType,
 		InsertType, UpdateType, DeleteType, ExecuteDMLType, CreateTableAsType:
@@ -85,8 +83,6 @@ func (op OperatorType) String() string {
 		return "LogicalProjectType"
 	case LogicalJoinType:
 		return "LogicalJoinType"
-	case LogicalSingleJoinType:
-		return "LogicalSingleJoinType"
 	case LogicalMarkJoinType:
 		return "LogicalMarkJoinType"
 	case LogicalWithType:
@@ -121,8 +117,6 @@ func (op OperatorType) String() string {
 		return "NestedLoopType"
 	case HashJoinType:
 		return "HashJoinType"
-	case SingleJoinType:
-		return "SingleJoinType"
 	case MarkJoinType:
 		return "MarkJoinType"
 	case AggregateType:
@@ -203,8 +197,6 @@ func correlatedOperator(op Operator, inputs []Scope) bool {
 		return correlatedExprs(op.Compute, inputs)
 	case LogicalJoin:
 		return correlatedExprs(op.Predicates, inputs)
-	case LogicalSingleJoin:
-		return correlatedExprs(op.Predicates, inputs)
 	case LogicalMarkJoin:
 		inputsWithMark := make([]Scope, len(inputs)+1)
 		copy(inputsWithMark, inputs)
@@ -270,12 +262,6 @@ func equalOperator(left, right Operator) bool {
 		if left.JoinType != right.JoinType {
 			return false
 		}
-		if !equalExprs(left.Predicates, right.Predicates) {
-			return false
-		}
-		return true
-	case LogicalSingleJoin:
-		right := right.(LogicalSingleJoin)
 		if !equalExprs(left.Predicates, right.Predicates) {
 			return false
 		}
@@ -370,9 +356,6 @@ func hashOperator(op Operator, h hash.Hash32) {
 		hashColumns(op.As, h)
 	case LogicalJoin:
 		binary.Write(h, binary.LittleEndian, op.JoinType)
-		hashExprs(op.Predicates, h)
-	case LogicalSingleJoin:
-		binary.Write(h, binary.LittleEndian, op.Type())
 		hashExprs(op.Predicates, h)
 	case LogicalMarkJoin:
 		binary.Write(h, binary.LittleEndian, op.Type())

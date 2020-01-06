@@ -97,7 +97,7 @@ var optTests = []struct {
 	{
 		query: `select (select name from store where store.store_id = customer.store_id) from customer`,
 		expect: `LogicalProject store.name:$query.$col1
-					LogicalSingleJoin
+					LogicalJoin SingleJoinType
 						LogicalProject store.name
 							LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id)
 								LogicalGet store
@@ -107,7 +107,7 @@ var optTests = []struct {
 	{
 		query: `select (select name from store where store.store_id = customer.store_id) from customer`,
 		expect: `Project store.name:$query.$col1
-					SingleJoin (ZetaSQL:$equal store.store_id customer.store_id)
+					HashJoin SingleJoinType (ZetaSQL:$equal store.store_id customer.store_id)
 						Project store.name store.store_id
 							SeqScan store
 						SeqScan customer`,
@@ -146,7 +146,7 @@ var optTests = []struct {
 	{
 		query: `select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store`,
 		expect: `LogicalProject store.store_id $aggregate.$agg1:$query.customers
-					LogicalSingleJoin
+					LogicalJoin SingleJoinType
 						LogicalProject $aggregate.$agg1
 							LogicalAggregate (ZetaSQL:count $project.$agg1):$aggregate.$agg1
 								LogicalProject 1:$project.$agg1
@@ -158,7 +158,7 @@ var optTests = []struct {
 	{
 		query: `select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store`,
 		expect: `Project store.store_id $aggregate.$agg1:$query.customers
-					SingleJoin (ZetaSQL:$equal customer.store_id store.store_id)
+					HashJoin SingleJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 						Project $aggregate.$agg1 customer.store_id
 							Aggregate customer.store_id (ZetaSQL:count $project.$agg1):$aggregate.$agg1
 								Project customer.store_id 1:$project.$agg1
@@ -269,10 +269,10 @@ var optTests = []struct {
 	{
 		query: `select (select name from store where store.store_id = customer.customer_id), (select first_name from person where person.person_id = customer.person_id) from customer`,
 		expect: `Project store.name:$query.$col1 person.first_name:$query.$col2
-					SingleJoin (ZetaSQL:$equal person.person_id customer.person_id)
+					HashJoin SingleJoinType (ZetaSQL:$equal person.person_id customer.person_id)
 						Project person.first_name person.person_id
 							SeqScan person
-						SingleJoin (ZetaSQL:$equal store.store_id customer.customer_id)
+						HashJoin SingleJoinType (ZetaSQL:$equal store.store_id customer.customer_id)
 							Project store.name store.store_id
 								SeqScan store
 							SeqScan customer`,
@@ -280,10 +280,10 @@ var optTests = []struct {
 	{
 		query: `select (select name from store where store.store_id = customer.customer_id and store.name like 'A%'), (select first_name from person where person.person_id = customer.person_id) from customer`,
 		expect: `Project store.name:$query.$col1 person.first_name:$query.$col2
-					SingleJoin (ZetaSQL:$equal person.person_id customer.person_id)
+					HashJoin SingleJoinType (ZetaSQL:$equal person.person_id customer.person_id)
 						Project person.first_name person.person_id
 							SeqScan person
-						SingleJoin (ZetaSQL:$equal store.store_id customer.customer_id)
+						HashJoin SingleJoinType (ZetaSQL:$equal store.store_id customer.customer_id)
 							Project store.name store.store_id
 								SeqScan (ZetaSQL:$like store.name "A%") store
 							SeqScan customer`,
@@ -291,7 +291,7 @@ var optTests = []struct {
 	{
 		query: `select person_id from person where modified_date = (select max(modified_date) from person)`,
 		expect: `Project person.person_id
-					SingleJoin (ZetaSQL:$equal person.modified_date $aggregate.$agg1)
+					HashJoin SingleJoinType (ZetaSQL:$equal person.modified_date $aggregate.$agg1)
 						Project $aggregate.$agg1
 							Aggregate (ZetaSQL:max person.modified_date):$aggregate.$agg1
 								Project person.modified_date
@@ -333,7 +333,7 @@ var optTests = []struct {
 	{
 		query: `select (select max(modified_date) from customer where customer.store_id = store.store_id and store.name like 'A%') from store`,
 		expect: `Project $aggregate.$agg1:$query.$col1
-					SingleJoin (ZetaSQL:$equal customer.store_id store.store_id)
+					HashJoin SingleJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 						Project $aggregate.$agg1 customer.store_id
 							Aggregate customer.store_id (ZetaSQL:max customer.modified_date):$aggregate.$agg1
 								Project customer.modified_date customer.store_id
@@ -343,7 +343,7 @@ var optTests = []struct {
 	{
 		query: `select (select max(modified_date) from customer where customer.store_id = store.store_id and customer.account_number > 100) from store`,
 		expect: `Project $aggregate.$agg1:$query.$col1
-					SingleJoin (ZetaSQL:$equal customer.store_id store.store_id)
+					HashJoin SingleJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 						Project $aggregate.$agg1 customer.store_id
 							Aggregate customer.store_id (ZetaSQL:max customer.modified_date):$aggregate.$agg1
 								Project customer.modified_date customer.store_id
