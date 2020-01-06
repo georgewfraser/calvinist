@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"hash"
 	"strings"
+
+	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 // OperatorType indicates the category of an Operator.
@@ -198,7 +200,7 @@ func correlatedOperator(op Operator, inputs []Scope) bool {
 	case LogicalFilter:
 		return correlatedExprs(op.Predicates, inputs)
 	case LogicalProject:
-		return correlatedAttrs(op.Exprs, inputs)
+		return correlatedExprs(op.Compute, inputs)
 	case LogicalJoin:
 		return correlatedExprs(op.Predicates, inputs)
 	case LogicalSingleJoin:
@@ -213,28 +215,11 @@ func correlatedOperator(op Operator, inputs []Scope) bool {
 	case LogicalGetWith:
 		return false
 	case LogicalAggregate:
-		for _, groupBy := range op.GroupBy {
-			if (Column{groupBy}).correlated(inputs) {
-				return true
-			}
-		}
-		for _, aggregate := range op.Aggregate {
-			if aggregate.Arg != nil && (Column{aggregate.Arg}).correlated(inputs) {
-				return true
-			}
-		}
-		return false
+		return correlatedColumns(op.GroupBy, inputs) || correlatedColumns(op.Aggregate, inputs)
 	case LogicalLimit:
-		return op.Limit.correlated(inputs) || op.Offset.correlated(inputs)
-	case LogicalSort:
-		for _, o := range op.Order {
-			for _, schema := range inputs {
-				if !schema.Contains(o.Column) {
-					return true
-				}
-			}
-		}
 		return false
+	case LogicalSort:
+		return correlatedColumns(op.OrderBy, inputs)
 	case LogicalSetOperation:
 		return false
 	case LogicalInsert, LogicalUpdate, LogicalDelete, LogicalDML:
@@ -251,9 +236,9 @@ func correlatedExprs(es []ScalarExpr, inputs []Scope) bool {
 	}
 	return false
 }
-func correlatedAttrs(es []As, inputs []Scope) bool {
-	for _, e := range es {
-		if e.Expr != nil && e.Expr.correlated(inputs) {
+func correlatedColumns(cs []*zetasql.ResolvedColumnProto, inputs []Scope) bool {
+	for _, c := range cs {
+		if (Column{c}).correlated(inputs) {
 			return true
 		}
 	}
@@ -279,7 +264,7 @@ func equalOperator(left, right Operator) bool {
 		return equalExprs(left.Predicates, right.Predicates)
 	case LogicalProject:
 		right := right.(LogicalProject)
-		return equalProjects(left.Exprs, right.Exprs)
+		return equalColumns(left.Retain, right.Retain) && equalExprs(left.Compute, right.Compute) && equalColumns(left.As, right.As)
 	case LogicalJoin:
 		right := right.(LogicalJoin)
 		if left.JoinType != right.JoinType {
@@ -312,21 +297,18 @@ func equalOperator(left, right Operator) bool {
 		return equalColumns(left.With.Parent.ColumnList, right.With.Parent.ColumnList)
 	case LogicalAggregate:
 		right := right.(LogicalAggregate)
-		return equalColumns(left.GroupBy, right.GroupBy) && equalAggregates(left.Aggregate, right.Aggregate)
+		return equalColumns(left.GroupBy, right.GroupBy) &&
+			equalColumns(left.Aggregate, right.Aggregate) &&
+			equalFns(left.AggregateFns, right.AggregateFns) &&
+			equalBools(left.Distinct, right.Distinct) &&
+			equalBools(left.IgnoreNulls, right.IgnoreNulls) &&
+			equalColumns(left.As, right.As)
 	case LogicalLimit:
 		right := right.(LogicalLimit)
-		return left.Limit.equal(right.Limit) && left.Offset.equal(right.Offset)
+		return left.Limit == right.Limit && left.Offset == right.Offset
 	case LogicalSort:
 		right := right.(LogicalSort)
-		if len(left.Order) != len(right.Order) {
-			return false
-		}
-		for i := range left.Order {
-			if !left.Order[i].equal(right.Order[i]) {
-				return false
-			}
-		}
-		return true
+		return equalColumns(left.OrderBy, right.OrderBy) && equalBools(left.Desc, right.Desc)
 	case LogicalSetOperation:
 		right := right.(LogicalSetOperation)
 		if left.Operation != right.Operation {
@@ -355,7 +337,7 @@ func equalOperator(left, right Operator) bool {
 		return true
 	case LogicalUpdate:
 		right := right.(LogicalUpdate)
-		return equalUpdateItems(left.Updates, right.Updates)
+		return equalColumns(left.Targets, right.Targets) && equalColumns(left.Values, right.Values)
 	case LogicalDelete:
 		right := right.(LogicalDelete)
 		return *left.Table.SerializationId == *right.Table.SerializationId
@@ -383,9 +365,9 @@ func hashOperator(op Operator, h hash.Hash32) {
 		hashExprs(op.Predicates, h)
 	case LogicalProject:
 		binary.Write(h, binary.LittleEndian, op.Type())
-		for _, e := range op.Exprs {
-			e.hash(h)
-		}
+		hashColumns(op.Retain, h)
+		hashExprs(op.Compute, h)
+		hashColumns(op.As, h)
 	case LogicalJoin:
 		binary.Write(h, binary.LittleEndian, op.JoinType)
 		hashExprs(op.Predicates, h)
@@ -405,16 +387,19 @@ func hashOperator(op Operator, h hash.Hash32) {
 	case LogicalAggregate:
 		binary.Write(h, binary.LittleEndian, op.Type())
 		hashColumns(op.GroupBy, h)
-		hashAggregates(op.Aggregate, h)
+		hashColumns(op.Aggregate, h)
+		hashFns(op.AggregateFns, h)
+		hashBools(op.Distinct, h)
+		hashBools(op.IgnoreNulls, h)
+		hashColumns(op.As, h)
 	case LogicalLimit:
 		binary.Write(h, binary.LittleEndian, op.Type())
-		op.Limit.hash(h)
-		op.Offset.hash(h)
+		binary.Write(h, binary.LittleEndian, op.Limit)
+		binary.Write(h, binary.LittleEndian, op.Offset)
 	case LogicalSort:
 		binary.Write(h, binary.LittleEndian, op.Type())
-		for _, o := range op.Order {
-			o.hash(h)
-		}
+		hashColumns(op.OrderBy, h)
+		hashBools(op.Desc, h)
 	case LogicalSetOperation:
 		binary.Write(h, binary.LittleEndian, op.Type())
 		binary.Write(h, binary.LittleEndian, op.Operation)
@@ -427,18 +412,95 @@ func hashOperator(op Operator, h hash.Hash32) {
 		}
 	case LogicalUpdate:
 		binary.Write(h, binary.LittleEndian, op.Type())
-		for _, item := range op.Updates {
-			binary.Write(h, binary.LittleEndian, *item.Target.ColumnId)
-			if item.Value != nil {
-				binary.Write(h, binary.LittleEndian, *item.Value.ColumnId)
-			}
-		}
+		hashColumns(op.Targets, h)
+		hashColumns(op.Values, h)
 	case LogicalDelete:
 		binary.Write(h, binary.LittleEndian, op.Type())
 		h.Write([]byte(*op.Table.FullName))
 	case LogicalDML:
 		binary.Write(h, binary.LittleEndian, op.Type())
 		hashDML(op.Op, h)
+	}
+}
+
+func equalTable(op, that *zetasql.ResolvedTableScanProto) bool {
+	if op == nil || that == nil {
+		return (op == nil) && (that == nil)
+	}
+	// Need to identify tables on the basis of column IDs,
+	// because the same table can appear multiple times in the same query plan
+	// and we need separate multiExpr's for each appearence.
+	return equalColumns(op.Parent.ColumnList, that.Parent.ColumnList)
+}
+func equalColumns(left, right []*zetasql.ResolvedColumnProto) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if *left[i].ColumnId != *right[i].ColumnId {
+			return false
+		}
+	}
+	return true
+}
+func equalExprs(left, right []ScalarExpr) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if !left[i].equal(right[i]) {
+			return false
+		}
+	}
+	return true
+}
+func equalFns(left, right []Function) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if left[i] != right[i] {
+			return false
+		}
+	}
+	return true
+}
+func equalBools(left, right []bool) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if left[i] != right[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func hashExprs(ps []ScalarExpr, h hash.Hash32) {
+	for _, p := range ps {
+		if p == nil {
+			continue
+		}
+		p.hash(h)
+	}
+}
+func hashColumns(cs []*zetasql.ResolvedColumnProto, h hash.Hash32) {
+	for _, c := range cs {
+		if c == nil {
+			continue
+		}
+		binary.Write(h, binary.LittleEndian, *c.ColumnId)
+	}
+}
+func hashFns(cs []Function, h hash.Hash32) {
+	for _, c := range cs {
+		binary.Write(h, binary.LittleEndian, c)
+	}
+}
+func hashBools(cs []bool, h hash.Hash32) {
+	for _, c := range cs {
+		binary.Write(h, binary.LittleEndian, c)
 	}
 }
 

@@ -161,7 +161,7 @@ var optTests = []struct {
 					SingleJoin (ZetaSQL:$equal customer.store_id store.store_id)
 						Project $aggregate.$agg1 customer.store_id
 							Aggregate customer.store_id (ZetaSQL:count $project.$agg1):$aggregate.$agg1
-								Project 1:$project.$agg1 customer.store_id
+								Project customer.store_id 1:$project.$agg1
 									SeqScan customer
 						SeqScan store`,
 	},
@@ -210,9 +210,9 @@ var optTests = []struct {
 	{
 		query: `select 1 as a union all select 2 as a`,
 		expect: `SetOperation Union All
-					Project 1:$union_all1.a
-						TableFreeScan
 					Project 2:$union_all2.a
+						TableFreeScan
+					Project 1:$union_all1.a
 						TableFreeScan`,
 	},
 	{
@@ -258,11 +258,11 @@ var optTests = []struct {
 				 and not exists (select 1 from store where store.store_id = customer.store_id and customer.modified_date > store.modified_date)`,
 		expect: `Project 1:$query.$col1
 					HashJoin AntiJoinType (ZetaSQL:$equal store.store_id customer.store_id) (ZetaSQL:$greater customer.modified_date store.modified_date)
-						Project 1:$expr_subquery.$col1 store.store_id store.modified_date
+						Project store.store_id store.modified_date 1:$expr_subquery.$col1
 							SeqScan store
 						Project true:$mark.$exists
 							HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id)
-								Project 1:$expr_subquery.$col1 person.person_id
+								Project person.person_id 1:$expr_subquery.$col1
 									SeqScan person
 								SeqScan customer`,
 	},
@@ -294,7 +294,7 @@ var optTests = []struct {
 					SingleJoin (ZetaSQL:$equal person.modified_date $aggregate.$agg1)
 						Project $aggregate.$agg1
 							Aggregate (ZetaSQL:max person.modified_date):$aggregate.$agg1
-								Project person.modified_date:person.modified_date
+								Project person.modified_date
 									SeqScan person
 						SeqScan person`,
 	},
@@ -304,7 +304,7 @@ var optTests = []struct {
 					HashJoin SemiJoinType (ZetaSQL:$equal customer.customer_id $aggregate.$agg1) (ZetaSQL:$equal customer.store_id customer.store_id)
 						Project $aggregate.$agg1 customer.store_id
 							Aggregate $groupby.account_number customer.store_id (ZetaSQL:max customer.customer_id):$aggregate.$agg1
-								Project customer.account_number:$groupby.account_number customer.customer_id:customer.customer_id customer.store_id
+								Project customer.customer_id customer.store_id customer.account_number:$groupby.account_number
 									SeqScan customer
 						SeqScan customer`,
 	},
@@ -317,7 +317,7 @@ var optTests = []struct {
 						LogicalMarkJoin (ZetaSQL:$equal customer.customer_id $aggregate.$agg1)
 							LogicalProject $aggregate.$agg1
 								LogicalAggregate $groupby.account_number $groupby.account_number (ZetaSQL:max customer.customer_id):$aggregate.$agg1
-									LogicalProject customer.account_number:$groupby.account_number customer.account_number:$groupby.account_number customer.customer_id:customer.customer_id
+									LogicalProject customer.customer_id customer.account_number:$groupby.account_number customer.account_number:$groupby.account_number
 										LogicalFilter (ZetaSQL:$equal customer.store_id customer.store_id)
 											LogicalGet customer
 							LogicalGet customer`,
@@ -336,7 +336,7 @@ var optTests = []struct {
 					SingleJoin (ZetaSQL:$equal customer.store_id store.store_id)
 						Project $aggregate.$agg1 customer.store_id
 							Aggregate customer.store_id (ZetaSQL:max customer.modified_date):$aggregate.$agg1
-								Project customer.modified_date:customer.modified_date customer.store_id
+								Project customer.modified_date customer.store_id
 									SeqScan customer
 						SeqScan (ZetaSQL:$like store.name "A%") store`,
 	},
@@ -346,7 +346,7 @@ var optTests = []struct {
 					SingleJoin (ZetaSQL:$equal customer.store_id store.store_id)
 						Project $aggregate.$agg1 customer.store_id
 							Aggregate customer.store_id (ZetaSQL:max customer.modified_date):$aggregate.$agg1
-								Project customer.modified_date:customer.modified_date customer.store_id
+								Project customer.modified_date customer.store_id
 									SeqScan (ZetaSQL:$greater customer.account_number 100) customer
 						SeqScan store`,
 	},
@@ -388,12 +388,12 @@ var optTests = []struct {
 		// TODO need to unpack distincts into multiple steps
 		expect: `Project $aggregate.$agg1 $aggregate.$agg2
 					Aggregate (ZetaSQL:count distinct customer.account_number):$aggregate.$agg1 (ZetaSQL:sum distinct customer.account_number):$aggregate.$agg2
-						Project customer.account_number:customer.account_number customer.account_number:customer.account_number
+						Project customer.account_number
 							SeqScan customer`,
 	},
 	{
 		query: `with foo as (select customer_id, store_id from customer) select f1.customer_id, f2.customer_id from foo f1, foo f2 where f1.store_id = f2.store_id`,
-		expect: `CreateTempTable
+		expect: `CreateTempTable 
 					Project customer.customer_id customer.store_id
 						SeqScan customer
 					Project foo.customer_id foo.customer_id
@@ -404,7 +404,7 @@ var optTests = []struct {
 	{
 		query: `with foo as (select * from customer) select customer_id from foo`,
 		// TODO convert referentially transparent / singleton with clause to subquery
-		expect: `CreateTempTable
+		expect: `CreateTempTable 
 					Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date
 						SeqScan customer
 					Project foo.customer_id
@@ -413,7 +413,7 @@ var optTests = []struct {
 	{
 		query: `with foo as (select customer_id, current_date() as r from customer) select customer_id, r from foo`,
 		// TODO convert singleton with to subquery
-		expect: `CreateTempTable
+		expect: `CreateTempTable 
 					Project customer.customer_id (ZetaSQL:current_date):foo.r
 						SeqScan customer
 					Project foo.customer_id foo.r
@@ -422,7 +422,7 @@ var optTests = []struct {
 	{
 		query: `with foo as (select * from customer) select f1.customer_id, f2.customer_id from foo f1, foo f2 where f1.store_id = f2.store_id`,
 		// TODO push down predicates into with clause
-		expect: `CreateTempTable
+		expect: `CreateTempTable 
 					Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date
 						SeqScan customer
 					Project foo.customer_id foo.customer_id
@@ -433,7 +433,7 @@ var optTests = []struct {
 	{
 		query: `with foo as (select *, current_date() as r from customer) select f1.customer_id, f2.customer_id from foo f1, foo f2 where f1.r = f2.r`,
 		// TODO push down predicates into with clause
-		expect: `CreateTempTable
+		expect: `CreateTempTable 
 					Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date (ZetaSQL:current_date):foo.r
 						SeqScan customer
 					Project foo.customer_id foo.customer_id

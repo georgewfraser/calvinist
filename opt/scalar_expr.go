@@ -38,7 +38,7 @@ type Column struct {
 }
 
 type CallFn struct {
-	Fn   BuiltInFn
+	Fn   Function
 	Args []ScalarExpr
 }
 

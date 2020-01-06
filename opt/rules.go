@@ -256,8 +256,13 @@ func (r rule) condition(op OperatorExpr) bool {
 	case ruleRemoveSingleJoin:
 		project := op.Inputs[0].Op.(LogicalProject)
 		left := op.Inputs[0].Inputs[0]
-		for _, as := range project.Exprs {
-			if as.Expr == nil && left.props.schema.Contains(as.Column) || as.Expr != nil && as.Expr.used().ContainsAny(left.props.schema) {
+		for _, c := range project.Retain {
+			if left.props.schema.Contains(c) {
+				return false
+			}
+		}
+		for _, e := range project.Compute {
+			if e.used().ContainsAny(left.props.schema) {
 				return false
 			}
 		}
@@ -488,14 +493,16 @@ func pullFilterThroughMarkJoin(join LogicalMarkJoin, filter LogicalFilter, left,
 }
 
 func markJoinToSemiJoin(join LogicalMarkJoin, left, right OperatorExpr) OperatorExpr {
-	projectMark := As{Literal{true, reflect.TypeOf(true)}, join.Mark}
+	var project LogicalProject
+	project.Compute = []ScalarExpr{Literal{true, reflect.TypeOf(true)}}
+	project.As = []*zetasql.ResolvedColumnProto{join.Mark}
 	if isSemiJoin(join) {
 		semi := makeExpr(LogicalJoin{SemiJoinType, removeMarkPredicate(join)}, left, right)
-		return makeExpr(LogicalProject{[]As{projectMark}}, semi)
+		return makeExpr(project, semi)
 	}
 	if isAntiJoin(join) {
 		semi := makeExpr(LogicalJoin{AntiJoinType, removeNotMarkPredicate(join)}, left, right)
-		return makeExpr(LogicalProject{[]As{projectMark}}, semi)
+		return makeExpr(project, semi)
 	}
 	panic("should have failed condition")
 }
@@ -543,19 +550,19 @@ func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, inpu
 	}
 	// Create a new project operation
 	var newProject LogicalProject
-	newProject.Exprs = make([]As, len(project.Exprs))
-	copy(newProject.Exprs, project.Exprs)
-	// Determine the scope of the new project operation from scratch
-	var newScope = make(Scope)
-	for _, c := range project.Exprs {
-		newScope.Add(c.Column)
-	}
+	newProject.Retain = append(newProject.Retain, project.Retain...)
+	newProject.Compute = append(newProject.Compute, project.Compute...)
+	newProject.As = append(newProject.As, project.As...)
+	// Determine the schema of the new project operation from scratch
+	newSchema := make(Scope)
+	newSchema.AddAll(project.Retain...)
+	newSchema.AddAll(project.As...)
 	// We may need to project some additional attributes used by filter
 	for _, predicate := range corr {
 		for _, c := range predicate.used() {
-			if input.props.schema.Contains(c) && !newScope.Contains(c) {
-				newProject.Exprs = append(newProject.Exprs, As{nil, c})
-				newScope.Add(c)
+			if input.props.schema.Contains(c) && !newSchema.Contains(c) {
+				newProject.Retain = append(newProject.Retain, c)
+				newSchema.Add(c)
 			}
 		}
 	}
@@ -577,23 +584,22 @@ func pullFilterThroughAggregate(agg LogicalAggregate, filter LogicalFilter, inpu
 	// Create a new aggregate operation
 	var newAgg LogicalAggregate
 	newAgg.GroupBy = make([]*zetasql.ResolvedColumnProto, len(agg.GroupBy))
-	newAgg.Aggregate = make([]CallAggregateFn, len(agg.Aggregate))
 	copy(newAgg.GroupBy, agg.GroupBy)
-	copy(newAgg.Aggregate, agg.Aggregate)
-	// Determine the scope of the new aggregate operation from scratch
-	var newScope = make(Scope)
-	for _, c := range agg.GroupBy {
-		newScope.Add(c)
-	}
-	for _, c := range agg.Aggregate {
-		newScope.Add(c.Column)
-	}
+	newAgg.Aggregate = agg.Aggregate
+	newAgg.AggregateFns = agg.AggregateFns
+	newAgg.Distinct = agg.Distinct
+	newAgg.IgnoreNulls = agg.IgnoreNulls
+	newAgg.As = agg.As
+	// Determine the schema of the new aggregate operation from scratch
+	newSchema := make(Scope)
+	newSchema.AddAll(agg.GroupBy...)
+	newSchema.AddAll(agg.As...)
 	// We may need to project some additional attributes used by filter
 	for _, predicate := range corr {
 		for _, c := range predicate.used() {
-			if input.props.schema.Contains(c) && !newScope.Contains(c) {
+			if input.props.schema.Contains(c) && !newSchema.Contains(c) {
 				newAgg.GroupBy = append(newAgg.GroupBy, c)
-				newScope.Add(c)
+				newSchema.Add(c)
 			}
 		}
 	}
@@ -619,7 +625,7 @@ func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, inpu
 	// Identify "stuck predicates" that depend on expressions in the projection.
 	// In principle, we could copy these expressions into the filter,
 	// but then we'd have to verify they are deterministic, have no effects, and account for their cost.
-	free, stuck := splitFreePredicates(filter.Predicates, project.Exprs)
+	free, stuck := splitFreePredicates(filter.Predicates, project.As)
 	if len(free) == 0 {
 		return OperatorExpr{}, false
 	}
@@ -632,13 +638,9 @@ func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, inpu
 	return result, true
 }
 
-func splitFreePredicates(filter []ScalarExpr, project []As) (free, stuck []ScalarExpr) {
+func splitFreePredicates(filter []ScalarExpr, project []*zetasql.ResolvedColumnProto) (free, stuck []ScalarExpr) {
 	added := make(Scope)
-	for _, as := range project {
-		if as.Expr != nil {
-			added.Add(as.Column)
-		}
-	}
+	added.AddAll(project...)
 	for _, p := range filter {
 		if p.used().ContainsAny(added) {
 			stuck = append(stuck, p)
@@ -657,48 +659,27 @@ func combineConsecutiveFilters(top, bottom LogicalFilter, input OperatorExpr) Op
 }
 
 func combineConsecutiveProjects(top, bottom LogicalProject, input OperatorExpr) (OperatorExpr, bool) {
-	used := removeUnused(top.Exprs, bottom.Exprs)
-	if !canInlineAll(used) {
-		return OperatorExpr{}, false
-	}
-	subst := substMap(used)
-	combined := make([]As, len(top.Exprs))
-	for i, as := range top.Exprs {
-		combined[i] = As{inline(as.Expr, subst), as.Column}
-	}
-	return makeExpr(LogicalProject{combined}, input), true
-}
-func removeUnused(top, bottom []As) []As {
 	used := make(Scope)
-	for _, as := range top {
-		if as.Expr != nil {
-			used.Merge(as.Expr.used())
-		}
+	for _, e := range top.Compute {
+		used.Merge(e.used())
 	}
-	var keep []As
-	for _, as := range bottom {
-		if used.Contains(as.Column) {
-			keep = append(keep, as)
+	subst := make(map[int64]ScalarExpr)
+	for i := range bottom.Compute {
+		if !used.Contains(bottom.As[i]) {
+			continue
 		}
-	}
-	return keep
-}
-func substMap(bottom []As) map[int64]ScalarExpr {
-	subst := make(map[int64]ScalarExpr, len(bottom))
-	for _, as := range bottom {
-		if as.Expr != nil {
-			subst[*as.Column.ColumnId] = as.Expr
+		if !canInline(bottom.Compute[i]) {
+			return OperatorExpr{}, false
 		}
+		subst[*bottom.As[i].ColumnId] = bottom.Compute[i]
 	}
-	return subst
-}
-func canInlineAll(bottom []As) bool {
-	for _, as := range bottom {
-		if !canInline(as.Expr) {
-			return false
-		}
+	var project LogicalProject
+	project.Retain = top.Retain
+	for _, c := range top.Compute {
+		project.Compute = append(project.Compute, inline(c, subst))
 	}
-	return true
+	project.As = top.As
+	return makeExpr(project, input), true
 }
 func canInline(e ScalarExpr) bool {
 	if e == nil {

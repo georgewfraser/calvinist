@@ -1,13 +1,18 @@
 package opt
 
 import (
-	"encoding/binary"
 	"fmt"
-	"hash"
 	"strings"
 
+	"github.com/georgewfraser/calvinist/txns"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
+
+type PhysicalOperator interface {
+	Operator
+	link(store txns.Reader)
+	next(inputs []PhysicalOperator)
+}
 
 type (
 	// TableFreeScan is a pseudo-operator for queries with no FROM clause.
@@ -50,17 +55,21 @@ type (
 	}
 
 	// SingleJoin implements a decorrelated single-join.
+	// TODO this is a nested loop, we also need a hash single join.
 	SingleJoin struct {
 		Predicates []ScalarExpr
 	}
 
 	// MarkJoin implements a decorrelated mark-join.
+	// TODO this is a nested loop, we also need a hash mark join.
 	MarkJoin struct {
 		Mark       *zetasql.ResolvedColumnProto
 		Predicates []ScalarExpr
 	}
 
-	CreateTempTable struct{}
+	CreateTempTable struct {
+		LogicalWith
+	}
 
 	GetTempTable struct {
 		LogicalGetWith
@@ -195,7 +204,7 @@ func (op MarkJoin) String() string {
 	return s.String()
 }
 func (op CreateTempTable) String() string {
-	return "CreateTempTable"
+	return fmt.Sprintf("CreateTempTable %s", argsOnly(op.LogicalWith.String()))
 }
 func (op GetTempTable) String() string {
 	return fmt.Sprintf("GetTempTable %s", argsOnly(op.LogicalGetWith.String()))
@@ -237,24 +246,3 @@ func argsOnly(s string) string {
 }
 
 // TODO don't these hash functions belong somewhere else?
-
-func hashExprs(ps []ScalarExpr, h hash.Hash32) {
-	for _, p := range ps {
-		p.hash(h)
-	}
-}
-func hashAttrs(ps []As, h hash.Hash32) {
-	for _, p := range ps {
-		p.hash(h)
-	}
-}
-func hashColumns(cs []*zetasql.ResolvedColumnProto, h hash.Hash32) {
-	for _, c := range cs {
-		binary.Write(h, binary.LittleEndian, *c.ColumnId)
-	}
-}
-func hashAggregates(as []CallAggregateFn, h hash.Hash32) {
-	for _, a := range as {
-		a.hash(h)
-	}
-}

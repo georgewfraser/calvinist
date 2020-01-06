@@ -1,9 +1,7 @@
 package opt
 
 import (
-	"encoding/binary"
 	"fmt"
-	"hash"
 	"math"
 	"reflect"
 	"strings"
@@ -25,7 +23,9 @@ type (
 
 	// LogicalProject implements the SELECT clause.
 	LogicalProject struct {
-		Exprs []As
+		Retain  []*zetasql.ResolvedColumnProto
+		Compute []ScalarExpr
+		As      []*zetasql.ResolvedColumnProto
 	}
 
 	// LogicalJoin implements the standard SQL joins, whether specified explicitly using JOIN or implicitly using FROM.
@@ -59,17 +59,19 @@ type (
 	}
 
 	LogicalAggregate struct {
-		GroupBy   []*zetasql.ResolvedColumnProto
-		Aggregate []CallAggregateFn
+		GroupBy, Aggregate    []*zetasql.ResolvedColumnProto
+		AggregateFns          []Function
+		Distinct, IgnoreNulls []bool
+		As                    []*zetasql.ResolvedColumnProto
 	}
 
 	LogicalLimit struct {
-		// Limit and Offset must by non-negative integers or query parameters
-		Limit, Offset ScalarExpr
+		Limit, Offset int
 	}
 
 	LogicalSort struct {
-		Order []OrderBy
+		OrderBy []*zetasql.ResolvedColumnProto
+		Desc    []bool
 	}
 
 	LogicalSetOperation struct {
@@ -84,13 +86,9 @@ type (
 	}
 
 	LogicalUpdate struct {
-		Updates []UpdateItem
+		Targets, Values []*zetasql.ResolvedColumnProto
 	}
 
-	UpdateItem struct {
-		// If Value is nil, that means set to default
-		Target, Value *zetasql.ResolvedColumnProto
-	}
 	LogicalDelete struct {
 		Table *zetasql.TableRefProto
 	}
@@ -99,21 +97,6 @@ type (
 		Op DML
 	}
 )
-
-type As struct {
-	Expr   ScalarExpr
-	Column *zetasql.ResolvedColumnProto
-}
-
-func (op As) String() string {
-	var s strings.Builder
-	if op.Expr != nil {
-		s.WriteString(op.Expr.String())
-		s.WriteRune(':')
-	}
-	s.WriteString(Column{op.Column}.String())
-	return s.String()
-}
 
 // JoinType differentiates the various types of join in LogicalJoin.
 type JoinType int
@@ -148,11 +131,6 @@ func (op JoinType) String() string {
 	default:
 		panic(op)
 	}
-}
-
-type OrderBy struct {
-	Column *zetasql.ResolvedColumnProto
-	Desc   bool
 }
 
 type SetOp int
@@ -210,31 +188,6 @@ func (LogicalUpdate) Type() OperatorType       { return LogicalUpdateType }
 func (LogicalDelete) Type() OperatorType       { return LogicalDeleteType }
 func (LogicalDML) Type() OperatorType          { return LogicalDMLType }
 
-func (op As) hash(h hash.Hash32) {
-	if op.Expr != nil {
-		op.Expr.hash(h)
-	}
-	binary.Write(h, binary.LittleEndian, *op.Column.ColumnId)
-}
-func (op OrderBy) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, *op.Column.ColumnId)
-	binary.Write(h, binary.LittleEndian, op.Desc)
-}
-
-func (op As) equal(that As) bool {
-	if *op.Column.ColumnId != *that.Column.ColumnId {
-		return false
-	}
-	if op.Expr == nil || that.Expr == nil {
-		return op.Expr == nil && that.Expr == nil
-	}
-	return op.Expr.equal(that.Expr)
-}
-
-func (op OrderBy) equal(that OrderBy) bool {
-	return *op.Column.ColumnId == *that.Column.ColumnId && op.Desc == that.Desc
-}
-
 func (op LogicalGet) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
@@ -260,7 +213,16 @@ func (op LogicalFilter) String() string {
 func (op LogicalProject) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
-	writeProjects(op.Exprs, &s)
+	for _, c := range op.Retain {
+		s.WriteRune(' ')
+		s.WriteString(Column{c}.String())
+	}
+	for i := range op.Compute {
+		s.WriteRune(' ')
+		s.WriteString(op.Compute[i].String())
+		s.WriteRune(':')
+		s.WriteString(Column{op.As[i]}.String())
+	}
 	return s.String()
 }
 func (op LogicalJoin) String() string {
@@ -310,26 +272,33 @@ func (op LogicalAggregate) String() string {
 		s.WriteRune(' ')
 		s.WriteString(Column{groupBy}.String())
 	}
-	for _, aggregate := range op.Aggregate {
-		s.WriteRune(' ')
-		s.WriteString(aggregate.String())
+	for i := range op.Aggregate {
+		s.WriteString(" (")
+		s.WriteString(op.AggregateFns[i].Name())
+		if op.Distinct[i] {
+			s.WriteString(" distinct")
+		}
+		if op.Aggregate[i] != nil {
+			s.WriteRune(' ')
+			s.WriteString(Column{op.Aggregate[i]}.String())
+		}
+		s.WriteString("):")
+		s.WriteString(Column{op.As[i]}.String())
 	}
 	return s.String()
 }
 func (op LogicalLimit) String() string {
-	return fmt.Sprintf("LogicalLimit %s %s", op.Limit, op.Offset)
+	return fmt.Sprintf("LogicalLimit %d %d", op.Limit, op.Offset)
 }
 func (op LogicalSort) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
-	for _, o := range op.Order {
+	for i := range op.OrderBy {
 		s.WriteRune(' ')
-		if o.Desc {
+		if op.Desc[i] {
 			s.WriteRune('-')
 		}
-		s.WriteString(*o.Column.TableName)
-		s.WriteRune('.')
-		s.WriteString(*o.Column.Name)
+		s.WriteString(Column{op.OrderBy[i]}.String())
 	}
 	return s.String()
 }
@@ -376,12 +345,12 @@ func (op LogicalInsert) String() string {
 func (op LogicalUpdate) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
-	for _, update := range op.Updates {
+	for i := range op.Targets {
 		s.WriteRune(' ')
-		s.WriteString(Column{update.Target}.String())
+		s.WriteString(Column{op.Targets[i]}.String())
 		s.WriteRune('=')
-		if update.Value != nil {
-			s.WriteString(Column{update.Value}.String())
+		if op.Values[i] != nil {
+			s.WriteString(Column{op.Values[i]}.String())
 		} else {
 			s.WriteString("default")
 		}
@@ -398,155 +367,6 @@ func (op LogicalDML) String() string {
 	var s strings.Builder
 	s.WriteString("LogicalDML ")
 	s.WriteString(op.Op.String())
-	return s.String()
-}
-
-func writePredicates(ps []ScalarExpr, s *strings.Builder) {
-	for _, p := range ps {
-		s.WriteRune(' ')
-		s.WriteString(p.String())
-	}
-}
-
-func writeProjects(projects []As, s *strings.Builder) {
-	for _, e := range projects {
-		s.WriteRune(' ')
-		s.WriteString(e.String())
-	}
-}
-func equalTable(op, that *zetasql.ResolvedTableScanProto) bool {
-	if op == nil || that == nil {
-		return (op == nil) && (that == nil)
-	}
-	// Need to identify tables on the basis of column IDs,
-	// because the same table can appear multiple times in the same query plan
-	// and we need separate multiExpr's for each appearence.
-	return equalColumns(op.Parent.ColumnList, that.Parent.ColumnList)
-}
-func equalColumns(left, right []*zetasql.ResolvedColumnProto) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for i := range left {
-		if *left[i].ColumnId != *right[i].ColumnId {
-			return false
-		}
-	}
-	return true
-}
-func equalExprs(left, right []ScalarExpr) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for i := range left {
-		if !left[i].equal(right[i]) {
-			return false
-		}
-	}
-	return true
-}
-func equalProjects(left, right []As) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for i := range left {
-		if !left[i].equal(right[i]) {
-			return false
-		}
-	}
-	return true
-}
-func equalAggregates(left, right []CallAggregateFn) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for i := range left {
-		if !left[i].equal(right[i]) {
-			return false
-		}
-	}
-	return true
-}
-func equalUpdateItems(left, right []UpdateItem) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for i := range left {
-		if !equalUpdateItem(left[i], right[i]) {
-			return false
-		}
-	}
-	return true
-}
-func equalUpdateItem(left, right UpdateItem) bool {
-	if *left.Target.ColumnId != *right.Target.ColumnId {
-		return false
-	}
-	if left.Value == nil || right.Value == nil {
-		return left.Value == nil && right.Value == nil
-	}
-	if *left.Value.ColumnId != *right.Value.ColumnId {
-		return false
-	}
-	return true
-}
-
-type CallAggregateFn struct {
-	Fn                    BuiltInFn
-	Distinct, IgnoreNulls bool
-	Arg, Column           *zetasql.ResolvedColumnProto
-	// TODO having {max/min}, order by, limit
-}
-
-func (e CallAggregateFn) used() Scope {
-	return makeScope(e.Arg)
-}
-func (e CallAggregateFn) correlated(inputs []Scope) bool {
-	return e.Arg != nil && Column{e.Arg}.correlated(inputs)
-}
-func (e CallAggregateFn) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, e.Fn)
-	binary.Write(h, binary.LittleEndian, e.Distinct)
-	if e.Arg != nil {
-		Column{e.Arg}.hash(h)
-	}
-	Column{e.Column}.hash(h)
-}
-func (e CallAggregateFn) equal(that CallAggregateFn) bool {
-	if e.Fn != that.Fn {
-		return false
-	}
-	if e.Distinct != that.Distinct {
-		return false
-	}
-	if e.IgnoreNulls != that.IgnoreNulls {
-		return false
-	}
-	if (e.Arg == nil || that.Arg == nil) && !(e.Arg == nil && that.Arg == nil) {
-		return false
-	}
-	if *e.Arg.ColumnId != *that.Arg.ColumnId {
-		return false
-	}
-	if *e.Column.ColumnId != *that.Column.ColumnId {
-		return false
-	}
-	return true
-}
-func (e CallAggregateFn) String() string {
-	var s strings.Builder
-	s.WriteRune('(')
-	s.WriteString(e.Fn.Name())
-	if e.Distinct {
-		s.WriteString(" distinct")
-	}
-	if e.Arg != nil {
-		s.WriteRune(' ')
-		s.WriteString(Column{e.Arg}.String())
-	}
-	s.WriteRune(')')
-	s.WriteRune(':')
-	s.WriteString(Column{e.Column}.String())
 	return s.String()
 }
 
@@ -592,6 +412,14 @@ func (op LogicalJoin) cardinality(inputs []logicalProps) int64 {
 		panic(op.JoinType)
 	}
 }
+
+func writePredicates(ps []ScalarExpr, s *strings.Builder) {
+	for _, p := range ps {
+		s.WriteRune(' ')
+		s.WriteString(p.String())
+	}
+}
+
 func max(i, j int64) int64 {
 	if i > j {
 		return i

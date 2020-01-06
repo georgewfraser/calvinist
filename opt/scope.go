@@ -82,6 +82,14 @@ func (s Scope) RemoveAll(that Scope) {
 	}
 }
 
+// func (s Scope) Types() []reflect.Type {
+
+// }
+
+// func (s Scope) Index(columns []*zetasql.ResolvedColumnProto) []int {
+
+// }
+
 func makeScope(columns ...*zetasql.ResolvedColumnProto) Scope {
 	s := make(Scope)
 	for _, c := range columns {

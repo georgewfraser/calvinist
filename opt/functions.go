@@ -1,9 +1,9 @@
 package opt
 
-type BuiltInFn int
+type Function int
 
 const (
-	FN_ABS BuiltInFn = iota
+	FN_ABS Function = iota
 	FN_ACOS
 	FN_ACOSH
 	FN_ADD
@@ -249,7 +249,7 @@ const (
 	FN_VAR_SAMP
 )
 
-func (f BuiltInFn) Name() string {
+func (f Function) Name() string {
 	switch f {
 	case FN_ABS:
 		return "ZetaSQL:abs"
@@ -744,7 +744,7 @@ func (f BuiltInFn) Name() string {
 	}
 }
 
-func parseBuiltInFn(name string) BuiltInFn {
+func parseBuiltInFn(name string) Function {
 	switch name {
 	case "ZetaSQL:abs":
 		return FN_ABS

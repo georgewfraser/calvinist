@@ -211,6 +211,7 @@ func (conv *converter) convertSetOperation(q *zetasql.ResolvedSetOperationScanPr
 	case zetasql.ResolvedSetOperationScanEnums_INTERSECT_ALL:
 		operation, distinct = IntersectOperation, false
 	case zetasql.ResolvedSetOperationScanEnums_INTERSECT_DISTINCT:
+		// TODO return a not-supported error
 		operation, distinct = IntersectOperation, true
 	case zetasql.ResolvedSetOperationScanEnums_EXCEPT_ALL:
 		operation, distinct = ExceptOperation, false
@@ -218,50 +219,54 @@ func (conv *converter) convertSetOperation(q *zetasql.ResolvedSetOperationScanPr
 		operation, distinct = ExceptOperation, true
 	}
 	op := LogicalSetOperation{operation, distinct}
-	right := conv.convertAnyResolvedScan(q.InputItemList[len(q.InputItemList)-1].Scan)
-	for i := len(q.InputItemList) - 2; i >= 0; i-- {
-		left := conv.convertAnyResolvedScan(q.InputItemList[i].Scan)
+	// Note that this nests the operations backwards.
+	// For example, `a U b U c` will be nested as (c (b a)).
+	// This is important for `a EXCEPT b`, which needs to be nested as
+	// (EXCEPT b a) so the build side is on the left.
+	right := conv.convertAnyResolvedScan(q.InputItemList[0].Scan)
+	for _, next := range q.InputItemList[1:] {
+		left := conv.convertAnyResolvedScan(next.Scan)
 		right = makeExpr(op, left, right)
 	}
 	return right
 }
 
 func (conv *converter) convertOrderBy(q *zetasql.ResolvedOrderByScanProto) OperatorExpr {
-	order := conv.convertOrderByList(q.OrderByItemList)
-	input := conv.convertAnyResolvedScan(q.InputScan)
-	sort := makeExpr(LogicalSort{order}, input)
-	outputs := conv.convertColumnList(q.Parent.ColumnList)
-	return makeExpr(LogicalProject{outputs}, sort)
-}
-
-func (conv *converter) convertOrderByList(os []*zetasql.ResolvedOrderByItemProto) []OrderBy {
-	es := make([]OrderBy, len(os))
-	for i, o := range os {
+	var sort LogicalSort
+	for _, item := range q.OrderByItemList {
 		// TODO collation, nulls first/last/unspecified
-		es[i] = OrderBy{
-			Column: o.ColumnRef.Column,
-			Desc:   *o.IsDescending,
-		}
+		sort.OrderBy = append(sort.OrderBy, item.ColumnRef.Column)
+		sort.Desc = append(sort.Desc, *item.IsDescending)
 	}
-	return es
-}
-
-func (conv *converter) convertColumnList(cs []*zetasql.ResolvedColumnProto) []As {
-	outputs := make([]As, len(cs))
-	for i, c := range cs {
-		outputs[i] = As{nil, c}
-	}
-	return outputs
+	var project LogicalProject
+	project.Retain = q.Parent.ColumnList
+	return makeExpr(project, makeExpr(sort, conv.convertAnyResolvedScan(q.InputScan)))
 }
 
 func (conv *converter) convertLimitOffset(q *zetasql.ResolvedLimitOffsetScanProto) OperatorExpr {
 	input := conv.convertAnyResolvedScan(q.InputScan)
-	limit := conv.convertExpr(q.Limit, &input)
-	offset := conv.convertExpr(q.Offset, &input)
-	if offset == nil {
-		offset = Literal{0, reflect.TypeOf(int64(0))}
-	}
+	limit := convertLimitOffsetLiteral(q.Limit)
+	offset := convertLimitOffsetLiteral(q.Offset)
 	return makeExpr(LogicalLimit{limit, offset}, input)
+}
+
+func convertLimitOffsetLiteral(i *zetasql.AnyResolvedExprProto) int {
+	if i == nil {
+		return 0
+	}
+	value := i.Node.(*zetasql.AnyResolvedExprProto_ResolvedLiteralNode).ResolvedLiteralNode.Value
+	switch value := value.Value.Value.(type) {
+	case *zetasql.ValueProto_Int32Value:
+		return int(value.Int32Value)
+	case *zetasql.ValueProto_Int64Value:
+		return int(value.Int64Value)
+	case *zetasql.ValueProto_Uint32Value:
+		return int(value.Uint32Value)
+	case *zetasql.ValueProto_Uint64Value:
+		return int(value.Uint64Value)
+	default:
+		panic(value)
+	}
 }
 
 func (conv *converter) convertProject(q *zetasql.ResolvedProjectScanProto) OperatorExpr {
@@ -270,11 +275,16 @@ func (conv *converter) convertProject(q *zetasql.ResolvedProjectScanProto) Opera
 	for _, c := range q.ExprList {
 		computed[*c.Column.ColumnId] = conv.convertExpr(c.Expr, &input)
 	}
-	outputs := make([]As, len(q.Parent.ColumnList))
-	for i, c := range q.Parent.ColumnList {
-		outputs[i] = As{computed[*c.ColumnId], c}
+	var project LogicalProject
+	for _, c := range q.Parent.ColumnList {
+		if expr, ok := computed[*c.ColumnId]; ok {
+			project.Compute = append(project.Compute, expr)
+			project.As = append(project.As, c)
+		} else {
+			project.Retain = append(project.Retain, c)
+		}
 	}
-	return makeExpr(LogicalProject{outputs}, input)
+	return makeExpr(project, input)
 }
 
 func (conv *converter) convertWith(q *zetasql.ResolvedWithScanProto) OperatorExpr {
@@ -293,59 +303,48 @@ func (conv *converter) convertWithRef(q *zetasql.ResolvedWithRefScanProto) Opera
 
 func (conv *converter) convertAggregate(q *zetasql.ResolvedAggregateScanProto) OperatorExpr {
 	input := conv.convertAnyResolvedScan(q.Parent.InputScan)
-	projectGroupBy, groupBy := conv.convertGroupByExprs(q.Parent.GroupByList, &input)
-	projectAggregate, aggregate := conv.convertAggregateFns(q.Parent.AggregateList, &input)
-	var project []As
-	project = append(project, projectGroupBy...)
-	project = append(project, projectAggregate...)
-	input = makeExpr(LogicalProject{project}, input)
-	return makeExpr(LogicalAggregate{groupBy, aggregate}, input)
-}
-
-func (conv *converter) convertGroupByExprs(es []*zetasql.ResolvedComputedColumnProto, outer *OperatorExpr) (project []As, groupBy []*zetasql.ResolvedColumnProto) {
-	project = make([]As, len(es))
-	groupBy = make([]*zetasql.ResolvedColumnProto, len(es))
-	for i, e := range es {
-		scalar := conv.convertExpr(e.Expr, outer)
-		project[i] = As{scalar, e.Column}
-		groupBy[i] = e.Column
+	var project LogicalProject
+	var aggregate LogicalAggregate
+	for _, c := range q.Parent.GroupByList {
+		project.Compute = append(project.Compute, conv.convertExpr(c.Expr, &input))
+		project.As = append(project.As, c.Column)
+		aggregate.GroupBy = append(aggregate.GroupBy, c.Column)
 	}
-	return
-}
-
-func (conv *converter) convertAggregateFns(es []*zetasql.ResolvedComputedColumnProto, outer *OperatorExpr) (project []As, aggregate []CallAggregateFn) {
-	for i, e := range es {
-		fnCall := e.Expr.Node.(*zetasql.AnyResolvedExprProto_ResolvedFunctionCallBaseNode).ResolvedFunctionCallBaseNode
+	retained := make(Scope)
+	for i, c := range q.Parent.AggregateList {
+		fnCall := c.Expr.Node.(*zetasql.AnyResolvedExprProto_ResolvedFunctionCallBaseNode).ResolvedFunctionCallBaseNode
 		nonScalarFnCall := fnCall.Node.(*zetasql.AnyResolvedFunctionCallBaseProto_ResolvedNonScalarFunctionCallBaseNode).ResolvedNonScalarFunctionCallBaseNode
 		aggFnCall := nonScalarFnCall.Node.(*zetasql.AnyResolvedNonScalarFunctionCallBaseProto_ResolvedAggregateFunctionCallNode).ResolvedAggregateFunctionCallNode
-		var call CallAggregateFn
-		call.Fn = parseBuiltInFn(*aggFnCall.Parent.Parent.Function.Name)
-		call.Distinct = *aggFnCall.Parent.Distinct
-		call.IgnoreNulls = *aggFnCall.Parent.NullHandlingModifier == zetasql.ResolvedNonScalarFunctionCallBaseEnums_IGNORE_NULLS
-		call.Column = e.Column
+		aggregate.AggregateFns = append(aggregate.AggregateFns, parseBuiltInFn(*aggFnCall.Parent.Parent.Function.Name))
+		aggregate.Distinct = append(aggregate.Distinct, *aggFnCall.Parent.Distinct)
+		aggregate.IgnoreNulls = append(aggregate.IgnoreNulls, *aggFnCall.Parent.NullHandlingModifier == zetasql.ResolvedNonScalarFunctionCallBaseEnums_IGNORE_NULLS)
+		aggregate.As = append(aggregate.As, c.Column)
 		args := aggFnCall.Parent.Parent.ArgumentList
-		// If aggregate has no args, add a no-arg CallAggregateFn and continue.
+		// If aggregate function takes no args, append a no-arg function call and continue.
 		// No projection is necessary.
 		if len(args) == 0 {
-			aggregate = append(aggregate, call)
+			aggregate.Aggregate = append(aggregate.Aggregate, nil)
 			continue
 		}
 		// If aggregate has a column references as its arg, add the column reference directly and continue.
 		if expr, ok := args[0].Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode); ok {
 			column := expr.ResolvedColumnRefNode.Column
-			call.Arg = column
-			project = append(project, As{Column{column}, column})
-			aggregate = append(aggregate, call)
+			if !retained.Contains(column) {
+				project.Retain = append(project.Retain, column)
+				retained.Add(column)
+			}
+			aggregate.Aggregate = append(aggregate.Aggregate, column)
 			continue
 		}
 		// Otherwise, generate a pseudo-column to hold the intermediate expression.
-		scalar := conv.convertExpr(args[0], outer)
+		scalar := conv.convertExpr(args[0], &input)
 		column := conv.createColumn("$project", fmt.Sprintf("$agg%d", i+1))
-		call.Arg = column
-		project = append(project, As{scalar, column})
-		aggregate = append(aggregate, call)
+		// TODO dedupe identical, inline-able sub-expressions
+		project.Compute = append(project.Compute, scalar)
+		project.As = append(project.As, column)
+		aggregate.Aggregate = append(aggregate.Aggregate, column)
 	}
-	return
+	return makeExpr(aggregate, makeExpr(project, input))
 }
 
 func (conv *converter) convertExprList(es []*zetasql.AnyResolvedExprProto, outer *OperatorExpr) []ScalarExpr {
@@ -609,26 +608,28 @@ func (conv *converter) convertUpdateStmt(q *zetasql.ResolvedUpdateStmtProto) Ope
 		where := conv.convertPredicate(q.WhereExpr, &input)
 		input = makeExpr(LogicalFilter{where}, input)
 	}
-	var projects []As
-	var updates []UpdateItem
+	var project LogicalProject
+	var update LogicalUpdate
 	for i, item := range q.UpdateItemList {
 		// TODO structs, protos
 		target := item.Target.Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode).ResolvedColumnRefNode.Column
+		update.Targets = append(update.Targets, target)
 		if column, ok := item.SetValue.Value.Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode); ok {
-			projects = append(projects, As{nil, column.ResolvedColumnRefNode.Column})
-			updates = append(updates, UpdateItem{target, column.ResolvedColumnRefNode.Column})
+			project.Retain = append(project.Retain, column.ResolvedColumnRefNode.Column)
+			update.Values = append(update.Values, column.ResolvedColumnRefNode.Column)
 			continue
 		}
 		if _, setDefault := item.SetValue.Value.Node.(*zetasql.AnyResolvedExprProto_ResolvedDmldefaultNode); setDefault {
-			updates = append(updates, UpdateItem{target, nil})
+			update.Values = append(update.Values, nil)
 			continue
 		}
-		expr := conv.convertExpr(item.SetValue.Value, &input)
+		scalar := conv.convertExpr(item.SetValue.Value, &input)
 		intermediate := conv.createColumn("$update", fmt.Sprintf("$col%d", i+1))
-		projects = append(projects, As{expr, intermediate})
-		updates = append(updates, UpdateItem{target, intermediate})
+		project.Compute = append(project.Compute, scalar)
+		project.As = append(project.As, intermediate)
+		update.Values = append(update.Values, intermediate)
 	}
-	return makeExpr(LogicalUpdate{updates}, makeExpr(LogicalProject{projects}, input))
+	return makeExpr(update, makeExpr(project, input))
 }
 
 func (conv *converter) convertRename(q *zetasql.ResolvedRenameStmtProto) OperatorExpr {
@@ -661,14 +662,13 @@ func (conv *converter) convertCreateIndex(q *zetasql.ResolvedCreateIndexStmtProt
 
 func (conv *converter) convertCreateTableAs(q *zetasql.ResolvedCreateTableAsSelectStmtProto) OperatorExpr {
 	input := conv.convertAnyResolvedScan(q.Query)
-	project := make([]As, len(q.OutputColumnList))
+	var project LogicalProject
 	for i := range q.OutputColumnList {
-		inColumn := q.OutputColumnList[i].Column
-		outColumn := q.Parent.ColumnDefinitionList[i].Column
-		project[i] = As{Column{inColumn}, outColumn}
+		project.Compute = append(project.Compute, Column{q.OutputColumnList[i].Column})
+		project.As = append(project.As, q.Parent.ColumnDefinitionList[i].Column)
 	}
 	create := conv.convertCreateTableBase(q.Parent)
-	return makeExpr(LogicalDML{create}, makeExpr(LogicalProject{project}, input))
+	return makeExpr(LogicalDML{create}, makeExpr(project, input))
 }
 
 func (conv *converter) convertCreateTable(q *zetasql.ResolvedCreateTableStmtProto) OperatorExpr {

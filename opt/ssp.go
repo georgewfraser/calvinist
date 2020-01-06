@@ -186,7 +186,9 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 	case LogicalProject:
 		var props logicalProps
 		props.cardinality = inputs[0].cardinality
-		props.schema = schemaFromAttrs(op.Exprs)
+		props.schema = make(Scope)
+		props.schema.AddAll(op.Retain...)
+		props.schema.AddAll(op.As...)
 		return props
 	case LogicalJoin:
 		var props logicalProps
@@ -222,9 +224,7 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		props.cardinality = inputs[0].cardinality / 2
 		props.schema = make(Scope)
 		props.schema.AddAll(op.GroupBy...)
-		for _, call := range op.Aggregate {
-			props.schema.Add(call.Column)
-		}
+		props.schema.AddAll(op.As...)
 		return props
 	case LogicalLimit:
 		var props logicalProps
@@ -249,13 +249,6 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 	default:
 		panic(op)
 	}
-}
-func schemaFromAttrs(ass []As) Scope {
-	schema := make(Scope)
-	for _, as := range ass {
-		schema.Add(as.Column)
-	}
-	return schema
 }
 
 // physicalCost computes the local cost of the physical operator at the head of a multi-expression tree.
