@@ -19,7 +19,6 @@ const (
 	LogicalFilterType
 	LogicalProjectType
 	LogicalJoinType
-	LogicalMarkJoinType
 	LogicalWithType
 	LogicalGetWithType
 	LogicalAggregateType
@@ -37,7 +36,6 @@ const (
 	ProjectType
 	NestedLoopType
 	HashJoinType
-	MarkJoinType
 	AggregateType
 	LimitType
 	SortType
@@ -55,13 +53,13 @@ const (
 func (op OperatorType) IsPhysical() bool {
 	switch op {
 	case LogicalGetType, LogicalFilterType, LogicalProjectType,
-		LogicalJoinType, LogicalMarkJoinType,
+		LogicalJoinType,
 		LogicalWithType, LogicalGetWithType,
 		LogicalAggregateType, LogicalLimitType, LogicalSortType, LogicalSetOperationType,
 		LogicalInsertType, LogicalUpdateType, LogicalDeleteType, LogicalDMLType:
 		return false
 	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType,
-		NestedLoopType, HashJoinType, MarkJoinType,
+		NestedLoopType, HashJoinType,
 		AggregateType, LimitType, SortType, SetOperationType,
 		CreateTempTableType, GetTempTableType,
 		InsertType, UpdateType, DeleteType, ExecuteDMLType, CreateTableAsType:
@@ -83,8 +81,6 @@ func (op OperatorType) String() string {
 		return "LogicalProjectType"
 	case LogicalJoinType:
 		return "LogicalJoinType"
-	case LogicalMarkJoinType:
-		return "LogicalMarkJoinType"
 	case LogicalWithType:
 		return "LogicalWithType"
 	case LogicalGetWithType:
@@ -117,8 +113,6 @@ func (op OperatorType) String() string {
 		return "NestedLoopType"
 	case HashJoinType:
 		return "HashJoinType"
-	case MarkJoinType:
-		return "MarkJoinType"
 	case AggregateType:
 		return "AggregateType"
 	case LimitType:
@@ -196,12 +190,13 @@ func correlatedOperator(op Operator, inputs []Scope) bool {
 	case LogicalProject:
 		return correlatedExprs(op.Compute, inputs)
 	case LogicalJoin:
+		if op.JoinType == MarkJoinType {
+			inputsWithMark := make([]Scope, len(inputs)+1)
+			copy(inputsWithMark, inputs)
+			inputsWithMark[len(inputs)] = makeScope(op.Mark)
+			return correlatedExprs(op.Predicates, inputsWithMark)
+		}
 		return correlatedExprs(op.Predicates, inputs)
-	case LogicalMarkJoin:
-		inputsWithMark := make([]Scope, len(inputs)+1)
-		copy(inputsWithMark, inputs)
-		inputsWithMark[len(inputs)] = makeScope(op.Mark)
-		return correlatedExprs(op.Predicates, inputsWithMark)
 	case LogicalWith:
 		return false
 	case LogicalGetWith:
@@ -262,13 +257,10 @@ func equalOperator(left, right Operator) bool {
 		if left.JoinType != right.JoinType {
 			return false
 		}
-		if !equalExprs(left.Predicates, right.Predicates) {
+		if (left.Mark == nil || right.Mark == nil) && (left.Mark != nil || right.Mark != nil) {
 			return false
 		}
-		return true
-	case LogicalMarkJoin:
-		right := right.(LogicalMarkJoin)
-		if *left.Mark.ColumnId != *right.Mark.ColumnId {
+		if (left.Mark != nil && right.Mark != nil) && (*left.Mark.ColumnId != *right.Mark.ColumnId) {
 			return false
 		}
 		if !equalExprs(left.Predicates, right.Predicates) {
@@ -357,10 +349,9 @@ func hashOperator(op Operator, h hash.Hash32) {
 	case LogicalJoin:
 		binary.Write(h, binary.LittleEndian, op.JoinType)
 		hashExprs(op.Predicates, h)
-	case LogicalMarkJoin:
-		binary.Write(h, binary.LittleEndian, op.Type())
-		binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
-		hashExprs(op.Predicates, h)
+		if op.Mark != nil {
+			binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
+		}
 	case LogicalWith:
 		binary.Write(h, binary.LittleEndian, op.Type())
 		h.Write([]byte(op.Name))

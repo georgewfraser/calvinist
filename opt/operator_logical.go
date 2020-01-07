@@ -32,13 +32,8 @@ type (
 	LogicalJoin struct {
 		JoinType   JoinType
 		Predicates []ScalarExpr
-	}
-
-	// LogicalMarkJoin implements "Mark Join" from http://btw2017.informatik.uni-stuttgart.de/slidesandpapers/F1-10-37/paper_web.pdf
-	// The correlated subquery is always on the left.
-	LogicalMarkJoin struct {
-		Mark       *zetasql.ResolvedColumnProto
-		Predicates []ScalarExpr
+		// If JoinType == MarkJoin, Mark is the output of the left side of the join.
+		Mark *zetasql.ResolvedColumnProto
 	}
 
 	// LogicalWith implements with subquery as (_) _
@@ -108,9 +103,12 @@ const (
 	// AntiJoinType indicates an anti-join like `select 1 from customer where store_id not in (select store_id from store)`.
 	// Note that like SemiJoinType, the left side is the build side of the join.
 	AntiJoinType
-	// SingleJoin implements "Single Join" from http://btw2017.informatik.uni-stuttgart.de/slidesandpapers/F1-10-37/paper_web.pdf
+	// SingleJoinType implements "Single Join" from http://btw2017.informatik.uni-stuttgart.de/slidesandpapers/F1-10-37/paper_web.pdf
 	// The correlated subquery is always on the left.
 	SingleJoinType
+	// MarkJoinType implements "Mark Join" from http://btw2017.informatik.uni-stuttgart.de/slidesandpapers/F1-10-37/paper_web.pdf
+	// The correlated subquery is always on the left.
+	MarkJoinType
 )
 
 func (op JoinType) String() string {
@@ -127,6 +125,8 @@ func (op JoinType) String() string {
 		return "AntiJoinType"
 	case SingleJoinType:
 		return "SingleJoinType"
+	case MarkJoinType:
+		return "MarkJoinType"
 	default:
 		panic(op)
 	}
@@ -157,7 +157,6 @@ func (LogicalGet) operatorNode()          {}
 func (LogicalFilter) operatorNode()       {}
 func (LogicalProject) operatorNode()      {}
 func (LogicalJoin) operatorNode()         {}
-func (LogicalMarkJoin) operatorNode()     {}
 func (LogicalWith) operatorNode()         {}
 func (LogicalGetWith) operatorNode()      {}
 func (LogicalAggregate) operatorNode()    {}
@@ -173,7 +172,6 @@ func (LogicalGet) Type() OperatorType          { return LogicalGetType }
 func (LogicalFilter) Type() OperatorType       { return LogicalFilterType }
 func (LogicalProject) Type() OperatorType      { return LogicalProjectType }
 func (LogicalJoin) Type() OperatorType         { return LogicalJoinType }
-func (LogicalMarkJoin) Type() OperatorType     { return LogicalMarkJoinType }
 func (LogicalWith) Type() OperatorType         { return LogicalWithType }
 func (LogicalGetWith) Type() OperatorType      { return LogicalGetWithType }
 func (LogicalAggregate) Type() OperatorType    { return LogicalAggregateType }
@@ -227,12 +225,6 @@ func (op LogicalJoin) String() string {
 	s.WriteString(reflect.TypeOf(op).Name())
 	s.WriteRune(' ')
 	s.WriteString(op.JoinType.String())
-	writePredicates(op.Predicates, &s)
-	return s.String()
-}
-func (op LogicalMarkJoin) String() string {
-	var s strings.Builder
-	s.WriteString(reflect.TypeOf(op).Name())
 	writePredicates(op.Predicates, &s)
 	return s.String()
 }
@@ -393,7 +385,7 @@ func (op LogicalJoin) cardinality(inputs []logicalProps) int64 {
 		return max(left, right)
 	case OuterJoinType:
 		return left + right
-	case RightJoinType, SemiJoinType, AntiJoinType, SingleJoinType:
+	case RightJoinType, SemiJoinType, AntiJoinType, SingleJoinType, MarkJoinType:
 		return right
 	default:
 		panic(op.JoinType)

@@ -159,13 +159,13 @@ func (conv *converter) convertJoin(q *zetasql.ResolvedJoinScanProto) OperatorExp
 func asJoin(q *zetasql.ResolvedJoinScanProto, left, right OperatorExpr) OperatorExpr {
 	switch *q.JoinType {
 	case zetasql.ResolvedJoinScanEnums_INNER:
-		return makeExpr(LogicalJoin{InnerJoinType, nil}, left, right)
+		return makeExpr(LogicalJoin{InnerJoinType, nil, nil}, left, right)
 	case zetasql.ResolvedJoinScanEnums_LEFT:
-		return makeExpr(LogicalJoin{RightJoinType, nil}, right, left)
+		return makeExpr(LogicalJoin{RightJoinType, nil, nil}, right, left)
 	case zetasql.ResolvedJoinScanEnums_RIGHT:
-		return makeExpr(LogicalJoin{RightJoinType, nil}, left, right)
+		return makeExpr(LogicalJoin{RightJoinType, nil, nil}, left, right)
 	case zetasql.ResolvedJoinScanEnums_FULL:
-		return makeExpr(LogicalJoin{OuterJoinType, nil}, left, right)
+		return makeExpr(LogicalJoin{OuterJoinType, nil, nil}, left, right)
 	default:
 		panic(*q.JoinType)
 	}
@@ -493,14 +493,14 @@ func (conv *converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 	switch *e.SubqueryType {
 	case zetasql.ResolvedSubqueryExprEnums_SCALAR:
 		corr := conv.convertAnyResolvedScan(e.Subquery)
-		*outer = makeExpr(LogicalJoin{SingleJoinType, nil}, corr, *outer)
+		*outer = makeExpr(LogicalJoin{SingleJoinType, nil, nil}, corr, *outer)
 		return Column{singleColumn(e.Subquery)}
 	case zetasql.ResolvedSubqueryExprEnums_ARRAY:
 		panic("TODO")
 	case zetasql.ResolvedSubqueryExprEnums_EXISTS:
 		mark := conv.createColumn("$mark", "$exists")
 		corr := conv.convertAnyResolvedScan(e.Subquery)
-		*outer = makeExpr(LogicalMarkJoin{mark, nil}, corr, *outer)
+		*outer = makeExpr(LogicalJoin{MarkJoinType, nil, mark}, corr, *outer)
 		return Column{mark}
 	case zetasql.ResolvedSubqueryExprEnums_IN:
 		mark := conv.createColumn("$mark", "$in")
@@ -510,7 +510,7 @@ func (conv *converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 		args := []ScalarExpr{in, sel}
 		equals := CallFn{FN_EQUAL, args}
 		predicates := []ScalarExpr{equals}
-		*outer = makeExpr(LogicalMarkJoin{mark, predicates}, corr, *outer)
+		*outer = makeExpr(LogicalJoin{MarkJoinType, predicates, mark}, corr, *outer)
 		return Column{mark}
 	default:
 		panic(*e.SubqueryType)
@@ -602,7 +602,7 @@ func (conv *converter) convertUpdateStmt(q *zetasql.ResolvedUpdateStmtProto) Ope
 	input := conv.convertTableScan(q.TableScan)
 	if q.FromScan != nil {
 		from := conv.convertAnyResolvedScan(q.FromScan)
-		input = makeExpr(LogicalJoin{InnerJoinType, nil}, input, from)
+		input = makeExpr(LogicalJoin{InnerJoinType, nil, nil}, input, from)
 	}
 	if q.WhereExpr != nil {
 		where := conv.convertPredicate(q.WhereExpr, &input)

@@ -121,7 +121,7 @@ var optTests = []struct {
 		query: `select first_name from person where person_id in (select person_id from customer)`,
 		expect: `Project person.first_name
 					Filter $mark.$in
-						MarkJoin (ZetaSQL:$equal person.person_id customer.person_id)
+						HashJoin MarkJoinType (ZetaSQL:$equal person.person_id customer.person_id)
 							Project customer.person_id
 								SeqScan customer
 							SeqScan person`,
@@ -138,7 +138,7 @@ var optTests = []struct {
 	{
 		query: `select first_name from person where person_id in (select person_id from customer) or person_id = 1`,
 		expect: `Project person.first_name
-					MarkJoin (ZetaSQL:$or $mark.$in (ZetaSQL:$equal person.person_id 1)) (ZetaSQL:$equal person.person_id customer.person_id)
+					HashJoin MarkJoinType (ZetaSQL:$equal person.person_id customer.person_id) (ZetaSQL:$or $mark.$in (ZetaSQL:$equal person.person_id 1))
 						Project customer.person_id
 							SeqScan customer
 						SeqScan person`,
@@ -314,7 +314,7 @@ var optTests = []struct {
 		// because it's a parameter of the subquery, and removing it from the group-by
 		expect: `LogicalProject 1:$query.$col1
 					LogicalFilter $mark.$in
-						LogicalMarkJoin (ZetaSQL:$equal customer.customer_id $aggregate.$agg1)
+						LogicalJoin MarkJoinType (ZetaSQL:$equal customer.customer_id $aggregate.$agg1)
 							LogicalProject $aggregate.$agg1
 								LogicalAggregate $groupby.account_number $groupby.account_number (ZetaSQL:max customer.customer_id):$aggregate.$agg1
 									LogicalProject customer.customer_id customer.account_number:$groupby.account_number customer.account_number:$groupby.account_number

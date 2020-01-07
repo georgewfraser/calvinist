@@ -52,13 +52,7 @@ type (
 	HashJoin struct {
 		JoinType                        JoinType
 		EquiPredicates, OtherPredicates []ScalarExpr
-	}
-
-	// MarkJoin implements a decorrelated mark-join.
-	// TODO this is a nested loop, we also need a hash mark join.
-	MarkJoin struct {
-		Mark       *zetasql.ResolvedColumnProto
-		Predicates []ScalarExpr
+		Mark                            *zetasql.ResolvedColumnProto
 	}
 
 	CreateTempTable struct {
@@ -121,7 +115,6 @@ func (Filter) operatorNode()          {}
 func (Project) operatorNode()         {}
 func (NestedLoop) operatorNode()      {}
 func (HashJoin) operatorNode()        {}
-func (MarkJoin) operatorNode()        {}
 func (CreateTempTable) operatorNode() {}
 func (GetTempTable) operatorNode()    {}
 func (Aggregate) operatorNode()       {}
@@ -140,7 +133,6 @@ func (Filter) Type() OperatorType          { return FilterType }
 func (Project) Type() OperatorType         { return ProjectType }
 func (NestedLoop) Type() OperatorType      { return NestedLoopType }
 func (HashJoin) Type() OperatorType        { return HashJoinType }
-func (MarkJoin) Type() OperatorType        { return MarkJoinType }
 func (CreateTempTable) Type() OperatorType { return CreateTempTableType }
 func (GetTempTable) Type() OperatorType    { return GetTempTableType }
 func (Aggregate) Type() OperatorType       { return AggregateType }
@@ -181,12 +173,6 @@ func (op HashJoin) String() string {
 		s.WriteRune(' ')
 		s.WriteString(p.String())
 	}
-	return s.String()
-}
-func (op MarkJoin) String() string {
-	var s strings.Builder
-	s.WriteString("MarkJoin")
-	writePredicates(op.Predicates, &s)
 	return s.String()
 }
 func (op CreateTempTable) String() string {

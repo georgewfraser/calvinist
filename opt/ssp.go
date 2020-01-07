@@ -194,11 +194,9 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		var props logicalProps
 		props.cardinality = op.cardinality(inputs)
 		props.schema = inputs[0].schema.Union(inputs[1].schema)
-		return props
-	case LogicalMarkJoin:
-		var props logicalProps
-		props.cardinality = inputs[1].cardinality
-		props.schema = inputs[1].schema.Union(makeScope(op.Mark))
+		if op.JoinType == MarkJoinType {
+			props.schema.Add(op.Mark)
+		}
 		return props
 	case LogicalWith:
 		var props logicalProps
@@ -272,6 +270,11 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 		if len(op.Predicates) > 0 {
 			total += Cost(left*right) * costCPUPred
 		}
+		// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)
+		// If we ever allow pushing predicates into joins, filters, and table scans, we will want to eliminate this
+		if op.JoinType == MarkJoinType {
+			total += Cost(output.cardinality) * costTouchCopy
+		}
 		return total
 	case HashJoin:
 		left, right := inputs[0].cardinality, inputs[1].cardinality
@@ -279,13 +282,12 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 		if len(op.OtherPredicates) > 0 {
 			total += Cost(right) * costCPUPred
 		}
-		return total
-	case MarkJoin:
-		left, right := inputs[0].cardinality, inputs[1].cardinality
 		// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)
 		// If we ever allow pushing predicates into joins, filters, and table scans, we will want to eliminate this
-		outputAndProjectMark := Cost(output.cardinality) * costTouchCopy * 2
-		return Cost(left)*costHashBuild + Cost(right)*costHashProbe + outputAndProjectMark
+		if op.JoinType == MarkJoinType {
+			total += Cost(output.cardinality) * costTouchCopy
+		}
+		return total
 	case CreateTempTable:
 		width := int64(inputs[0].schema.Size())
 		length := inputs[0].cardinality
