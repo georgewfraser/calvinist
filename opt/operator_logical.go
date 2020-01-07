@@ -191,7 +191,7 @@ func (op LogicalGet) String() string {
 		s.WriteRune(' ')
 		s.WriteString(*op.Table.Table.FullName)
 	}
-	if verbose {
+	if verbose && op.Table != nil {
 		for _, c := range op.Table.Parent.ColumnList {
 			s.WriteRune(' ')
 			s.WriteString(Column{c}.String())

@@ -13,11 +13,23 @@ import (
 func Convert(q *zetasql.AnyResolvedStatementProto) OperatorExpr {
 	var conv converter
 	result := conv.convertAnyStmt(q)
+	for i, c := range conv.createdColumns {
+		*c.ColumnId = conv.maxColumnId + 1 + int64(i)
+	}
 	return result
 }
 
 type converter struct {
-	countColumns int64
+	createdColumns []*zetasql.ResolvedColumnProto
+	maxColumnId    int64
+}
+
+func (conv *converter) checkColumns(cs []*zetasql.ResolvedColumnProto) {
+	for _, c := range cs {
+		if *c.ColumnId > conv.maxColumnId {
+			conv.maxColumnId = *c.ColumnId
+		}
+	}
 }
 
 func (conv *converter) convertAnyStmt(q *zetasql.AnyResolvedStatementProto) OperatorExpr {
@@ -105,33 +117,44 @@ func (conv *converter) convertQueryStmt(q *zetasql.ResolvedQueryStmtProto) Opera
 func (conv *converter) convertAnyResolvedScan(q *zetasql.AnyResolvedScanProto) OperatorExpr {
 	switch node := q.Node.(type) {
 	case *zetasql.AnyResolvedScanProto_ResolvedSingleRowScanNode:
+		conv.checkColumns(node.ResolvedSingleRowScanNode.Parent.ColumnList)
 		return conv.convertSingleRow(node.ResolvedSingleRowScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedTableScanNode:
+		conv.checkColumns(node.ResolvedTableScanNode.Parent.ColumnList)
 		return conv.convertTableScan(node.ResolvedTableScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedJoinScanNode:
+		conv.checkColumns(node.ResolvedJoinScanNode.Parent.ColumnList)
 		return conv.convertJoin(node.ResolvedJoinScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedArrayScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedFilterScanNode:
+		conv.checkColumns(node.ResolvedFilterScanNode.Parent.ColumnList)
 		return conv.convertFilter(node.ResolvedFilterScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedSetOperationScanNode:
+		conv.checkColumns(node.ResolvedSetOperationScanNode.Parent.ColumnList)
 		return conv.convertSetOperation(node.ResolvedSetOperationScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedOrderByScanNode:
+		conv.checkColumns(node.ResolvedOrderByScanNode.Parent.ColumnList)
 		return conv.convertOrderBy(node.ResolvedOrderByScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedLimitOffsetScanNode:
+		conv.checkColumns(node.ResolvedLimitOffsetScanNode.Parent.ColumnList)
 		return conv.convertLimitOffset(node.ResolvedLimitOffsetScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedWithRefScanNode:
+		conv.checkColumns(node.ResolvedWithRefScanNode.Parent.ColumnList)
 		return conv.convertWithRef(node.ResolvedWithRefScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedAnalyticScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedSampleScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedProjectScanNode:
+		conv.checkColumns(node.ResolvedProjectScanNode.Parent.ColumnList)
 		return conv.convertProject(node.ResolvedProjectScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedWithScanNode:
+		conv.checkColumns(node.ResolvedWithScanNode.Parent.ColumnList)
 		return conv.convertWith(node.ResolvedWithScanNode)
 	case *zetasql.AnyResolvedScanProto_ResolvedTvfscanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedRelationArgumentScanNode:
 	case *zetasql.AnyResolvedScanProto_ResolvedAggregateScanBaseNode:
 		pick := node.ResolvedAggregateScanBaseNode.Node
 		cast := pick.(*zetasql.AnyResolvedAggregateScanBaseProto_ResolvedAggregateScanNode)
+		conv.checkColumns(cast.ResolvedAggregateScanNode.Parent.Parent.ColumnList)
 		return conv.convertAggregate(cast.ResolvedAggregateScanNode)
 	}
 	panic(q.Node)
@@ -518,13 +541,13 @@ func (conv *converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 }
 
 func (conv *converter) createColumn(table, column string) *zetasql.ResolvedColumnProto {
-	conv.countColumns--
-	id := conv.countColumns
-	return &zetasql.ResolvedColumnProto{
-		ColumnId:  &id,
-		TableName: &table,
-		Name:      &column,
-	}
+	var id int64 // This will be assigned later
+	var c zetasql.ResolvedColumnProto
+	c.ColumnId = &id
+	c.TableName = &table
+	c.Name = &column
+	conv.createdColumns = append(conv.createdColumns, &c)
+	return &c
 }
 
 func singleColumn(q *zetasql.AnyResolvedScanProto) *zetasql.ResolvedColumnProto {
