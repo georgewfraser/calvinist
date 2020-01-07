@@ -166,14 +166,14 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		var props logicalProps
 		if op.Table == nil {
 			props.cardinality = 1
-			props.schema = emptyScope
+			props.schema = emptySchema
 			return props
 		}
 		props.cardinality = ss.stats.cardinality(op.Table.Table)
 		if len(op.Predicates) > 0 {
 			props.cardinality /= 2
 		}
-		props.schema = makeScope(op.Table.Parent.ColumnList...)
+		props.schema = makeSchema(op.Table.Parent.ColumnList...)
 		return props
 	case LogicalFilter:
 		var props logicalProps
@@ -186,7 +186,7 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 	case LogicalProject:
 		var props logicalProps
 		props.cardinality = inputs[0].cardinality
-		props.schema = make(Scope)
+		props.schema = make(Schema)
 		props.schema.AddAll(op.Retain...)
 		props.schema.AddAll(op.As...)
 		return props
@@ -210,12 +210,12 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		}
 		var props logicalProps
 		props.cardinality = ss.groups[gid].props.cardinality
-		props.schema = makeScope(op.With.Parent.ColumnList...)
+		props.schema = makeSchema(op.With.Parent.ColumnList...)
 		return props
 	case LogicalAggregate:
 		var props logicalProps
 		props.cardinality = inputs[0].cardinality / 2
-		props.schema = make(Scope)
+		props.schema = make(Schema)
 		props.schema.AddAll(op.GroupBy...)
 		props.schema.AddAll(op.As...)
 		return props
@@ -237,7 +237,7 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 	case LogicalInsert, LogicalUpdate, LogicalDelete, LogicalDML:
 		var props logicalProps
 		props.cardinality = 0
-		props.schema = emptyScope
+		props.schema = emptySchema
 		return props
 	default:
 		panic(op)

@@ -310,7 +310,7 @@ func (conv *converter) convertAggregate(q *zetasql.ResolvedAggregateScanProto) O
 		project.As = append(project.As, c.Column)
 		aggregate.GroupBy = append(aggregate.GroupBy, c.Column)
 	}
-	retained := make(Scope)
+	retained := make(Schema)
 	for i, c := range q.Parent.AggregateList {
 		fnCall := c.Expr.Node.(*zetasql.AnyResolvedExprProto_ResolvedFunctionCallBaseNode).ResolvedFunctionCallBaseNode
 		nonScalarFnCall := fnCall.Node.(*zetasql.AnyResolvedFunctionCallBaseProto_ResolvedNonScalarFunctionCallBaseNode).ResolvedNonScalarFunctionCallBaseNode

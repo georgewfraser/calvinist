@@ -21,8 +21,8 @@ const (
 
 type ScalarExpr interface {
 	exprNode()
-	used() Scope
-	correlated(inputs []Scope) bool
+	used() Schema
+	correlated(inputs []Schema) bool
 	hash(hash.Hash32)
 	equal(ScalarExpr) bool
 	String() string
@@ -52,23 +52,23 @@ func (Column) exprNode()  {}
 func (CallFn) exprNode()  {}
 func (Cast) exprNode()    {}
 
-func (e Literal) used() Scope {
-	return emptyScope
+func (e Literal) used() Schema {
+	return emptySchema
 }
-func (e Column) used() Scope {
-	return makeScope(e.Column)
+func (e Column) used() Schema {
+	return makeSchema(e.Column)
 }
-func (e CallFn) used() Scope {
-	return unionScope(e.Args)
+func (e CallFn) used() Schema {
+	return unionSchema(e.Args)
 }
-func (e Cast) used() Scope {
+func (e Cast) used() Schema {
 	return e.Value.used()
 }
 
-func (e Literal) correlated(inputs []Scope) bool {
+func (e Literal) correlated(inputs []Schema) bool {
 	return false
 }
-func (e Column) correlated(inputs []Scope) bool {
+func (e Column) correlated(inputs []Schema) bool {
 	for _, schema := range inputs {
 		if schema.Contains(e.Column) {
 			return false
@@ -76,7 +76,7 @@ func (e Column) correlated(inputs []Scope) bool {
 	}
 	return true
 }
-func (e CallFn) correlated(inputs []Scope) bool {
+func (e CallFn) correlated(inputs []Schema) bool {
 	for _, a := range e.Args {
 		if a.correlated(inputs) {
 			return true
@@ -84,7 +84,7 @@ func (e CallFn) correlated(inputs []Scope) bool {
 	}
 	return false
 }
-func (e Cast) correlated(inputs []Scope) bool {
+func (e Cast) correlated(inputs []Schema) bool {
 	return e.Value.correlated(inputs)
 }
 
@@ -170,8 +170,8 @@ func (e Cast) String() string {
 	return s.String()
 }
 
-func unionScope(exprs []ScalarExpr) Scope {
-	union := make(Scope)
+func unionSchema(exprs []ScalarExpr) Schema {
+	union := make(Schema)
 	for _, e := range exprs {
 		union.Merge(e.used())
 	}

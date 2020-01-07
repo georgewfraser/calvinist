@@ -158,7 +158,7 @@ type OperatorExpr struct {
 }
 
 func (op OperatorExpr) correlated() bool {
-	inputs := make([]Scope, len(op.Inputs))
+	inputs := make([]Schema, len(op.Inputs))
 	for i, in := range op.Inputs {
 		inputs[i] = in.props.schema
 	}
@@ -173,7 +173,7 @@ func (op OperatorExpr) correlated() bool {
 	return false
 }
 
-func correlatedOperator(op Operator, inputs []Scope) bool {
+func correlatedOperator(op Operator, inputs []Schema) bool {
 	switch op := op.(type) {
 	case Leaf:
 		// We only check if the materialized part of the expression is correlated.
@@ -183,17 +183,17 @@ func correlatedOperator(op Operator, inputs []Scope) bool {
 		if op.Table == nil {
 			return len(op.Predicates) > 0
 		}
-		scope := makeScope(op.Table.Parent.ColumnList...)
-		return correlatedExprs(op.Predicates, []Scope{scope})
+		schema := makeSchema(op.Table.Parent.ColumnList...)
+		return correlatedExprs(op.Predicates, []Schema{schema})
 	case LogicalFilter:
 		return correlatedExprs(op.Predicates, inputs)
 	case LogicalProject:
 		return correlatedExprs(op.Compute, inputs)
 	case LogicalJoin:
 		if op.JoinType == MarkJoinType {
-			inputsWithMark := make([]Scope, len(inputs)+1)
+			inputsWithMark := make([]Schema, len(inputs)+1)
 			copy(inputsWithMark, inputs)
-			inputsWithMark[len(inputs)] = makeScope(op.Mark)
+			inputsWithMark[len(inputs)] = makeSchema(op.Mark)
 			return correlatedExprs(op.Predicates, inputsWithMark)
 		}
 		return correlatedExprs(op.Predicates, inputs)
@@ -215,7 +215,7 @@ func correlatedOperator(op Operator, inputs []Scope) bool {
 		panic(op)
 	}
 }
-func correlatedExprs(es []ScalarExpr, inputs []Scope) bool {
+func correlatedExprs(es []ScalarExpr, inputs []Schema) bool {
 	for _, e := range es {
 		if e.correlated(inputs) {
 			return true
@@ -223,7 +223,7 @@ func correlatedExprs(es []ScalarExpr, inputs []Scope) bool {
 	}
 	return false
 }
-func correlatedColumns(cs []*zetasql.ResolvedColumnProto, inputs []Scope) bool {
+func correlatedColumns(cs []*zetasql.ResolvedColumnProto, inputs []Schema) bool {
 	for _, c := range cs {
 		if (Column{c}).correlated(inputs) {
 			return true

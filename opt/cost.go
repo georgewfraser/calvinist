@@ -108,9 +108,9 @@ func (stats Stats) fetchingCost(cost logicalProps) Cost {
 	return total
 }
 
-func (stats Stats) tableMaxCuCards(scope Scope) map[string]int64 {
+func (stats Stats) tableMaxCuCards(schema Schema) map[string]int64 {
 	max := make(map[string]int64)
-	for _, c := range scope {
+	for _, c := range schema {
 		if stats.columnUniqueCardinality(c) >= max[*c.TableName] {
 			max[*c.TableName] = stats.columnUniqueCardinality(c)
 		}
@@ -118,9 +118,9 @@ func (stats Stats) tableMaxCuCards(scope Scope) map[string]int64 {
 	return max
 }
 
-func tableWidths(scope Scope) map[string]int64 {
+func tableWidths(schema Schema) map[string]int64 {
 	widths := make(map[string]int64)
-	for _, c := range scope {
+	for _, c := range schema {
 		widths[*c.TableName] = widths[*c.TableName] + 1
 	}
 	return widths

@@ -17,7 +17,7 @@ type group struct {
 	// these logical characteristics will not change.
 	props logicalProps
 	// lowerBound is a crude estimate of the lowest-cost plan we could possibly discover.
-	// We calculated it by looking at the logical scope of the current group
+	// We calculated it by looking at the logical schema of the current group
 	// and considering the minimal cost of joins operator overhead to create it.
 	// We use lowerBound to stop early when we know the cost of the current group
 	// will exceed the upperBound.
@@ -37,7 +37,7 @@ type logicalProps struct {
 	cardinality int64
 	// schema contains all attributes that are defined within this expression
 	// and available in the output of this operator.
-	schema Scope
+	schema Schema
 }
 
 type groupID int

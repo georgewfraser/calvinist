@@ -355,7 +355,7 @@ func logicalJoinToHashJoin(join LogicalJoin, left, right OperatorExpr) (Operator
 	return newJoin, isHashable
 }
 
-func isEquiPredicate(p ScalarExpr, leftTable, rightTable Scope) bool {
+func isEquiPredicate(p ScalarExpr, leftTable, rightTable Schema) bool {
 	call, isCall := p.(CallFn)
 	if !isCall {
 		return false
@@ -483,7 +483,7 @@ func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, inpu
 	newProject.Compute = append(newProject.Compute, project.Compute...)
 	newProject.As = append(newProject.As, project.As...)
 	// Determine the schema of the new project operation from scratch
-	newSchema := make(Scope)
+	newSchema := make(Schema)
 	newSchema.AddAll(project.Retain...)
 	newSchema.AddAll(project.As...)
 	// We may need to project some additional attributes used by filter
@@ -520,7 +520,7 @@ func pullFilterThroughAggregate(agg LogicalAggregate, filter LogicalFilter, inpu
 	newAgg.IgnoreNulls = agg.IgnoreNulls
 	newAgg.As = agg.As
 	// Determine the schema of the new aggregate operation from scratch
-	newSchema := make(Scope)
+	newSchema := make(Schema)
 	newSchema.AddAll(agg.GroupBy...)
 	newSchema.AddAll(agg.As...)
 	// We may need to project some additional attributes used by filter
@@ -568,7 +568,7 @@ func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, inpu
 }
 
 func splitFreePredicates(filter []ScalarExpr, project []*zetasql.ResolvedColumnProto) (free, stuck []ScalarExpr) {
-	added := make(Scope)
+	added := make(Schema)
 	added.AddAll(project...)
 	for _, p := range filter {
 		if p.used().ContainsAny(added) {
@@ -588,7 +588,7 @@ func combineConsecutiveFilters(top, bottom LogicalFilter, input OperatorExpr) Op
 }
 
 func combineConsecutiveProjects(top, bottom LogicalProject, input OperatorExpr) (OperatorExpr, bool) {
-	used := make(Scope)
+	used := make(Schema)
 	for _, e := range top.Compute {
 		used.Merge(e.used())
 	}
@@ -649,16 +649,16 @@ func logicalInnerJoinCommutivity(join LogicalJoin, left, right OperatorExpr) Ope
 func logicalInnerJoinAssociativity(left OperatorExpr, leftChildJoin LogicalJoin, middle OperatorExpr, parentJoin LogicalJoin, right OperatorExpr) OperatorExpr {
 	// Redistribute predicates
 	var parentJoinPredicates, rightChildJoinPredicates []ScalarExpr
-	rightScope := middle.props.schema.Union(right.props.schema)
+	rightSchema := middle.props.schema.Union(right.props.schema)
 	for _, p := range leftChildJoin.Predicates {
-		if rightScope.ContainsAll(p.used()) {
+		if rightSchema.ContainsAll(p.used()) {
 			rightChildJoinPredicates = append(rightChildJoinPredicates, p)
 		} else {
 			parentJoinPredicates = append(parentJoinPredicates, p)
 		}
 	}
 	for _, p := range parentJoin.Predicates {
-		if rightScope.ContainsAll(p.used()) {
+		if rightSchema.ContainsAll(p.used()) {
 			rightChildJoinPredicates = append(rightChildJoinPredicates, p)
 		} else {
 			parentJoinPredicates = append(parentJoinPredicates, p)
