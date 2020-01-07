@@ -9,17 +9,8 @@ import (
 	"github.com/gogo/protobuf/proto"
 )
 
-var sql zetasql.ZetaSqlLocalServiceClient
-
-func TestClient(t *testing.T) {
-	sql = zclient.MockZetaSql()
-
-	t.Run("FormatSql", testFormatSqlRequest)
-	t.Run("Analyze", testAnalyze)
-	t.Run("Evaluate", testEvaluate)
-}
-
-func testFormatSqlRequest(t *testing.T) {
+func TestFormatSqlRequest(t *testing.T) {
+	sql := zclient.MockZetaSql()
 	var req zetasql.FormatSqlRequest
 	query := "select * from customer, store where customer.customer_id = 1 and store.store_id = 1"
 	req.Sql = &query
@@ -30,21 +21,23 @@ func testFormatSqlRequest(t *testing.T) {
 	println(*resp.Sql)
 }
 
-func testAnalyze(t *testing.T) {
+func TestAnalyze(t *testing.T) {
+	sql := zclient.MockZetaSql()
 	var req zetasql.AnalyzeRequest
-	query := `with foo as (select 1 as bar)
-			  select * from (with foo as (select 2 as bar) select * from foo)`
+	query := `select first_name like 'A%', count(*) from person group by 1`
 	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: query}
 	req.SimpleCatalog = AdventureWorks()
 	req.Options = zclient.DefaultAnalyzerOptions()
-	resp, err := sql.Analyze(context.Background(), &req)
+	ctx := context.Background()
+	resp, err := sql.Analyze(ctx, &req)
 	if err != nil {
 		panic(err)
 	}
 	println(proto.MarshalTextString(resp))
 }
 
-func testEvaluate(t *testing.T) {
+func TestEvaluate(t *testing.T) {
+	sql := zclient.MockZetaSql()
 	var req zetasql.EvaluateRequest
 	query := "1 + 1"
 	req.Sql = &query
