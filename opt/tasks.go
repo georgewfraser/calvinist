@@ -94,7 +94,7 @@ func (opt *Optimizer) applyRule(rule rule, mexpr *multiExpr, explore bool) {
 			continue
 		}
 		if after.Op.Type() == LeafType {
-			panic(fmt.Sprint("rule", rule, "produced leaf"))
+			panic(fmt.Sprint("rule", rule, " produced leaf"))
 		}
 		newMexpr := opt.ss.addToGroup(after, mexpr.parent)
 		// Do we already know about this substitution?

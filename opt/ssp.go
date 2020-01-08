@@ -234,6 +234,11 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		props.cardinality = op.cardinality(inputs)
 		props.schema = inputs[0].schema
 		return props
+	case LogicalValues:
+		var props logicalProps
+		props.cardinality = int64(len(op.Rows))
+		props.schema = makeSchema(op.Schema...)
+		return props
 	case LogicalInsert, LogicalUpdate, LogicalDelete, LogicalDML:
 		var props logicalProps
 		props.cardinality = 0
@@ -310,6 +315,8 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 		log := 2 * card * math.Log2(card)
 		return Cost(log) * costCPUCompMove
 	case SetOperation:
+		return Cost(output.cardinality) * costTouchCopy
+	case Values:
 		return Cost(output.cardinality) * costTouchCopy
 	case Insert, Update, Delete, CreateTableAs:
 		return Cost(inputs[0].cardinality) * (costCPUReadWrite + costIO)

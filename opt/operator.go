@@ -26,6 +26,7 @@ const (
 	LogicalSortType
 	LogicalSetOperationType
 	LogicalInsertType
+	LogicalValuesType
 	LogicalUpdateType
 	LogicalDeleteType
 	LogicalDMLType
@@ -43,6 +44,7 @@ const (
 	CreateTempTableType
 	GetTempTableType
 	InsertType
+	ValuesType
 	UpdateType
 	DeleteType
 	ExecuteDMLType
@@ -58,13 +60,13 @@ func (op OperatorType) IsPhysical() bool {
 		LogicalJoinType,
 		LogicalWithType, LogicalGetWithType,
 		LogicalAggregateType, LogicalLimitType, LogicalSortType, LogicalSetOperationType,
-		LogicalInsertType, LogicalUpdateType, LogicalDeleteType, LogicalDMLType:
+		LogicalInsertType, LogicalValuesType, LogicalUpdateType, LogicalDeleteType, LogicalDMLType:
 		return false
 	case TableFreeScanType, SeqScanType, FilterType, ProjectType,
 		NestedLoopType, HashJoinType,
 		AggregateType, LimitType, SortType, SetOperationType,
 		CreateTempTableType, GetTempTableType,
-		InsertType, UpdateType, DeleteType, ExecuteDMLType, CreateTableAsType:
+		InsertType, ValuesType, UpdateType, DeleteType, ExecuteDMLType, CreateTableAsType:
 		return true
 	default:
 		panic(op)
@@ -133,6 +135,8 @@ func (op OperatorType) String() string {
 		return "GetTempTableType"
 	case InsertType:
 		return "Insert"
+	case ValuesType:
+		return "Values"
 	case UpdateType:
 		return "Update"
 	case DeleteType:
@@ -214,6 +218,13 @@ func correlatedOperator(op Operator, inputs []Schema) bool {
 	case LogicalSort:
 		return correlatedColumns(op.OrderBy, inputs)
 	case LogicalSetOperation:
+		return false
+	case LogicalValues:
+		for _, row := range op.Rows {
+			if correlatedExprs(row, inputs) {
+				return true
+			}
+		}
 		return false
 	case LogicalInsert, LogicalUpdate, LogicalDelete, LogicalDML:
 		return false
@@ -310,6 +321,12 @@ func equalOperator(left, right Operator) bool {
 		if !equalColumns(left.Columns, right.Columns) {
 			return false
 		}
+		return true
+	case LogicalValues:
+		right := right.(LogicalValues)
+		if !equalColumns(left.Schema, right.Schema) {
+			return false
+		}
 		if len(left.Rows) != len(right.Rows) {
 			return false
 		}
@@ -387,6 +404,9 @@ func hashOperator(op Operator, h hash.Hash32) {
 	case LogicalInsert:
 		binary.Write(h, binary.LittleEndian, op.Type())
 		hashColumns(op.Columns, h)
+	case LogicalValues:
+		binary.Write(h, binary.LittleEndian, op.Type())
+		hashColumns(op.Schema, h)
 		for _, row := range op.Rows {
 			hashExprs(row, h)
 		}

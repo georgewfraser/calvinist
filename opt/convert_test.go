@@ -267,16 +267,30 @@ var convertTests = []struct {
 	},
 	{
 		query: `insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", current_timestamp())`,
-		expect: `LogicalInsert person person.person_id person.first_name person.last_name person.modified_date [(0x1 "Foo" "Bar" (ZetaSQL:current_timestamp))]
-					LogicalGet`,
+		expect: `LogicalInsert person person.person_id person.first_name person.last_name person.modified_date
+					LogicalValues (0x1 "Foo" "Bar" (ZetaSQL:current_timestamp))
+						LogicalGet`,
 	},
 	{
 		query: `insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", (select current_timestamp()))`,
-		expect: `LogicalInsert person person.person_id person.first_name person.last_name person.modified_date [(0x1 "Foo" "Bar" $expr_subquery.$col1)]
-					LogicalJoin SingleJoinType
-						LogicalProject (ZetaSQL:current_timestamp):$expr_subquery.$col1
-							LogicalGet
-						LogicalGet`,
+		expect: `LogicalInsert person person.person_id person.first_name person.last_name person.modified_date
+					LogicalValues (0x1 "Foo" "Bar" $expr_subquery.$col1)
+						LogicalJoin SingleJoinType
+							LogicalProject (ZetaSQL:current_timestamp):$expr_subquery.$col1
+								LogicalGet
+							LogicalGet`,
+	},
+	{
+		query: `insert into person (person_id, modified_date) values (1, (select current_timestamp())), (2, (select current_timestamp()))`,
+		expect: `LogicalInsert person person.person_id person.modified_date
+					LogicalValues (0x1 $expr_subquery.$col1) (0x2 $expr_subquery.$col1)
+						LogicalJoin SingleJoinType
+							LogicalProject (ZetaSQL:current_timestamp):$expr_subquery.$col1
+								LogicalGet
+							LogicalJoin SingleJoinType
+								LogicalProject (ZetaSQL:current_timestamp):$expr_subquery.$col1
+									LogicalGet
+								LogicalGet`,
 	},
 	{
 		query: `update person set first_name = 'Foo' where person_id = 1`,

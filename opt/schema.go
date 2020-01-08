@@ -1,6 +1,8 @@
 package opt
 
 import (
+	"sort"
+
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
@@ -80,6 +82,21 @@ func (s Schema) RemoveAll(that Schema) {
 	for _, c := range that {
 		delete(s, *c.ColumnId)
 	}
+}
+
+type columnSorter []*zetasql.ResolvedColumnProto
+
+func (list columnSorter) Len() int           { return len(list) }
+func (list columnSorter) Less(i, j int) bool { return *list[i].ColumnId < *list[j].ColumnId }
+func (list columnSorter) Swap(i, j int)      { list[i], list[j] = list[j], list[i] }
+
+func (s Schema) Columns() []*zetasql.ResolvedColumnProto {
+	var cs columnSorter
+	for _, c := range s {
+		cs = append(cs, c)
+	}
+	sort.Sort(cs)
+	return cs
 }
 
 func makeSchema(columns ...*zetasql.ResolvedColumnProto) Schema {

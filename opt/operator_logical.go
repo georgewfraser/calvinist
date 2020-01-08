@@ -71,7 +71,12 @@ type (
 	LogicalInsert struct {
 		Table   *zetasql.ResolvedTableScanProto
 		Columns []*zetasql.ResolvedColumnProto
-		Rows    [][]ScalarExpr
+	}
+
+	// LogicalValues implements VALUES expressions.
+	LogicalValues struct {
+		Rows   [][]ScalarExpr
+		Schema []*zetasql.ResolvedColumnProto
 	}
 
 	LogicalUpdate struct {
@@ -164,6 +169,7 @@ func (LogicalLimit) operatorNode()        {}
 func (LogicalSort) operatorNode()         {}
 func (LogicalSetOperation) operatorNode() {}
 func (LogicalInsert) operatorNode()       {}
+func (LogicalValues) operatorNode()       {}
 func (LogicalUpdate) operatorNode()       {}
 func (LogicalDelete) operatorNode()       {}
 func (LogicalDML) operatorNode()          {}
@@ -179,6 +185,7 @@ func (LogicalLimit) Type() OperatorType        { return LogicalLimitType }
 func (LogicalSort) Type() OperatorType         { return LogicalSortType }
 func (LogicalSetOperation) Type() OperatorType { return LogicalSetOperationType }
 func (LogicalInsert) Type() OperatorType       { return LogicalInsertType }
+func (LogicalValues) Type() OperatorType       { return LogicalValuesType }
 func (LogicalUpdate) Type() OperatorType       { return LogicalUpdateType }
 func (LogicalDelete) Type() OperatorType       { return LogicalDeleteType }
 func (LogicalDML) Type() OperatorType          { return LogicalDMLType }
@@ -306,22 +313,20 @@ func (op LogicalInsert) String() string {
 		s.WriteRune(' ')
 		s.WriteString(Column{c}.String())
 	}
-	if len(op.Rows) > 0 {
-		s.WriteString(" [")
-		for i, row := range op.Rows {
-			s.WriteRune('(')
-			for j, value := range row {
-				s.WriteString(value.String())
-				if j < len(row)-1 {
-					s.WriteRune(' ')
-				}
-			}
-			s.WriteRune(')')
-			if i < len(op.Rows)-1 {
+	return s.String()
+}
+func (op LogicalValues) String() string {
+	var s strings.Builder
+	s.WriteString(reflect.TypeOf(op).Name())
+	for _, row := range op.Rows {
+		s.WriteString(" (")
+		for j, value := range row {
+			s.WriteString(value.String())
+			if j < len(row)-1 {
 				s.WriteRune(' ')
 			}
 		}
-		s.WriteRune(']')
+		s.WriteRune(')')
 	}
 	return s.String()
 }

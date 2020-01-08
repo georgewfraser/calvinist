@@ -614,15 +614,22 @@ func (conv *converter) convertInsertStmt(q *zetasql.ResolvedInsertStmtProto) Ope
 	if q.InsertColumnList == nil {
 		panic("TODO nested insert")
 	}
-	input := makeExpr(LogicalGet{})
+	var input OperatorExpr
 	if q.Query != nil {
 		input = conv.convertAnyResolvedScan(q.Query)
+	} else {
+		input = conv.convertRows(q)
 	}
+	return makeExpr(LogicalInsert{q.TableScan, q.InsertColumnList}, input)
+}
+
+func (conv *converter) convertRows(q *zetasql.ResolvedInsertStmtProto) OperatorExpr {
+	input := makeExpr(LogicalGet{})
 	rows := make([][]ScalarExpr, len(q.RowList))
 	for i, row := range q.RowList {
 		rows[i] = conv.convertRow(row, &input)
 	}
-	return makeExpr(LogicalInsert{q.TableScan, q.InsertColumnList, rows}, input)
+	return makeExpr(LogicalValues{rows, q.InsertColumnList}, input)
 }
 
 func (conv *converter) convertRow(row *zetasql.ResolvedInsertRowProto, input *OperatorExpr) []ScalarExpr {

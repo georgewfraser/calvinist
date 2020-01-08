@@ -89,6 +89,11 @@ type (
 		LogicalInsert
 	}
 
+	// Values is the canonical implementation of LogicalValues.
+	Values struct {
+		LogicalValues
+	}
+
 	// Update is the canonical implementation of LogicalUpdate.
 	Update struct {
 		LogicalUpdate
@@ -123,6 +128,7 @@ func (Limit) operatorNode()           {}
 func (Sort) operatorNode()            {}
 func (SetOperation) operatorNode()    {}
 func (Insert) operatorNode()          {}
+func (Values) operatorNode()          {}
 func (Update) operatorNode()          {}
 func (Delete) operatorNode()          {}
 func (ExecuteDML) operatorNode()      {}
@@ -141,6 +147,7 @@ func (Limit) Type() OperatorType           { return LimitType }
 func (Sort) Type() OperatorType            { return SortType }
 func (SetOperation) Type() OperatorType    { return SetOperationType }
 func (Insert) Type() OperatorType          { return InsertType }
+func (Values) Type() OperatorType          { return ValuesType }
 func (Update) Type() OperatorType          { return UpdateType }
 func (Delete) Type() OperatorType          { return DeleteType }
 func (ExecuteDML) Type() OperatorType      { return ExecuteDMLType }
@@ -192,6 +199,9 @@ func (op SetOperation) String() string {
 }
 func (op Insert) String() string {
 	return fmt.Sprintf("Insert %s", argsOnly(op.LogicalInsert.String()))
+}
+func (op Values) String() string {
+	return fmt.Sprintf("Values %s", argsOnly(op.LogicalValues.String()))
 }
 func (op Update) String() string {
 	return fmt.Sprintf("Update %s", argsOnly(op.LogicalUpdate.String()))

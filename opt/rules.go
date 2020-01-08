@@ -37,6 +37,7 @@ const (
 	ruleLogicalWithToCreateTempTable
 	ruleLogicalGetWithToGetTempTable
 	ruleLogicalInsertToInsert
+	ruleLogicalValuesToValues
 	ruleLogicalUpdateToUpdate
 	ruleLogicalDeleteToDelete
 	ruleLogicalDMLToExecuteDML
@@ -71,6 +72,7 @@ var allRulesList = []rule{
 	ruleLogicalWithToCreateTempTable,
 	ruleLogicalGetWithToGetTempTable,
 	ruleLogicalInsertToInsert,
+	ruleLogicalValuesToValues,
 	ruleLogicalUpdateToUpdate,
 	ruleLogicalDeleteToDelete,
 	ruleLogicalDMLToExecuteDML,
@@ -116,6 +118,7 @@ var implementationRules = makeRuleMask(
 	ruleLogicalWithToCreateTempTable,
 	ruleLogicalGetWithToGetTempTable,
 	ruleLogicalInsertToInsert,
+	ruleLogicalValuesToValues,
 	ruleLogicalUpdateToUpdate,
 	ruleLogicalDeleteToDelete,
 	ruleLogicalDMLToExecuteDML,
@@ -142,7 +145,7 @@ func (r rule) pattern() pattern {
 	case ruleMarkJoinToSemiJoin:
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleRemoveSingleJoin:
-		return makePattern(LogicalJoinType, makePattern(LogicalProjectType, makePattern(LeafType)), makePattern(LeafType))
+		return makePattern(LogicalJoinType, makePattern(LogicalProjectType, makePattern(LogicalGetType)), makePattern(LeafType))
 	case rulePullFilterThroughProject:
 		return makePattern(LogicalProjectType, makePattern(LogicalFilterType, makePattern(LeafType)))
 	case rulePullFilterThroughAggregate:
@@ -183,6 +186,8 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalGetWithType)
 	case ruleLogicalInsertToInsert:
 		return makePattern(LogicalInsertType, makePattern(LeafType))
+	case ruleLogicalValuesToValues:
+		return makePattern(LogicalValuesType, makePattern(LeafType))
 	case ruleLogicalUpdateToUpdate:
 		return makePattern(LogicalUpdateType, makePattern(LeafType))
 	case ruleLogicalDeleteToDelete:
@@ -222,23 +227,13 @@ func (r rule) condition(op OperatorExpr) bool {
 			return false
 		}
 	case ruleRemoveSingleJoin:
+		// If left side of single-join is (Project (Get)), it is always guaranteed to produce one row.
 		join := op.Op.(LogicalJoin)
 		if join.JoinType != SingleJoinType {
 			return false
 		}
-		project := op.Inputs[0].Op.(LogicalProject)
-		left := op.Inputs[0].Inputs[0]
-		for _, c := range project.Retain {
-			if left.props.schema.Contains(c) {
-				return false
-			}
-		}
-		for _, e := range project.Compute {
-			if e.used().ContainsAny(left.props.schema) {
-				return false
-			}
-		}
-		return true
+		left := op.Inputs[0].Inputs[0].Op.(LogicalGet)
+		return left.Table == nil
 	case ruleExpandDistinctAgggregate:
 		return containsDistinct(op.Op.(LogicalAggregate))
 	case ruleLogicalGetToTableFreeScan:
@@ -276,9 +271,7 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	case ruleMarkJoinToSemiJoin:
 		return markJoinToSemiJoin(op.Op.(LogicalJoin), op.Inputs[0], op.Inputs[1]), true
 	case ruleRemoveSingleJoin:
-		project := op.Inputs[0].Op.(LogicalProject)
-		right := op.Inputs[1]
-		return makeExpr(project, right), true
+		return removeSingleJoin(op.Inputs[0].Op.(LogicalProject), op.Inputs[1]), true
 	case rulePullFilterThroughProject:
 		return pullFilterThroughProject(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
 	case rulePullFilterThroughAggregate:
@@ -324,6 +317,8 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return OperatorExpr{GetTempTable{op.Op.(LogicalGetWith)}, op.Inputs, nil}, true
 	case ruleLogicalInsertToInsert:
 		return OperatorExpr{Insert{op.Op.(LogicalInsert)}, op.Inputs, nil}, true
+	case ruleLogicalValuesToValues:
+		return OperatorExpr{Values{op.Op.(LogicalValues)}, op.Inputs, nil}, true
 	case ruleLogicalUpdateToUpdate:
 		return OperatorExpr{Update{op.Op.(LogicalUpdate)}, op.Inputs, nil}, true
 	case ruleLogicalDeleteToDelete:
@@ -459,6 +454,12 @@ func removePredicate(predicates []ScalarExpr, test ScalarExpr) []ScalarExpr {
 		}
 	}
 	return keep
+}
+
+func removeSingleJoin(left LogicalProject, right OperatorExpr) OperatorExpr {
+	// Convert (SingleJoin (Project x (Get)) _)
+	//      to (Project x ... _)
+	return makeExpr(LogicalProject{right.props.schema.Columns(), left.Compute, left.As}, right)
 }
 
 func pullFilterThroughJoin(join LogicalJoin, filter LogicalFilter, left, right OperatorExpr) OperatorExpr {
@@ -599,11 +600,26 @@ func combineConsecutiveProjects(top, bottom LogicalProject, input OperatorExpr) 
 		subst[*bottom.As[i].ColumnId] = bottom.Compute[i]
 	}
 	var project LogicalProject
-	project.Retain = top.Retain
-	for _, c := range top.Compute {
-		project.Compute = append(project.Compute, inline(c, subst))
+	isComputedByBottom := func(search *zetasql.ResolvedColumnProto) int {
+		for i, candidate := range bottom.As {
+			if *search.ColumnId == *candidate.ColumnId {
+				return i
+			}
+		}
+		return -1
 	}
-	project.As = top.As
+	for _, c := range top.Retain {
+		if i := isComputedByBottom(c); i != -1 {
+			project.Compute = append(project.Compute, bottom.Compute[i])
+			project.As = append(project.As, c)
+		} else {
+			project.Retain = append(project.Retain, c)
+		}
+	}
+	for i := range top.Compute {
+		project.Compute = append(project.Compute, inline(top.Compute[i], subst))
+		project.As = append(project.As, top.As[i])
+	}
 	return makeExpr(project, input), true
 }
 func canInline(e ScalarExpr) bool {
@@ -631,6 +647,12 @@ func inline(e ScalarExpr, subst map[int64]ScalarExpr) ScalarExpr {
 			return e
 		}
 		return e
+	case Call:
+		args := make([]ScalarExpr, len(e.Args))
+		for i, a := range e.Args {
+			args[i] = inline(a, subst)
+		}
+		return Call{e.Fn, args, e.Types, e.Returns}
 	case Cast:
 		return Cast{inline(e.Value, subst), e.Type}
 	default:
@@ -681,6 +703,8 @@ func (r rule) String() string {
 		return "PullFilterThroughJoin"
 	case ruleMarkJoinToSemiJoin:
 		return "MarkJoinToSemiJoin"
+	case ruleRemoveSingleJoin:
+		return "RemoveSingleJoin"
 	case rulePullFilterThroughProject:
 		return "PullFilterThroughProject"
 	case rulePullFilterThroughAggregate:
@@ -723,6 +747,8 @@ func (r rule) String() string {
 		return "LogicalGetWithToGetTempTable"
 	case ruleLogicalInsertToInsert:
 		return "LogicalInsertToInsert"
+	case ruleLogicalValuesToValues:
+		return "LogicalValuesToValues"
 	case ruleLogicalUpdateToUpdate:
 		return "LogicalUpdateToUpdate"
 	case ruleLogicalDeleteToDelete:
