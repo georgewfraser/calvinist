@@ -279,7 +279,7 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 	case HashJoin:
 		left, right := inputs[0].cardinality, inputs[1].cardinality
 		total := Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
-		if len(op.OtherPredicates) > 0 {
+		if len(op.Predicates) > len(op.EquiLeft) {
 			total += Cost(right) * costCPUPred
 		}
 		// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)

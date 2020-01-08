@@ -50,9 +50,10 @@ type (
 	// The left side is always the build side of the join.
 	// The query planner should reorder the join to place the larger input on the right side.
 	HashJoin struct {
-		JoinType                        JoinType
-		EquiPredicates, OtherPredicates []ScalarExpr
-		Mark                            *zetasql.ResolvedColumnProto
+		JoinType            JoinType
+		EquiLeft, EquiRight []ScalarExpr
+		Predicates          []ScalarExpr
+		Mark                *zetasql.ResolvedColumnProto
 	}
 
 	CreateTempTable struct {
@@ -165,11 +166,7 @@ func (op HashJoin) String() string {
 	s.WriteString("HashJoin")
 	s.WriteRune(' ')
 	s.WriteString(op.JoinType.String())
-	for _, p := range op.EquiPredicates {
-		s.WriteRune(' ')
-		s.WriteString(p.String())
-	}
-	for _, p := range op.OtherPredicates {
+	for _, p := range op.Predicates {
 		s.WriteRune(' ')
 		s.WriteString(p.String())
 	}

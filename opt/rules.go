@@ -338,33 +338,40 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 }
 
 func logicalJoinToHashJoin(join LogicalJoin, left, right OperatorExpr) (OperatorExpr, bool) {
-	var equi, other []ScalarExpr
+	var hash HashJoin
+	hash.JoinType = join.JoinType
+	hash.Mark = join.Mark
 	for _, p := range join.Predicates {
-		if isEquiPredicate(p, left.props.schema, right.props.schema) {
-			equi = append(equi, p)
+		if l, r, ok := isEquiPredicate(p, left.props.schema, right.props.schema); ok {
+			hash.EquiLeft = append(hash.EquiLeft, l)
+			hash.EquiRight = append(hash.EquiRight, r)
+			hash.Predicates = append(hash.Predicates, p)
 		} else {
-			other = append(other, p)
+			hash.Predicates = append(hash.Predicates, p)
 		}
 	}
-	newJoin := makeExpr(HashJoin{join.JoinType, equi, other, join.Mark}, left, right)
-	isHashable := len(equi) > 0
-	return newJoin, isHashable
+	return makeExpr(hash, left, right), len(hash.EquiLeft) > 0
 }
 
-func isEquiPredicate(p ScalarExpr, leftTable, rightTable Schema) bool {
+func isEquiPredicate(p ScalarExpr, leftTable, rightTable Schema) (left, right ScalarExpr, ok bool) {
 	call, isCall := p.(Call)
 	if !isCall {
-		return false
+		return
 	}
 	if call.Fn != FN_EQUAL {
-		return false
+		return
 	}
 	leftColumn, rightColumn := call.Args[0].used(), call.Args[1].used()
 	if leftColumn.Size() == 0 || rightColumn.Size() == 0 {
-		return false
+		return
 	}
-	return leftTable.ContainsAll(leftColumn) && rightTable.ContainsAll(rightColumn) ||
-		leftTable.ContainsAll(rightColumn) && rightTable.ContainsAll(leftColumn)
+	if leftTable.ContainsAll(leftColumn) && rightTable.ContainsAll(rightColumn) {
+		return call.Args[0], call.Args[1], true
+	}
+	if leftTable.ContainsAll(rightColumn) && rightTable.ContainsAll(leftColumn) {
+		return call.Args[1], call.Args[0], true
+	}
+	return
 }
 
 func pushExplicitFilterThroughJoin(filter LogicalFilter, join LogicalJoin, left, right OperatorExpr) OperatorExpr {
