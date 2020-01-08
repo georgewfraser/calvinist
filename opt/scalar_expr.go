@@ -30,26 +30,28 @@ type ScalarExpr interface {
 
 type Literal struct {
 	Value interface{}
-	Type  reflect.Type
+	Type  Type
 }
 
 type Column struct {
 	Column *zetasql.ResolvedColumnProto
 }
 
-type CallFn struct {
-	Fn   Function
-	Args []ScalarExpr
+type Call struct {
+	Fn      Function
+	Args    []ScalarExpr
+	Types   []Type
+	Returns Type
 }
 
 type Cast struct {
 	Value ScalarExpr
-	Type  reflect.Type
+	Type  Type
 }
 
 func (Literal) exprNode() {}
 func (Column) exprNode()  {}
-func (CallFn) exprNode()  {}
+func (Call) exprNode()    {}
 func (Cast) exprNode()    {}
 
 func (e Literal) used() Schema {
@@ -58,7 +60,7 @@ func (e Literal) used() Schema {
 func (e Column) used() Schema {
 	return makeSchema(e.Column)
 }
-func (e CallFn) used() Schema {
+func (e Call) used() Schema {
 	return unionSchema(e.Args)
 }
 func (e Cast) used() Schema {
@@ -76,7 +78,7 @@ func (e Column) correlated(inputs []Schema) bool {
 	}
 	return true
 }
-func (e CallFn) correlated(inputs []Schema) bool {
+func (e Call) correlated(inputs []Schema) bool {
 	for _, a := range e.Args {
 		if a.correlated(inputs) {
 			return true
@@ -95,7 +97,7 @@ func (e Literal) hash(h hash.Hash32) {
 func (e Column) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, *e.Column.ColumnId)
 }
-func (e CallFn) hash(h hash.Hash32) {
+func (e Call) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, e.Fn)
 	for _, a := range e.Args {
 		a.hash(h)
@@ -118,8 +120,8 @@ func (e Column) equal(that ScalarExpr) bool {
 	}
 	return false
 }
-func (e CallFn) equal(that ScalarExpr) bool {
-	if that, ok := that.(CallFn); ok {
+func (e Call) equal(that ScalarExpr) bool {
+	if that, ok := that.(Call); ok {
 		if e.Fn != that.Fn {
 			return false
 		}
@@ -149,7 +151,7 @@ func (e Column) String() string {
 	}
 	return fmt.Sprintf("%s.%s", *e.Column.TableName, *e.Column.Name)
 }
-func (e CallFn) String() string {
+func (e Call) String() string {
 	var s strings.Builder
 	s.WriteRune('(')
 	s.WriteString(e.Fn.Name())
@@ -165,7 +167,7 @@ func (e Cast) String() string {
 	s.WriteString("(Cast ")
 	s.WriteString(e.Value.String())
 	s.WriteRune(' ')
-	s.WriteString(e.Type.Name())
+	s.WriteString(e.Type.String())
 	s.WriteRune(')')
 	return s.String()
 }

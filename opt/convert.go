@@ -3,7 +3,6 @@ package opt
 import (
 	"fmt"
 	"math/big"
-	"reflect"
 	"strings"
 	"time"
 
@@ -412,41 +411,49 @@ func (conv *converter) convertLiteral(e *zetasql.ResolvedLiteralProto) ScalarExp
 	return Literal{goValue(e.Value.Value), goType(e.Value.Type)}
 }
 
-func goType(t *zetasql.TypeProto) reflect.Type {
+func goType(t *zetasql.TypeProto) Type {
 	switch *t.TypeKind {
 	case zetasql.TypeKind_TYPE_INT32:
-		return reflect.TypeOf(int32(0))
+		return INT32
 	case zetasql.TypeKind_TYPE_INT64:
-		return reflect.TypeOf(int64(0))
+		return INT64
 	case zetasql.TypeKind_TYPE_UINT32:
-		return reflect.TypeOf(uint32(0))
+		return UINT32
 	case zetasql.TypeKind_TYPE_UINT64:
-		return reflect.TypeOf(uint64(0))
+		return UINT64
 	case zetasql.TypeKind_TYPE_BOOL:
-		return reflect.TypeOf(false)
+		return BOOL
 	case zetasql.TypeKind_TYPE_FLOAT:
-		return reflect.TypeOf(float32(0))
+		return FLOAT
 	case zetasql.TypeKind_TYPE_DOUBLE:
-		return reflect.TypeOf(float64(0))
+		return DOUBLE
 	case zetasql.TypeKind_TYPE_STRING:
-		return reflect.TypeOf("")
+		return STRING
 	case zetasql.TypeKind_TYPE_BYTES:
-		return reflect.TypeOf([]byte(""))
+		return BYTES
 	case zetasql.TypeKind_TYPE_DATE:
+		return DATE
 	case zetasql.TypeKind_TYPE_TIMESTAMP:
-		return reflect.TypeOf(time.Unix(0, 0))
+		return TIMESTAMP
 	case zetasql.TypeKind_TYPE_ENUM:
-		return reflect.TypeOf(int32(0))
+		return ENUM
 	case zetasql.TypeKind_TYPE_ARRAY:
+		panic("TODO")
 	case zetasql.TypeKind_TYPE_STRUCT:
+		panic("TODO")
 	case zetasql.TypeKind_TYPE_PROTO:
+		panic("TODO")
 	case zetasql.TypeKind_TYPE_TIME:
+		return TIME
 	case zetasql.TypeKind_TYPE_DATETIME:
+		return DATETIME
 	case zetasql.TypeKind_TYPE_GEOGRAPHY:
+		panic("TODO")
 	case zetasql.TypeKind_TYPE_NUMERIC:
-		return reflect.TypeOf(big.NewFloat(0))
+		return NUMERIC
+	default:
+		panic(t.TypeKind)
 	}
-	panic(t.TypeKind)
 }
 
 func goValue(e *zetasql.ValueProto) interface{} {
@@ -505,7 +512,14 @@ func (conv *converter) convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBas
 }
 
 func (conv *converter) convertScalarFunctionCall(e *zetasql.ResolvedFunctionCallProto, outer *OperatorExpr) ScalarExpr {
-	return CallFn{parseBuiltInFn(*e.Parent.Function.Name), conv.convertExprList(e.Parent.ArgumentList, outer)}
+	fn := parseBuiltInFn(*e.Parent.Function.Name)
+	args := conv.convertExprList(e.Parent.ArgumentList, outer)
+	types := make([]Type, len(e.Parent.Signature.Argument))
+	for i, t := range e.Parent.Signature.Argument {
+		types[i] = goType(t.Type)
+	}
+	returns := goType(e.Parent.Signature.ReturnType.Type)
+	return Call{fn, args, types, returns}
 }
 
 func (conv *converter) convertCast(e *zetasql.ResolvedCastProto, outer *OperatorExpr) ScalarExpr {
@@ -531,7 +545,8 @@ func (conv *converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 		in := conv.convertExpr(e.InExpr, outer)
 		sel := Column{singleColumn(e.Subquery)}
 		args := []ScalarExpr{in, sel}
-		equals := CallFn{FN_EQUAL, args}
+		types := []Type{BOOL, goType(sel.Column.Type)}
+		equals := Call{FN_EQUAL, args, types, BOOL}
 		predicates := []ScalarExpr{equals}
 		*outer = makeExpr(LogicalJoin{MarkJoinType, predicates, mark}, corr, *outer)
 		return Column{mark}

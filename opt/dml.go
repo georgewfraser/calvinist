@@ -191,7 +191,7 @@ type Index struct {
 
 type ColumnDefinition struct {
 	Name    string
-	Type    reflect.Type
+	Type    Type
 	NotNull bool
 	Default ScalarExpr
 }
@@ -200,7 +200,7 @@ func (c ColumnDefinition) String() string {
 	var s strings.Builder
 	s.WriteString(c.Name)
 	s.WriteRune(' ')
-	s.WriteString(c.Type.Name())
+	s.WriteString(c.Type.String())
 	if c.NotNull {
 		s.WriteString(" NotNull")
 	}

@@ -1,8 +1,6 @@
 package opt
 
 import (
-	"reflect"
-
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
@@ -354,7 +352,7 @@ func logicalJoinToHashJoin(join LogicalJoin, left, right OperatorExpr) (Operator
 }
 
 func isEquiPredicate(p ScalarExpr, leftTable, rightTable Schema) bool {
-	call, isCall := p.(CallFn)
+	call, isCall := p.(Call)
 	if !isCall {
 		return false
 	}
@@ -414,7 +412,7 @@ func embedFilterIntoGet(filter LogicalFilter, get LogicalGet) OperatorExpr {
 
 func markJoinToSemiJoin(join LogicalJoin, left, right OperatorExpr) OperatorExpr {
 	var project LogicalProject
-	project.Compute = []ScalarExpr{Literal{true, reflect.TypeOf(true)}}
+	project.Compute = []ScalarExpr{Literal{true, BOOL}}
 	project.As = []*zetasql.ResolvedColumnProto{join.Mark}
 	if isSemiJoin(join) {
 		semi := makeExpr(LogicalJoin{SemiJoinType, removeMarkPredicate(join), join.Mark}, left, right)
@@ -433,10 +431,10 @@ func removeMarkPredicate(join LogicalJoin) []ScalarExpr {
 	return removePredicate(join.Predicates, Column{join.Mark})
 }
 func isAntiJoin(join LogicalJoin) bool {
-	return containsPredicate(join.Predicates, CallFn{Fn: FN_NOT, Args: []ScalarExpr{Column{join.Mark}}})
+	return containsPredicate(join.Predicates, Call{Fn: FN_NOT, Args: []ScalarExpr{Column{join.Mark}}})
 }
 func removeNotMarkPredicate(join LogicalJoin) []ScalarExpr {
-	return removePredicate(join.Predicates, CallFn{Fn: FN_NOT, Args: []ScalarExpr{Column{join.Mark}}})
+	return removePredicate(join.Predicates, Call{Fn: FN_NOT, Args: []ScalarExpr{Column{join.Mark}}})
 }
 func containsPredicate(predicates []ScalarExpr, test ScalarExpr) bool {
 	for _, p := range predicates {
