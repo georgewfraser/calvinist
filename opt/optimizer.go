@@ -2,6 +2,7 @@ package opt
 
 import (
 	"math"
+	"strings"
 )
 
 var verbose = false
@@ -20,6 +21,12 @@ func (opt *Optimizer) Optimize(expr OperatorExpr, stats Stats) (OperatorExpr, Co
 	}
 	opt.ss.stats = stats
 	mexpr := opt.ss.newGroup(expr)
+	if verbose {
+		var s strings.Builder
+		s.WriteString("Start:\n")
+		opt.ss.explain(mexpr, 1, &s)
+		println(s.String())
+	}
 	opt.ss.root = mexpr.parent
 	opt.optimizeGroup(mexpr.parent)
 	plan := opt.ss.winner(opt.ss.root)

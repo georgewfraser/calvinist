@@ -88,7 +88,7 @@ func (ss *sspace) makeMultiExpr(expr OperatorExpr) *multiExpr {
 }
 
 func (ss *sspace) internLogicalExpr(mexpr *multiExpr, newGroup bool) *multiExpr {
-	if mexpr.op.Type().IsPhysical() {
+	if !mexpr.op.Type().IsLogical() {
 		return nil
 	}
 	h := fnv.New32()

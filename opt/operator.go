@@ -52,13 +52,15 @@ const (
 // IsPhysical indicates op is a physical operator.
 func (op OperatorType) IsPhysical() bool {
 	switch op {
+	case LeafType:
+		return false
 	case LogicalGetType, LogicalFilterType, LogicalProjectType,
 		LogicalJoinType,
 		LogicalWithType, LogicalGetWithType,
 		LogicalAggregateType, LogicalLimitType, LogicalSortType, LogicalSetOperationType,
 		LogicalInsertType, LogicalUpdateType, LogicalDeleteType, LogicalDMLType:
 		return false
-	case LeafType, TableFreeScanType, SeqScanType, FilterType, ProjectType,
+	case TableFreeScanType, SeqScanType, FilterType, ProjectType,
 		NestedLoopType, HashJoinType,
 		AggregateType, LimitType, SortType, SetOperationType,
 		CreateTempTableType, GetTempTableType,
@@ -67,6 +69,10 @@ func (op OperatorType) IsPhysical() bool {
 	default:
 		panic(op)
 	}
+}
+
+func (op OperatorType) IsLogical() bool {
+	return op != LeafType && !op.IsPhysical()
 }
 
 func (op OperatorType) String() string {

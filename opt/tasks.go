@@ -3,6 +3,7 @@ package opt
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // Our implementation of tasks differs from Columbia/Cascades:
@@ -99,6 +100,14 @@ func (opt *Optimizer) applyRule(rule rule, mexpr *multiExpr, explore bool) {
 		// Do we already know about this substitution?
 		if newMexpr == nil {
 			continue
+		}
+		if verbose {
+			var s strings.Builder
+			s.WriteString(rule.String())
+			s.WriteRune(':')
+			s.WriteRune('\n')
+			opt.ss.explain(newMexpr, 1, &s)
+			println(s.String())
 		}
 		if newMexpr.op.Type().IsPhysical() {
 			// If rule produced a physical implementation, cost the implementation:

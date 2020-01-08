@@ -48,10 +48,10 @@ type winner struct {
 }
 
 func (g *group) add(mexpr *multiExpr) {
-	if mexpr.op.Type().IsPhysical() {
-		g.physical = append(g.physical, mexpr)
-	} else {
+	if mexpr.op.Type().IsLogical() {
 		g.logical = append(g.logical, mexpr)
+	} else {
+		g.physical = append(g.physical, mexpr)
 	}
 }
 
