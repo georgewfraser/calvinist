@@ -380,22 +380,6 @@ func (op LogicalSetOperation) cardinality(inputs []logicalProps) int64 {
 		panic(op.Operation)
 	}
 }
-func (op LogicalJoin) cardinality(inputs []logicalProps) int64 {
-	left, right := inputs[0].cardinality, inputs[1].cardinality
-	if len(op.Predicates) == 0 {
-		return left * right
-	}
-	switch op.JoinType {
-	case InnerJoinType:
-		return max(left, right)
-	case OuterJoinType:
-		return left + right
-	case RightJoinType, SemiJoinType, AntiJoinType, SingleJoinType, MarkJoinType:
-		return right
-	default:
-		panic(op.JoinType)
-	}
-}
 
 func writePredicates(ps []ScalarExpr, s *strings.Builder) {
 	for _, p := range ps {

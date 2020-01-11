@@ -80,7 +80,7 @@ func (stats Stats) columnUniqueCardinality(column *zetasql.ResolvedColumnProto) 
 func (stats Stats) touchCopyCost(cost logicalProps) Cost {
 	var total, min, max int64 = cost.cardinality, math.MaxInt64, 0
 	// TODO this should be based on the query size, not the table size
-	tableMaxCuCard := stats.tableMaxCuCards(cost.schema)
+	tableMaxCuCard := stats.tableMaxCuCards(cost)
 	if len(tableMaxCuCard) == 0 {
 		return Cost(0)
 	}
@@ -100,7 +100,7 @@ func (stats Stats) touchCopyCost(cost logicalProps) Cost {
 
 func (stats Stats) fetchingCost(cost logicalProps) Cost {
 	var total Cost
-	tableMaxCuCard := stats.tableMaxCuCards(cost.schema)
+	tableMaxCuCard := stats.tableMaxCuCards(cost)
 	tableWidth := tableWidths(cost.schema)
 	for table := range tableMaxCuCard {
 		total += Cost(tableMaxCuCard[table]*tableWidth[table]) * (costCPUReadWrite + costIO)
@@ -108,11 +108,11 @@ func (stats Stats) fetchingCost(cost logicalProps) Cost {
 	return total
 }
 
-func (stats Stats) tableMaxCuCards(schema Schema) map[string]int64 {
+func (stats Stats) tableMaxCuCards(cost logicalProps) map[string]int64 {
 	max := make(map[string]int64)
-	for _, c := range schema {
-		if stats.columnUniqueCardinality(c) >= max[*c.TableName] {
-			max[*c.TableName] = stats.columnUniqueCardinality(c)
+	for _, c := range cost.schema {
+		if cost.columnUniqueCardinality[*c.ColumnId] >= max[*c.TableName] {
+			max[*c.TableName] = cost.columnUniqueCardinality[*c.ColumnId]
 		}
 	}
 	return max

@@ -169,8 +169,8 @@ var optTests = []struct {
 		query: `select customer.customer_id, store.store_id from customer, store where customer.customer_id = 1`,
 		expect: `Project customer.customer_id store.store_id
 					NestedLoop InnerJoinType
-						SeqScan store
-						IndexScan (ZetaSQL:$equal customer.customer_id 1) customer (customer_id)`,
+						IndexScan (ZetaSQL:$equal customer.customer_id 1) customer (customer_id)
+						SeqScan store`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer, store where store.store_id = 1`,
@@ -182,28 +182,28 @@ var optTests = []struct {
 	{
 		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and customer.customer_id = 1`,
 		expect: `Project customer.customer_id store.store_id
-					HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
-						SeqScan store
-						IndexScan (ZetaSQL:$equal customer.customer_id 1) customer (customer_id)`,
+					NestedLoop InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+						IndexScan (ZetaSQL:$equal customer.customer_id 1) customer (customer_id)
+						SeqScan store`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and store.store_id = 1`,
 		expect: `Project customer.customer_id store.store_id
-					HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+					NestedLoop InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 						IndexScan (ZetaSQL:$equal store.store_id 1) store (store_id)
 						SeqScan customer`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer left join store on customer.store_id = store.store_id where store.store_id = 1`,
 		expect: `Project customer.customer_id store.store_id
-					HashJoin RightJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+					NestedLoop RightJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 						IndexScan (ZetaSQL:$equal store.store_id 1) store (store_id)
 						SeqScan customer`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer right join store on customer.store_id = store.store_id where store.store_id = 1`,
 		expect: `Project customer.customer_id store.store_id
-					HashJoin RightJoinType (ZetaSQL:$equal customer.store_id store.store_id)
+					NestedLoop RightJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 						SeqScan customer
 						IndexScan (ZetaSQL:$equal store.store_id 1) store (store_id)`,
 	},
@@ -291,7 +291,7 @@ var optTests = []struct {
 	{
 		query: `select person_id from person where modified_date = (select max(modified_date) from person)`,
 		expect: `Project person.person_id
-					HashJoin SingleJoinType (ZetaSQL:$equal person.modified_date $aggregate.$agg1)
+					NestedLoop SingleJoinType (ZetaSQL:$equal person.modified_date $aggregate.$agg1)
 						Project $aggregate.$agg1
 							Aggregate (ZetaSQL:max person.modified_date):$aggregate.$agg1
 								Project person.modified_date
@@ -525,7 +525,7 @@ var optTests = []struct {
 		// Right idea is probably to impute a pseudo-column representing the tuple id, and then reference that in the delete (and update) step.
 		expect: `Delete customer
 					Project true:$mark.$in
-						HashJoin SemiJoinType (ZetaSQL:$equal customer.person_id customer.person_id)
+						MestedLoop SemiJoinType (ZetaSQL:$equal customer.person_id customer.person_id)
 							Project customer.person_id
 								SeqScan (ZetaSQL:$equal customer.account_number 0) customer
 							SeqScan customer`,

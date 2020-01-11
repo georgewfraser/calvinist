@@ -169,10 +169,11 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 			props.schema = emptySchema
 			return props
 		}
-		props.cardinality = ss.stats.cardinality(op.Table.Table)
-		if len(op.Predicates) > 0 {
-			props.cardinality /= 2
+		selectivity := 1.0
+		for _, p := range op.Predicates {
+			selectivity *= ss.predicateSelectivity(p, inputs[0])
 		}
+		props.cardinality = max(1, ceil(float64(ss.stats.cardinality(op.Table.Table))*selectivity))
 		props.schema = makeSchema(op.Table.Parent.ColumnList...)
 		props.columnUniqueCardinality = make(map[int64]int64)
 		for _, c := range props.schema {
@@ -182,20 +183,15 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 	case LogicalFilter:
 		var props logicalProps
 		props.cardinality = inputs[0].cardinality
-		if len(op.Predicates) > 0 {
-			props.cardinality /= 2
+		selectivity := 1.0
+		for _, p := range op.Predicates {
+			selectivity *= ss.predicateSelectivity(p, inputs[0])
 		}
+		props.cardinality = max(1, ceil(float64(props.cardinality)*selectivity))
 		props.schema = inputs[0].schema
 		props.columnUniqueCardinality = make(map[int64]int64)
 		for _, c := range props.schema {
-			cardinality := inputs[0].columnUniqueCardinality[*c.ColumnId]
-			if len(op.Predicates) > 0 {
-				cardinality /= 2
-			}
-			props.columnUniqueCardinality[*c.ColumnId] = max(1, ceil(float64(cardinality)))
-			if len(op.Predicates) > 0 {
-				props.columnUniqueCardinality[*c.ColumnId] /= 2
-			}
+			props.columnUniqueCardinality[*c.ColumnId] = max(1, ceil(float64(inputs[0].columnUniqueCardinality[*c.ColumnId])*selectivity))
 		}
 		return props
 	case LogicalProject:
@@ -214,7 +210,12 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		return props
 	case LogicalJoin:
 		var props logicalProps
-		props.cardinality = op.cardinality(inputs)
+		left, right := inputs[0].cardinality, inputs[1].cardinality
+		if len(op.Predicates) > 0 {
+			props.cardinality = joinCardinality(op.JoinType, left, right)
+		} else {
+			props.cardinality = left * right
+		}
 		props.schema = inputs[0].schema.Union(inputs[1].schema)
 		props.columnUniqueCardinality = make(map[int64]int64)
 		for _, c := range props.schema {
@@ -242,7 +243,7 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		return props
 	case LogicalAggregate:
 		var props logicalProps
-		props.cardinality = inputs[0].cardinality / 2
+		props.cardinality = 1
 		props.columnUniqueCardinality = make(map[int64]int64)
 		for _, c := range op.GroupBy {
 			props.cardinality *= inputs[0].columnUniqueCardinality[*c.ColumnId]
@@ -257,7 +258,7 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		return props
 	case LogicalLimit:
 		var props logicalProps
-		props.cardinality = inputs[0].cardinality / 2
+		props.cardinality = int64(op.Limit)
 		props.schema = inputs[0].schema
 		props.columnUniqueCardinality = make(map[int64]int64)
 		for _, c := range props.schema {
@@ -292,6 +293,33 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 	}
 }
 
+func (ss *sspace) predicateSelectivity(e ScalarExpr, input logicalProps) float64 {
+	switch e := e.(type) {
+	case Literal:
+		switch e.Value.(bool) {
+		case true:
+			return 1
+		case false:
+			return 0
+		}
+	case Column:
+		return 0.5
+	case Call:
+		// TODO more fns
+		switch e.Fn {
+		case FN_EQUAL:
+			left := ss.uniqueCardinality(e.Args[0], input)
+			right := ss.uniqueCardinality(e.Args[1], input)
+			return 1 / float64(max(1, max(left, right)))
+		default:
+			return 0.5
+		}
+	case Cast:
+		return 0.5
+	}
+	panic(e)
+}
+
 func (ss *sspace) uniqueCardinality(e ScalarExpr, input logicalProps) int64 {
 	switch e := e.(type) {
 	case Literal:
@@ -305,6 +333,19 @@ func (ss *sspace) uniqueCardinality(e ScalarExpr, input logicalProps) int64 {
 		return ss.uniqueCardinality(e.Value, input)
 	}
 	panic(e)
+}
+
+func joinCardinality(join JoinType, left, right int64) int64 {
+	switch join {
+	case InnerJoinType, RightJoinType, MarkJoinType:
+		return max(left, right)
+	case OuterJoinType:
+		return left + right
+	case SemiJoinType, AntiJoinType, SingleJoinType:
+		return right
+	default:
+		panic(join)
+	}
 }
 
 // physicalCost computes the local cost of the physical operator at the head of a multi-expression tree.
