@@ -27,7 +27,20 @@ func AdventureWorks() (*zetasql.SimpleCatalogProto, Stats) {
 		"person":   1000000,
 		"store":    1000000,
 	}
-	stats.ColumnUniqueCardinality = map[string]int64{}
+	stats.ColumnUniqueCardinality = map[string]int64{
+		"customer.customer_id":    1000000,
+		"customer.person_id":      100000,
+		"customer.store_id":       1000,
+		"customer.account_number": 1000000,
+		"customer.modified_date":  1000000,
+		"person.person_id":        100000,
+		"person.first_name":       10000,
+		"person.last_name":        10000,
+		"person.modified_date":    100000,
+		"store.storeID":           1000,
+		"store.name":              1000,
+		"store.modified_date":     1000,
+	}
 
 	return schema, stats
 }
@@ -157,18 +170,18 @@ func Calcite() (*zetasql.SimpleCatalogProto, Stats) {
 
 	var stats Stats
 	stats.TableCardinality = map[string]int64{
-		"EMP":               14,
-		"EMPNULLABLES":      14,
-		"EMPDEFAULTS":       14,
-		"EMP_B":             14,
-		"DEPT":              4,
-		"DEPT_NESTED":       4,
-		"BONUS":             0,
-		"SALGRADE":          5,
-		"EMP_ADDRESS":       26,
-		"PRODUCTS":          200,
-		"PRODUCTS_TEMPORAL": 200,
-		"SUPPLIERS":         10,
+		"emp":               14,
+		"empnullables":      14,
+		"empdefaults":       14,
+		"emp_b":             14,
+		"dept":              4,
+		"dept_nested":       4,
+		"bonus":             0,
+		"salgrade":          5,
+		"emp_address":       26,
+		"products":          200,
+		"products_temporal": 200,
+		"suppliers":         10,
 	}
 	stats.ColumnUniqueCardinality = map[string]int64{}
 
