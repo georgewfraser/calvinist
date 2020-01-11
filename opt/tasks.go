@@ -81,6 +81,9 @@ func (opt *Optimizer) applyRule(rule rule, mexpr *multiExpr, explore bool) {
 	}
 	for _, before := range rule.pattern().bind(mexpr, &opt.ss) {
 		// Refuse to create physical plans with correlated subqueries:
+		// TODO it's an assumption of Columbia that there is *always* a winner for each input.
+		// If we don't declare a winner in a child, a physical parent will use the lower-bound-cost as the inputCost,
+		// and will go ahead and declare itself a winner.
 		if rule.outputIsPhysical() && before.correlated() {
 			continue
 		}
