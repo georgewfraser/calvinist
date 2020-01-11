@@ -34,10 +34,11 @@ type group struct {
 }
 
 type logicalProps struct {
-	cardinality int64
 	// schema contains all attributes that are defined within this expression
 	// and available in the output of this operator.
 	schema Schema
+	// cardinality of the relation.
+	cardinality int64
 	// columnUniqueCardinality contains the number of distinct values in each column.
 	columnUniqueCardinality map[int64]int64
 }
