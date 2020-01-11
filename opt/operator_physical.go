@@ -24,6 +24,14 @@ type (
 		LogicalGet
 	}
 
+	// IndexScan implements LogicalGet using an index.
+	IndexScan struct {
+		Table      *zetasql.ResolvedTableScanProto
+		Index      *zetasql.ResolvedColumnProto
+		Equals     ScalarExpr
+		Predicates []ScalarExpr
+	}
+
 	// Filter is the canonical implementation of LogicalFilter.
 	// It's always more efficient to embed predicates into Get and Join operations, so Filter should not appear in optimized plans.
 	Filter struct {
@@ -117,6 +125,7 @@ type (
 
 func (TableFreeScan) operatorNode()   {}
 func (SeqScan) operatorNode()         {}
+func (IndexScan) operatorNode()       {}
 func (Filter) operatorNode()          {}
 func (Project) operatorNode()         {}
 func (NestedLoop) operatorNode()      {}
@@ -136,6 +145,7 @@ func (CreateTableAs) operatorNode()   {}
 
 func (TableFreeScan) Type() OperatorType   { return TableFreeScanType }
 func (SeqScan) Type() OperatorType         { return SeqScanType }
+func (IndexScan) Type() OperatorType       { return IndexScanType }
 func (Filter) Type() OperatorType          { return FilterType }
 func (Project) Type() OperatorType         { return ProjectType }
 func (NestedLoop) Type() OperatorType      { return NestedLoopType }
@@ -158,6 +168,18 @@ func (op TableFreeScan) String() string {
 }
 func (op SeqScan) String() string {
 	return fmt.Sprintf("SeqScan %s", argsOnly(op.LogicalGet.String()))
+}
+func (op IndexScan) String() string {
+	var s strings.Builder
+	s.WriteString("IndexScan")
+	writePredicates(op.Predicates, &s)
+	s.WriteRune(' ')
+	s.WriteString(*op.Table.Table.FullName)
+	s.WriteRune(' ')
+	s.WriteRune('(')
+	s.WriteString(*op.Index.Name)
+	s.WriteRune(')')
+	return s.String()
 }
 func (op Filter) String() string {
 	return fmt.Sprintf("Filter %s", argsOnly(op.LogicalFilter.String()))

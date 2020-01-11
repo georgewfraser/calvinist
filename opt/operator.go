@@ -33,6 +33,7 @@ const (
 
 	TableFreeScanType
 	SeqScanType
+	IndexScanType
 	FilterType
 	ProjectType
 	NestedLoopType
@@ -62,7 +63,7 @@ func (op OperatorType) IsPhysical() bool {
 		LogicalAggregateType, LogicalLimitType, LogicalSortType, LogicalSetOperationType,
 		LogicalInsertType, LogicalValuesType, LogicalUpdateType, LogicalDeleteType, LogicalDMLType:
 		return false
-	case TableFreeScanType, SeqScanType, FilterType, ProjectType,
+	case TableFreeScanType, SeqScanType, IndexScanType, FilterType, ProjectType,
 		NestedLoopType, HashJoinType,
 		AggregateType, LimitType, SortType, SetOperationType,
 		CreateTempTableType, GetTempTableType,
@@ -113,6 +114,8 @@ func (op OperatorType) String() string {
 		return "TableFreeScanType"
 	case SeqScanType:
 		return "SeqScanType"
+	case IndexScanType:
+		return "IndexScanType"
 	case FilterType:
 		return "FilterType"
 	case ProjectType:
@@ -187,26 +190,16 @@ func correlatedOperator(op Operator, inputs []Schema) bool {
 	switch op := op.(type) {
 	case Leaf:
 		// We only check if the materialized part of the expression is correlated.
-		// We assemble a complete, un-correlated expression tree my making sure that every part is uncorrelated from the bottome up.
+		// We assemble a complete, un-correlated expression tree my making sure that every part is uncorrelated from the bottom up.
 		return false
 	case LogicalGet:
-		if op.Table == nil {
-			return len(op.Predicates) > 0
-		}
-		schema := makeSchema(op.Table.Parent.ColumnList...)
-		return correlatedExprs(op.Predicates, []Schema{schema})
+		return correlatedTableScan(op.Predicates, op.Table, inputs)
 	case LogicalFilter:
 		return correlatedExprs(op.Predicates, inputs)
 	case LogicalProject:
 		return correlatedExprs(op.Compute, inputs)
 	case LogicalJoin:
-		if op.JoinType == MarkJoinType {
-			inputsWithMark := make([]Schema, len(inputs)+1)
-			copy(inputsWithMark, inputs)
-			inputsWithMark[len(inputs)] = makeSchema(op.Mark)
-			return correlatedExprs(op.Predicates, inputsWithMark)
-		}
-		return correlatedExprs(op.Predicates, inputs)
+		return correlatedJoin(op.JoinType, op.Mark, op.Predicates, inputs)
 	case LogicalWith:
 		return false
 	case LogicalGetWith:
@@ -247,6 +240,23 @@ func correlatedColumns(cs []*zetasql.ResolvedColumnProto, inputs []Schema) bool 
 		}
 	}
 	return false
+}
+func correlatedTableScan(predicates []ScalarExpr, table *zetasql.ResolvedTableScanProto, inputs []Schema) bool {
+	var inputsWithTable []Schema
+	inputsWithTable = append(inputsWithTable, inputs...)
+	if table != nil {
+		inputsWithTable = append(inputsWithTable, makeSchema(table.Parent.ColumnList...))
+	}
+	return correlatedExprs(predicates, inputsWithTable)
+}
+func correlatedJoin(join JoinType, mark *zetasql.ResolvedColumnProto, predicates []ScalarExpr, inputs []Schema) bool {
+	if join == MarkJoinType {
+		inputsWithMark := make([]Schema, len(inputs)+1)
+		copy(inputsWithMark, inputs)
+		inputsWithMark[len(inputs)] = makeSchema(mark)
+		return correlatedExprs(predicates, inputsWithMark)
+	}
+	return correlatedExprs(predicates, inputs)
 }
 
 func equalOperator(left, right Operator) bool {
@@ -370,6 +380,7 @@ func hashOperator(op Operator, h hash.Hash32) {
 		hashExprs(op.Compute, h)
 		hashColumns(op.As, h)
 	case LogicalJoin:
+		binary.Write(h, binary.LittleEndian, op.Type())
 		binary.Write(h, binary.LittleEndian, op.JoinType)
 		hashExprs(op.Predicates, h)
 		if op.Mark != nil {

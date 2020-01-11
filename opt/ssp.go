@@ -264,7 +264,11 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 	case SeqScan:
 		width := int64(len(op.Table.Parent.ColumnList))
 		length := ss.stats.cardinality(op.Table.Table)
-		return Cost(length*width) * (costCPUReadWrite + costIO)
+		return Cost(length*width) * (costCPUReadWrite + costIO) // Predicates are free for some reason?
+	case IndexScan:
+		width := int64(len(op.Table.Parent.ColumnList))
+		length := output.cardinality
+		return Cost(length*width)*(costCPUReadWrite+costIO) + Cost(length)*costIndexProbe
 	case Filter:
 		return Cost(inputs[0].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy
 	case Project:
@@ -280,6 +284,10 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 		if op.JoinType == MarkJoinType {
 			total += Cost(output.cardinality) * costTouchCopy
 		}
+		// This is a total hack, but we want semi and anti joins to be preferred to mark joins
+		if op.JoinType == MarkJoinType || op.JoinType == SingleJoinType {
+			total *= 1.01
+		}
 		return total
 	case HashJoin:
 		left, right := inputs[0].cardinality, inputs[1].cardinality
@@ -291,6 +299,10 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 		// If we ever allow pushing predicates into joins, filters, and table scans, we will want to eliminate this
 		if op.JoinType == MarkJoinType {
 			total += Cost(output.cardinality) * costTouchCopy
+		}
+		// This is a total hack, but we want semi and anti joins to be preferred to mark joins
+		if op.JoinType == MarkJoinType || op.JoinType == SingleJoinType {
+			total *= 1.01
 		}
 		return total
 	case CreateTempTable:
