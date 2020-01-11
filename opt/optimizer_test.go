@@ -40,8 +40,8 @@ var optTests = []struct {
 		query: `select customer.customer_id, store.store_id from customer, store`,
 		expect: `Project customer.customer_id store.store_id
 					NestedLoop InnerJoinType
-						SeqScan customer
-						SeqScan store`,
+						SeqScan store
+						SeqScan customer`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
@@ -169,8 +169,8 @@ var optTests = []struct {
 		query: `select customer.customer_id, store.store_id from customer, store where customer.customer_id = 1`,
 		expect: `Project customer.customer_id store.store_id
 					NestedLoop InnerJoinType
-						IndexScan (ZetaSQL:$equal customer.customer_id 1) customer (customer_id)
-						SeqScan store`,
+						SeqScan store
+						IndexScan (ZetaSQL:$equal customer.customer_id 1) customer (customer_id)`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer, store where store.store_id = 1`,
@@ -183,8 +183,8 @@ var optTests = []struct {
 		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and customer.customer_id = 1`,
 		expect: `Project customer.customer_id store.store_id
 					HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
-						IndexScan (ZetaSQL:$equal customer.customer_id 1) customer (customer_id)
-						SeqScan store`,
+						SeqScan store
+						IndexScan (ZetaSQL:$equal customer.customer_id 1) customer (customer_id)`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and store.store_id = 1`,
@@ -239,8 +239,8 @@ var optTests = []struct {
 						Project customer.person_id customer.store_id
 							SeqScan customer
 						NestedLoop InnerJoinType
-							SeqScan person
-							SeqScan store`,
+							SeqScan store
+							SeqScan person`,
 	},
 	{
 		query: `select 1 from person, customer where person.person_id = customer.person_id and customer.store_id in (select store_id from store)`,
@@ -249,8 +249,8 @@ var optTests = []struct {
 						Project store.store_id
 							SeqScan store
 						HashJoin InnerJoinType (ZetaSQL:$equal person.person_id customer.person_id)
-							SeqScan customer
-							SeqScan person`,
+							SeqScan person
+							SeqScan customer`,
 	},
 	{
 		query: `select 1 from customer

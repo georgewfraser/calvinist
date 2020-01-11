@@ -24,8 +24,8 @@ func AdventureWorks() (*zetasql.SimpleCatalogProto, Stats) {
 	var stats Stats
 	stats.TableCardinality = map[string]int64{
 		"customer": 1000000,
-		"person":   1000000,
-		"store":    1000000,
+		"person":   100000,
+		"store":    1000,
 	}
 	stats.ColumnUniqueCardinality = map[string]int64{
 		"customer.customer_id":    1000000,
