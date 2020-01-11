@@ -11,14 +11,18 @@ var prune = true
 
 type Optimizer struct {
 	ss    sspace
-	rules ruleMask
+	rules []rule
 }
 
 // Optimize explores the search space by applying transformation rules,
 // until we've comprehensively explored the space or we've reached maxSteps.
 func (opt *Optimizer) Optimize(expr OperatorExpr, stats Stats) (OperatorExpr, Cost) {
-	if opt.rules == 0 {
-		opt.rules = allRules
+	if len(opt.rules) == 0 {
+		opt.rules = optimizationRules
+	}
+	expr, cost := decorrelate(expr)
+	if cost == math.MaxFloat64 {
+		return expr, Cost(math.MaxFloat64)
 	}
 	opt.ss.stats = stats
 	mexpr := opt.ss.newGroup(expr)
@@ -30,11 +34,16 @@ func (opt *Optimizer) Optimize(expr OperatorExpr, stats Stats) (OperatorExpr, Co
 	}
 	opt.ss.root = mexpr.parent
 	opt.optimizeGroup(mexpr.parent)
-	plan := opt.ss.winner(opt.ss.root)
-	cost := Cost(math.MaxFloat64)
-	winner := opt.ss.groups[opt.ss.root].winner
-	if winner != nil {
-		cost = winner.cost
+	return opt.ss.winner(opt.ss.root)
+}
+
+func decorrelate(expr OperatorExpr) (OperatorExpr, Cost) {
+	var decorrelate bottomUpRewrite
+	decorrelate.rules = decorrelateRules
+	decorrelate.goal = func(expr OperatorExpr) bool {
+		return !expr.correlated()
 	}
-	return plan, cost
+	decorrelate.ss.root = decorrelate.ss.newGroup(expr).parent
+	decorrelate.rewriteGroup(decorrelate.ss.root)
+	return decorrelate.ss.winner(decorrelate.ss.root)
 }

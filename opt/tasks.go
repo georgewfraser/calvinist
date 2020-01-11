@@ -26,11 +26,7 @@ func (opt *Optimizer) optimizeGroup(gid groupID) {
 
 func (opt *Optimizer) optimizeExpr(mexpr *multiExpr, explore bool) {
 	var promising todoList
-	for _, rule := range allRulesList {
-		// Is this rule active?
-		if !opt.rules.has(rule) {
-			continue
-		}
+	for _, rule := range opt.rules {
 		// Have we already applied this rule to this multi-expression?
 		if mexpr.fired.has(rule) {
 			continue
@@ -81,10 +77,6 @@ func (opt *Optimizer) applyRule(rule rule, mexpr *multiExpr, explore bool) {
 		return
 	}
 	for _, before := range rule.pattern().bind(mexpr, &opt.ss) {
-		// Refuse to create physical plans with correlated subqueries:
-		if rule.outputIsPhysical() && before.correlated() {
-			continue
-		}
 		// Does this rule apply to this expr?
 		if !rule.condition(before) {
 			continue
@@ -93,9 +85,6 @@ func (opt *Optimizer) applyRule(rule rule, mexpr *multiExpr, explore bool) {
 		after, ok := rule.substitute(before)
 		if !ok {
 			continue
-		}
-		if after.Op.Type() == LeafType {
-			panic(fmt.Sprint("rule", rule, " produced leaf"))
 		}
 		newMexpr := opt.ss.addToGroup(after, mexpr.parent)
 		// Do we already know about this substitution?
@@ -138,21 +127,21 @@ func (opt *Optimizer) optimizeInputs(mexpr *multiExpr) {
 	// If we don't yet have a winner for an inputGroup, we use the lower bound.
 	// Thus, physicalCost + sum(inputCosts) = a lower-bound for the total cost of the best strategy for this group.
 	physicalCost, inputCosts := opt.initCostsUsingLowerBound(mexpr)
-	for inputNumber := range mexpr.inputs {
+	for i := range mexpr.inputs {
 		if opt.stopEarly(mexpr, physicalCost, inputCosts) {
 			return
 		}
 		// Optimize input group
 		parentUpperBound := opt.ss.groups[mexpr.parent].upperBound
-		localCostPlusOtherInputs := costSoFar(physicalCost, inputCosts) - inputCosts[inputNumber]
-		inputGroup := opt.ss.groups[mexpr.inputs[inputNumber]]
+		localCostPlusOtherInputs := costSoFar(physicalCost, inputCosts) - inputCosts[i]
+		inputGroup := opt.ss.groups[mexpr.inputs[i]]
 		inputGroup.upperBound = parentUpperBound - localCostPlusOtherInputs
 		opt.optimizeGroup(inputGroup.id)
 		// If we failed to declare a winner, give up
 		if inputGroup.winner == nil {
 			return
 		}
-		inputCosts[inputNumber] = inputGroup.winner.cost
+		inputCosts[i] = inputGroup.winner.cost
 	}
 	opt.tryToDeclareWinner(mexpr, physicalCost, inputCosts)
 }

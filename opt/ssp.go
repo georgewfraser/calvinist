@@ -119,17 +119,25 @@ func (ss *sspace) canonical(gid groupID) *multiExpr {
 	return g.winner.plan
 }
 
-func (ss *sspace) winner(gid groupID) OperatorExpr {
-	var mexpr *multiExpr
+func (ss *sspace) winner(gid groupID) (OperatorExpr, Cost) {
 	g := ss.groups[gid]
-	if g.winner != nil {
-		mexpr = g.winner.plan
-	} else {
-		mexpr = g.logical[0]
+	if g.winner == nil {
+		return ss.runnerUp(gid), Cost(math.MaxFloat64)
 	}
+	mexpr := g.winner.plan
 	inputs := make([]OperatorExpr, len(mexpr.inputs))
 	for i, gid := range mexpr.inputs {
-		inputs[i] = ss.winner(gid)
+		inputs[i], _ = ss.winner(gid)
+	}
+	return OperatorExpr{mexpr.op, inputs, nil}, g.winner.cost
+}
+
+func (ss *sspace) runnerUp(gid groupID) OperatorExpr {
+	g := ss.groups[gid]
+	mexpr := g.logical[0]
+	inputs := make([]OperatorExpr, len(mexpr.inputs))
+	for i, gid := range mexpr.inputs {
+		inputs[i] = ss.runnerUp(gid)
 	}
 	return OperatorExpr{mexpr.op, inputs, nil}
 }

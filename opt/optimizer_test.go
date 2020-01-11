@@ -11,7 +11,6 @@ import (
 
 var optTests = []struct {
 	query, expect string
-	rules         ruleMask
 	only, verbose bool
 }{
 	{
@@ -23,13 +22,6 @@ var optTests = []struct {
 		query: `select customer_id from customer`,
 		expect: `Project customer.customer_id
 					SeqScan customer`,
-	},
-	{
-		query: `select customer_id from customer where store_id = 1`,
-		expect: `Project customer.customer_id
-					Filter (ZetaSQL:$equal customer.store_id 1)
-						SeqScan customer`,
-		rules: implementationRules,
 	},
 	{
 		query: `select customer_id from customer where store_id = 1`,
@@ -46,27 +38,9 @@ var optTests = []struct {
 	{
 		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
 		expect: `Project customer.customer_id store.store_id
-					Filter (ZetaSQL:$equal customer.store_id store.store_id)
-						NestedLoop InnerJoinType
-							SeqScan customer
-							SeqScan store`,
-		rules: implementationRules,
-	},
-	{
-		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
-		expect: `Project customer.customer_id store.store_id
 					HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 						SeqScan store
 						SeqScan customer`,
-	},
-	{
-		query: `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
-		expect: `Project customer.customer_id store.store_id
-					Filter (ZetaSQL:$equal customer.store_id store.store_id)
-						NestedLoop OuterJoinType
-							SeqScan customer
-							SeqScan store`,
-		rules: implementationRules,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
@@ -96,16 +70,6 @@ var optTests = []struct {
 	},
 	{
 		query: `select (select name from store where store.store_id = customer.store_id) from customer`,
-		expect: `LogicalProject store.name:$query.$col1
-					LogicalJoin SingleJoinType
-						LogicalProject store.name
-							LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id)
-								LogicalGet store
-						LogicalGet customer`,
-		rules: implementationRules,
-	},
-	{
-		query: `select (select name from store where store.store_id = customer.store_id) from customer`,
 		expect: `Project store.name:$query.$col1
 					HashJoin SingleJoinType (ZetaSQL:$equal store.store_id customer.store_id)
 						Project store.name store.store_id
@@ -116,16 +80,6 @@ var optTests = []struct {
 		query: `select (select 1)`,
 		expect: `Project 1:$query.$col1
 					TableFreeScan`,
-	},
-	{
-		query: `select first_name from person where person_id in (select person_id from customer)`,
-		expect: `Project person.first_name
-					Filter $mark.$in
-						HashJoin MarkJoinType (ZetaSQL:$equal person.person_id customer.person_id)
-							Project customer.person_id
-								SeqScan customer
-							SeqScan person`,
-		rules: implementationRules,
 	},
 	{
 		query: `select first_name from person where person_id in (select person_id from customer)`,
@@ -142,18 +96,6 @@ var optTests = []struct {
 						Project customer.person_id
 							SeqScan customer
 						SeqScan person`,
-	},
-	{
-		query: `select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store`,
-		expect: `LogicalProject store.store_id $aggregate.$agg1:$query.customers
-					LogicalJoin SingleJoinType
-						LogicalProject $aggregate.$agg1
-							LogicalAggregate (ZetaSQL:count $project.$agg1):$aggregate.$agg1
-								LogicalProject 1:$project.$agg1
-									LogicalFilter (ZetaSQL:$equal customer.store_id store.store_id)
-										LogicalGet customer
-						LogicalGet store`,
-		rules: implementationRules,
 	},
 	{
 		query: `select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store`,
@@ -235,7 +177,7 @@ var optTests = []struct {
 		//    select 1 from person, customer, store where person.person_id = customer.person_id and customer.store_id = store.store_id
 		// but you need to know that (person_id, store_id) is unique in customer to realize that you can convert the semi-join to an inner-join.
 		expect: `Project 1:$query.$col1
-					HashJoin SemiJoinType (ZetaSQL:$equal customer.store_id store.store_id) (ZetaSQL:$equal person.person_id customer.person_id)
+					HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id) (ZetaSQL:$equal customer.store_id store.store_id)
 						Project customer.person_id customer.store_id
 							SeqScan customer
 						NestedLoop InnerJoinType
@@ -301,7 +243,7 @@ var optTests = []struct {
 	{
 		query: `select 1 from customer c1 where c1.customer_id in (select max(c2.customer_id) from customer c2 where c1.store_id = c2.store_id group by c2.account_number)`,
 		expect: `Project 1:$query.$col1
-					HashJoin SemiJoinType (ZetaSQL:$equal customer.store_id customer.store_id) (ZetaSQL:$equal customer.customer_id $aggregate.$agg1)
+					HashJoin SemiJoinType (ZetaSQL:$equal customer.customer_id $aggregate.$agg1) (ZetaSQL:$equal customer.store_id customer.store_id)
 						Project $aggregate.$agg1 customer.store_id
 							Aggregate $groupby.account_number customer.store_id (ZetaSQL:max customer.customer_id):$aggregate.$agg1
 								Project customer.customer_id customer.store_id customer.account_number:$groupby.account_number
@@ -325,7 +267,7 @@ var optTests = []struct {
 	{
 		query: `select 1 from person where person_id in (select person_id from customer where person.modified_date = customer.modified_date)`,
 		expect: `Project 1:$query.$col1
-					HashJoin SemiJoinType (ZetaSQL:$equal person.modified_date customer.modified_date) (ZetaSQL:$equal person.person_id customer.person_id)
+					HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id) (ZetaSQL:$equal person.modified_date customer.modified_date)
 						Project customer.person_id customer.modified_date
 							SeqScan customer
 						SeqScan person`,
@@ -355,7 +297,7 @@ var optTests = []struct {
 				from customer c1, store where c1.store_id = store.store_id 
 				and c1.modified_date in (select modified_date from customer c2 where c2.account_number > c1.account_number)`,
 		expect: `Project customer.customer_id
-					HashJoin SemiJoinType (ZetaSQL:$greater customer.account_number customer.account_number) (ZetaSQL:$equal customer.modified_date customer.modified_date)
+					HashJoin SemiJoinType (ZetaSQL:$equal customer.modified_date customer.modified_date) (ZetaSQL:$greater customer.account_number customer.account_number)
 						Project customer.modified_date customer.account_number
 							SeqScan customer
 						HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
@@ -365,7 +307,7 @@ var optTests = []struct {
 	{
 		query: `select customer_id from (select *, account_number - 1 as prev_account_number from customer) c1 where person_id in (select person_id from customer c2 where c1.prev_account_number = c2.account_number)`,
 		expect: `Project customer.customer_id
-					HashJoin SemiJoinType (ZetaSQL:$equal c1.prev_account_number customer.account_number) (ZetaSQL:$equal customer.person_id customer.person_id)
+					HashJoin SemiJoinType (ZetaSQL:$equal customer.person_id customer.person_id) (ZetaSQL:$equal c1.prev_account_number customer.account_number)
 						Project customer.person_id customer.account_number
 							SeqScan customer
 						Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date (ZetaSQL:$subtract customer.account_number 0x1):c1.prev_account_number
@@ -562,11 +504,7 @@ func TestOptimize(t *testing.T) {
 			panic(err)
 		}
 		var opt Optimizer
-		if tt.rules != 0 {
-			opt.rules = tt.rules
-		} else {
-			opt.rules = allRules
-		}
+		opt.rules = optimizationRules
 		expr := Convert(resp.GetResolvedStatement())
 		verbose = tt.verbose
 		optimized, _ := opt.Optimize(expr, stats)

@@ -26,13 +26,9 @@ func BenchmarkOpt(b *testing.B) {
 	}
 	b.Run("optimize", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
-			for i, tt := range optTests {
+			for i := range optTests {
 				var opt Optimizer
-				if tt.rules != 0 {
-					opt.rules = tt.rules
-				} else {
-					opt.rules = allRules
-				}
+				opt.rules = optimizationRules
 				opt.Optimize(exprs[i], stats)
 			}
 		}

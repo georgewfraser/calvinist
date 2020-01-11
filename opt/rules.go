@@ -10,16 +10,17 @@ type ruleMask uint64
 type rule uint64
 
 const (
+	// Decorrelate subqueries rules
+	rulePullFilterThroughJoin rule = 1 << iota
+	rulePullFilterThroughProject
+	rulePullFilterThroughAggregate
+	ruleRemoveSingleJoin
 	// Rewrite rules
-	rulePushExplicitFilterThroughJoin rule = 1 << iota
+	rulePushExplicitFilterThroughJoin
 	rulePushImplicitFilterThroughJoin
 	rulePushImplicitFilterThroughNestedLoop
 	ruleEmbedFilterIntoGet
-	rulePullFilterThroughJoin
 	ruleMarkJoinToSemiJoin
-	ruleRemoveSingleJoin
-	rulePullFilterThroughProject
-	rulePullFilterThroughAggregate
 	rulePushFilterThroughProject
 	ruleCombineConsecutiveFilters
 	ruleCombineConsecutiveProjects
@@ -47,21 +48,47 @@ const (
 	ruleLogicalDMLToCreateTableAs
 )
 
-var allRulesList = []rule{
+var decorrelateRules = []rule{
+	rulePullFilterThroughJoin,
+	rulePullFilterThroughProject,
+	rulePullFilterThroughAggregate,
+	ruleRemoveSingleJoin,
+}
+
+var optimizationRules = []rule{
+	ruleRemoveSingleJoin,
 	rulePushExplicitFilterThroughJoin,
 	rulePushImplicitFilterThroughJoin,
 	rulePushImplicitFilterThroughNestedLoop,
 	ruleEmbedFilterIntoGet,
-	rulePullFilterThroughJoin,
 	ruleMarkJoinToSemiJoin,
-	ruleRemoveSingleJoin,
-	rulePullFilterThroughProject,
-	rulePullFilterThroughAggregate,
 	rulePushFilterThroughProject,
 	ruleCombineConsecutiveFilters,
 	ruleCombineConsecutiveProjects,
 	ruleLogicalInnerJoinCommutivity,
 	ruleLogicalInnerJoinAssociativity,
+	ruleLogicalGetToTableFreeScan,
+	ruleLogicalGetToSeqScan,
+	ruleLogicalGetToIndexScan,
+	ruleLogicalFilterToFilter,
+	ruleLogicalProjectToProject,
+	ruleLogicalJoinToNestedLoop,
+	ruleLogicalJoinToHashJoin,
+	ruleLogicalAggregateToAggregateType,
+	ruleLogicalLimitToLimitType,
+	ruleLogicalSortToSortType,
+	ruleLogicalSetOperationToSetOperation,
+	ruleLogicalWithToCreateTempTable,
+	ruleLogicalGetWithToGetTempTable,
+	ruleLogicalInsertToInsert,
+	ruleLogicalValuesToValues,
+	ruleLogicalUpdateToUpdate,
+	ruleLogicalDeleteToDelete,
+	ruleLogicalDMLToExecuteDML,
+	ruleLogicalDMLToCreateTableAs,
+}
+
+var implementationRules = []rule{
 	ruleLogicalGetToTableFreeScan,
 	ruleLogicalGetToSeqScan,
 	ruleLogicalGetToIndexScan,
@@ -91,46 +118,7 @@ func makeRuleMask(rs ...rule) ruleMask {
 	return mask
 }
 
-var rewriteRules = makeRuleMask(
-	rulePushExplicitFilterThroughJoin,
-	rulePushImplicitFilterThroughJoin,
-	rulePushImplicitFilterThroughNestedLoop,
-	ruleEmbedFilterIntoGet,
-	rulePullFilterThroughJoin,
-	ruleMarkJoinToSemiJoin,
-	ruleRemoveSingleJoin,
-	rulePullFilterThroughProject,
-	rulePullFilterThroughAggregate,
-	rulePushFilterThroughProject,
-	ruleCombineConsecutiveFilters,
-	ruleCombineConsecutiveProjects,
-	ruleLogicalInnerJoinCommutivity,
-	ruleLogicalInnerJoinAssociativity,
-)
-
-var implementationRules = makeRuleMask(
-	ruleLogicalGetToTableFreeScan,
-	ruleLogicalGetToSeqScan,
-	ruleLogicalGetToIndexScan,
-	ruleLogicalFilterToFilter,
-	ruleLogicalProjectToProject,
-	ruleLogicalJoinToNestedLoop,
-	ruleLogicalJoinToHashJoin,
-	ruleLogicalAggregateToAggregateType,
-	ruleLogicalLimitToLimitType,
-	ruleLogicalSortToSortType,
-	ruleLogicalSetOperationToSetOperation,
-	ruleLogicalWithToCreateTempTable,
-	ruleLogicalGetWithToGetTempTable,
-	ruleLogicalInsertToInsert,
-	ruleLogicalValuesToValues,
-	ruleLogicalUpdateToUpdate,
-	ruleLogicalDeleteToDelete,
-	ruleLogicalDMLToExecuteDML,
-	ruleLogicalDMLToCreateTableAs,
-)
-
-var allRules = rewriteRules | implementationRules
+var implementationRulesMask = makeRuleMask(implementationRules...)
 
 func (b *ruleMask) set(flag rule)      { *b = *b | ruleMask(flag) }
 func (b *ruleMask) clear(flag rule)    { *b = *b &^ ruleMask(flag) }
@@ -139,6 +127,14 @@ func (b *ruleMask) has(flag rule) bool { return *b&ruleMask(flag) != 0 }
 
 func (r rule) pattern() pattern {
 	switch r {
+	case rulePullFilterThroughJoin:
+		return makePattern(LogicalJoinType, makePattern(LogicalFilterType, makePattern(LeafType)), makePattern(LeafType))
+	case rulePullFilterThroughProject:
+		return makePattern(LogicalProjectType, makePattern(LogicalFilterType, makePattern(LeafType)))
+	case rulePullFilterThroughAggregate:
+		return makePattern(LogicalAggregateType, makePattern(LogicalFilterType, makePattern(LeafType)))
+	case ruleRemoveSingleJoin:
+		return makePattern(LogicalJoinType, makePattern(LogicalProjectType, makePattern(LogicalGetType)), makePattern(LeafType))
 	case rulePushExplicitFilterThroughJoin:
 		return makePattern(LogicalFilterType, makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType)))
 	case rulePushImplicitFilterThroughJoin:
@@ -147,16 +143,8 @@ func (r rule) pattern() pattern {
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
 	case ruleEmbedFilterIntoGet:
 		return makePattern(LogicalFilterType, makePattern(LogicalGetType))
-	case rulePullFilterThroughJoin:
-		return makePattern(LogicalJoinType, makePattern(LogicalFilterType, makePattern(LeafType)), makePattern(LeafType))
 	case ruleMarkJoinToSemiJoin:
 		return makePattern(LogicalJoinType, makePattern(LeafType), makePattern(LeafType))
-	case ruleRemoveSingleJoin:
-		return makePattern(LogicalJoinType, makePattern(LogicalProjectType, makePattern(LogicalGetType)), makePattern(LeafType))
-	case rulePullFilterThroughProject:
-		return makePattern(LogicalProjectType, makePattern(LogicalFilterType, makePattern(LeafType)))
-	case rulePullFilterThroughAggregate:
-		return makePattern(LogicalAggregateType, makePattern(LogicalFilterType, makePattern(LeafType)))
 	case rulePushFilterThroughProject:
 		return makePattern(LogicalFilterType, makePattern(LogicalProjectType, makePattern(LeafType)))
 	case ruleCombineConsecutiveFilters:
@@ -206,7 +194,7 @@ func (r rule) pattern() pattern {
 	}
 }
 func (r rule) outputIsPhysical() bool {
-	return implementationRules.has(r)
+	return implementationRulesMask.has(r)
 }
 func (r rule) promise(opt *Optimizer) int {
 	if r.outputIsPhysical() {
@@ -220,19 +208,8 @@ func (r rule) condition(op OperatorExpr) bool {
 	case rulePushImplicitFilterThroughJoin:
 		return len(op.Op.(LogicalJoin).Predicates) > 0
 	case rulePushImplicitFilterThroughNestedLoop:
-		return len(op.Op.(LogicalJoin).Predicates) > 0
-	case ruleMarkJoinToSemiJoin:
-		join := op.Op.(LogicalJoin)
-		return join.JoinType == MarkJoinType && (isSemiJoin(join) || isAntiJoin(join))
-	case rulePullFilterThroughJoin:
-		// Only MarkJoin and SingleJoin can have correlated subqueries,
-		// and the only time we want to pull filters up is when the filters create correlated subqueries.
-		switch op.Op.(LogicalJoin).JoinType {
-		case MarkJoinType, SingleJoinType:
-			return true
-		default:
-			return false
-		}
+		return false // TODO add back but enforce parent must be nested loop
+		// return len(op.Op.(LogicalJoin).Predicates) > 0
 	case ruleRemoveSingleJoin:
 		// If left side of single-join is (Project (Get)), it is always guaranteed to produce one row.
 		join := op.Op.(LogicalJoin)
@@ -241,6 +218,9 @@ func (r rule) condition(op OperatorExpr) bool {
 		}
 		left := op.Inputs[0].Inputs[0].Op.(LogicalGet)
 		return left.Table == nil
+	case ruleMarkJoinToSemiJoin:
+		join := op.Op.(LogicalJoin)
+		return join.JoinType == MarkJoinType && (isSemiJoin(join) || isAntiJoin(join))
 	case ruleLogicalGetToTableFreeScan:
 		return op.Op.(LogicalGet).Table == nil
 	case ruleLogicalGetToSeqScan:
@@ -262,6 +242,14 @@ func (r rule) condition(op OperatorExpr) bool {
 
 func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	switch r {
+	case rulePullFilterThroughJoin:
+		return pullFilterThroughJoin(op.Op.(LogicalJoin), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1])
+	case rulePullFilterThroughProject:
+		return pullFilterThroughProject(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
+	case rulePullFilterThroughAggregate:
+		return pullFilterThroughAggregate(op.Op.(LogicalAggregate), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
+	case ruleRemoveSingleJoin:
+		return removeSingleJoin(op.Inputs[0].Op.(LogicalProject), op.Inputs[1]), true
 	case rulePushExplicitFilterThroughJoin:
 		return pushExplicitFilterThroughJoin(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalJoin), op.Inputs[0].Inputs[0], op.Inputs[0].Inputs[1]), true
 	case rulePushImplicitFilterThroughJoin:
@@ -270,16 +258,8 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		return pushImplicitFilterThroughNestedLoop(op.Op.(LogicalJoin), op.Inputs[0], op.Inputs[1])
 	case ruleEmbedFilterIntoGet:
 		return embedFilterIntoGet(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalGet)), true
-	case rulePullFilterThroughJoin:
-		return pullFilterThroughJoin(op.Op.(LogicalJoin), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1]), true
 	case ruleMarkJoinToSemiJoin:
 		return markJoinToSemiJoin(op.Op.(LogicalJoin), op.Inputs[0], op.Inputs[1]), true
-	case ruleRemoveSingleJoin:
-		return removeSingleJoin(op.Inputs[0].Op.(LogicalProject), op.Inputs[1]), true
-	case rulePullFilterThroughProject:
-		return pullFilterThroughProject(op.Op.(LogicalProject), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
-	case rulePullFilterThroughAggregate:
-		return pullFilterThroughAggregate(op.Op.(LogicalAggregate), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0])
 	case rulePushFilterThroughProject:
 		return pushFilterThroughProject(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalProject), op.Inputs[0].Inputs[0])
 	case ruleCombineConsecutiveFilters:
@@ -389,6 +369,101 @@ func indexScan(op LogicalGet) OperatorExpr {
 	}
 	scan.Predicates = op.Predicates
 	return makeExpr(scan)
+}
+
+func pullFilterThroughJoin(join LogicalJoin, filterLeft LogicalFilter, left, right OperatorExpr) (OperatorExpr, bool) {
+	corr, uncorr := splitCorrelatedPredicates(filterLeft.Predicates, left)
+	// If there are no correlated predicates, pulling the filter upwards is pointless.
+	// (pulling filters upwards is generally a bad idea, we only want to do it when we're trying to decorrelate a subquery)
+	if len(corr) == 0 {
+		return OperatorExpr{}, false
+	}
+	predicates := combinePredicates(join.Predicates, filterLeft.Predicates)
+	join = LogicalJoin{join.JoinType, predicates, join.Mark}
+	if len(uncorr) > 0 {
+		left = makeExpr(LogicalFilter{uncorr}, left)
+	}
+	return makeExpr(join, left, right), true
+}
+
+func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, input OperatorExpr) (OperatorExpr, bool) {
+	corr, uncorr := splitCorrelatedPredicates(filter.Predicates, input)
+	// If there are no correlated predicates, pulling the filter upwards is pointless.
+	// (pulling filters upwards is generally a bad idea, we only want to do it when we're trying to decorrelate a subquery)
+	if len(corr) == 0 {
+		return OperatorExpr{}, false
+	}
+	// Create a new project operation
+	var newProject LogicalProject
+	newProject.Retain = append(newProject.Retain, project.Retain...)
+	newProject.Compute = append(newProject.Compute, project.Compute...)
+	newProject.As = append(newProject.As, project.As...)
+	// Determine the schema of the new project operation from scratch
+	newSchema := make(Schema)
+	newSchema.AddAll(project.Retain...)
+	newSchema.AddAll(project.As...)
+	// We may need to project some additional attributes used by filter
+	for _, predicate := range corr {
+		for _, c := range predicate.used() {
+			if input.props.schema.Contains(c) && !newSchema.Contains(c) {
+				newProject.Retain = append(newProject.Retain, c)
+				newSchema.Add(c)
+			}
+		}
+	}
+	// If there are uncorrelated predicates, put them back onto the input
+	if len(uncorr) > 0 {
+		input = makeExpr(LogicalFilter{uncorr}, input)
+	}
+	// Construct a new outer filter using the correlated predicates
+	return makeExpr(LogicalFilter{corr}, makeExpr(newProject, input)), true
+}
+
+func pullFilterThroughAggregate(agg LogicalAggregate, filter LogicalFilter, input OperatorExpr) (OperatorExpr, bool) {
+	corr, uncorr := splitCorrelatedPredicates(filter.Predicates, input)
+	// If there are no correlated predicates, pulling the filter upwards is pointless.
+	// (pulling filters upwards is generally a bad idea, we only want to do it when we're trying to decorrelate a subquery)
+	if len(corr) == 0 {
+		return OperatorExpr{}, false
+	}
+	// Create a new aggregate operation
+	var newAgg LogicalAggregate
+	newAgg.GroupBy = make([]*zetasql.ResolvedColumnProto, len(agg.GroupBy))
+	copy(newAgg.GroupBy, agg.GroupBy)
+	newAgg.Aggregate = agg.Aggregate
+	newAgg.AggregateFns = agg.AggregateFns
+	newAgg.Distinct = agg.Distinct
+	newAgg.IgnoreNulls = agg.IgnoreNulls
+	newAgg.As = agg.As
+	// Determine the schema of the new aggregate operation from scratch
+	newSchema := make(Schema)
+	newSchema.AddAll(agg.GroupBy...)
+	newSchema.AddAll(agg.As...)
+	// We may need to project some additional attributes used by filter
+	for _, predicate := range corr {
+		for _, c := range predicate.used() {
+			if input.props.schema.Contains(c) && !newSchema.Contains(c) {
+				newAgg.GroupBy = append(newAgg.GroupBy, c)
+				newSchema.Add(c)
+			}
+		}
+	}
+	// If there are uncorrelated predicates, put them back onto the input
+	if len(uncorr) > 0 {
+		input = makeExpr(LogicalFilter{uncorr}, input)
+	}
+	return makeExpr(LogicalFilter{corr}, makeExpr(newAgg, input)), true
+}
+
+func splitCorrelatedPredicates(predicates []ScalarExpr, input OperatorExpr) (corr, uncorr []ScalarExpr) {
+	for _, predicate := range predicates {
+		if input.props.schema.ContainsAll(predicate.used()) {
+			uncorr = append(uncorr, predicate)
+		} else {
+			corr = append(corr, predicate)
+		}
+	}
+	return
 }
 
 func logicalJoinToHashJoin(join LogicalJoin, left, right OperatorExpr) (OperatorExpr, bool) {
@@ -546,91 +621,6 @@ func removeSingleJoin(left LogicalProject, right OperatorExpr) OperatorExpr {
 	return makeExpr(LogicalProject{right.props.schema.Columns(), left.Compute, left.As}, right)
 }
 
-func pullFilterThroughJoin(join LogicalJoin, filter LogicalFilter, left, right OperatorExpr) OperatorExpr {
-	predicates := combinePredicates(join.Predicates, filter.Predicates)
-	return makeExpr(LogicalJoin{join.JoinType, predicates, join.Mark}, left, right)
-}
-
-func pullFilterThroughProject(project LogicalProject, filter LogicalFilter, input OperatorExpr) (OperatorExpr, bool) {
-	corr, uncorr := splitCorrelatedPredicates(filter.Predicates, input)
-	// If there are no correlated predicates, pulling the filter upwards is pointless.
-	// (pulling filters upwards is generally a bad idea, we only want to do it when we're trying to decorrelate a subquery)
-	if len(corr) == 0 {
-		return OperatorExpr{}, false
-	}
-	// Create a new project operation
-	var newProject LogicalProject
-	newProject.Retain = append(newProject.Retain, project.Retain...)
-	newProject.Compute = append(newProject.Compute, project.Compute...)
-	newProject.As = append(newProject.As, project.As...)
-	// Determine the schema of the new project operation from scratch
-	newSchema := make(Schema)
-	newSchema.AddAll(project.Retain...)
-	newSchema.AddAll(project.As...)
-	// We may need to project some additional attributes used by filter
-	for _, predicate := range corr {
-		for _, c := range predicate.used() {
-			if input.props.schema.Contains(c) && !newSchema.Contains(c) {
-				newProject.Retain = append(newProject.Retain, c)
-				newSchema.Add(c)
-			}
-		}
-	}
-	// If there are uncorrelated predicates, put them back onto the input
-	if len(uncorr) > 0 {
-		input = makeExpr(LogicalFilter{uncorr}, input)
-	}
-	// Construct a new outer filter using the correlated predicates
-	return makeExpr(LogicalFilter{corr}, makeExpr(newProject, input)), true
-}
-
-func pullFilterThroughAggregate(agg LogicalAggregate, filter LogicalFilter, input OperatorExpr) (OperatorExpr, bool) {
-	corr, uncorr := splitCorrelatedPredicates(filter.Predicates, input)
-	// If there are no correlated predicates, pulling the filter upwards is pointless.
-	// (pulling filters upwards is generally a bad idea, we only want to do it when we're trying to decorrelate a subquery)
-	if len(corr) == 0 {
-		return OperatorExpr{}, false
-	}
-	// Create a new aggregate operation
-	var newAgg LogicalAggregate
-	newAgg.GroupBy = make([]*zetasql.ResolvedColumnProto, len(agg.GroupBy))
-	copy(newAgg.GroupBy, agg.GroupBy)
-	newAgg.Aggregate = agg.Aggregate
-	newAgg.AggregateFns = agg.AggregateFns
-	newAgg.Distinct = agg.Distinct
-	newAgg.IgnoreNulls = agg.IgnoreNulls
-	newAgg.As = agg.As
-	// Determine the schema of the new aggregate operation from scratch
-	newSchema := make(Schema)
-	newSchema.AddAll(agg.GroupBy...)
-	newSchema.AddAll(agg.As...)
-	// We may need to project some additional attributes used by filter
-	for _, predicate := range corr {
-		for _, c := range predicate.used() {
-			if input.props.schema.Contains(c) && !newSchema.Contains(c) {
-				newAgg.GroupBy = append(newAgg.GroupBy, c)
-				newSchema.Add(c)
-			}
-		}
-	}
-	// If there are uncorrelated predicates, put them back onto the input
-	if len(uncorr) > 0 {
-		input = makeExpr(LogicalFilter{uncorr}, input)
-	}
-	return makeExpr(LogicalFilter{corr}, makeExpr(newAgg, input)), true
-}
-
-func splitCorrelatedPredicates(predicates []ScalarExpr, input OperatorExpr) (corr, uncorr []ScalarExpr) {
-	for _, predicate := range predicates {
-		if input.props.schema.ContainsAll(predicate.used()) {
-			uncorr = append(uncorr, predicate)
-		} else {
-			corr = append(corr, predicate)
-		}
-	}
-	return
-}
-
 func pushFilterThroughProject(filter LogicalFilter, project LogicalProject, input OperatorExpr) (OperatorExpr, bool) {
 	// Identify "stuck predicates" that depend on expressions in the projection.
 	// In principle, we could copy these expressions into the filter,
@@ -773,6 +763,14 @@ func logicalInnerJoinAssociativity(left OperatorExpr, leftChildJoin LogicalJoin,
 
 func (r rule) String() string {
 	switch r {
+	case rulePullFilterThroughJoin:
+		return "PullFilterThroughJoin"
+	case rulePullFilterThroughProject:
+		return "PullFilterThroughProject"
+	case rulePullFilterThroughAggregate:
+		return "PullFilterThroughAggregate"
+	case ruleRemoveSingleJoin:
+		return "RemoveSingleJoin"
 	case rulePushExplicitFilterThroughJoin:
 		return "PushExplicitFilterThroughJoin"
 	case rulePushImplicitFilterThroughJoin:
@@ -781,16 +779,8 @@ func (r rule) String() string {
 		return "PushImplicitFilterThroughNestedLoop"
 	case ruleEmbedFilterIntoGet:
 		return "EmbedFilterIntoGet"
-	case rulePullFilterThroughJoin:
-		return "PullFilterThroughJoin"
 	case ruleMarkJoinToSemiJoin:
 		return "MarkJoinToSemiJoin"
-	case ruleRemoveSingleJoin:
-		return "RemoveSingleJoin"
-	case rulePullFilterThroughProject:
-		return "PullFilterThroughProject"
-	case rulePullFilterThroughAggregate:
-		return "PullFilterThroughAggregate"
 	case rulePushFilterThroughProject:
 		return "PushFilterThroughProject"
 	case ruleCombineConsecutiveFilters:
