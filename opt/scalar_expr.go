@@ -10,15 +10,6 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-type ScalarExprType int
-
-const (
-	LiteralType ScalarExprType = iota
-	ColumnType
-	CallFnType
-	CastType
-)
-
 type ScalarExpr interface {
 	exprNode()
 	used() Schema
