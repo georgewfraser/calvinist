@@ -410,3 +410,6 @@ func max(i, j int64) int64 {
 	}
 	return j
 }
+func ceil(i float64) int64 {
+	return int64(math.Ceil(i))
+}

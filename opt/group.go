@@ -38,6 +38,8 @@ type logicalProps struct {
 	// schema contains all attributes that are defined within this expression
 	// and available in the output of this operator.
 	schema Schema
+	// columnUniqueCardinality contains the number of distinct values in each column.
+	columnUniqueCardinality map[int64]int64
 }
 
 type groupID int

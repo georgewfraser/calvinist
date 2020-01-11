@@ -174,6 +174,10 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 			props.cardinality /= 2
 		}
 		props.schema = makeSchema(op.Table.Parent.ColumnList...)
+		props.columnUniqueCardinality = make(map[int64]int64)
+		for _, c := range props.schema {
+			props.columnUniqueCardinality[*c.ColumnId] = ss.stats.columnUniqueCardinality(c)
+		}
 		return props
 	case LogicalFilter:
 		var props logicalProps
@@ -182,6 +186,17 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 			props.cardinality /= 2
 		}
 		props.schema = inputs[0].schema
+		props.columnUniqueCardinality = make(map[int64]int64)
+		for _, c := range props.schema {
+			cardinality := inputs[0].columnUniqueCardinality[*c.ColumnId]
+			if len(op.Predicates) > 0 {
+				cardinality /= 2
+			}
+			props.columnUniqueCardinality[*c.ColumnId] = max(1, ceil(float64(cardinality)))
+			if len(op.Predicates) > 0 {
+				props.columnUniqueCardinality[*c.ColumnId] /= 2
+			}
+		}
 		return props
 	case LogicalProject:
 		var props logicalProps
@@ -189,11 +204,22 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		props.schema = make(Schema)
 		props.schema.AddAll(op.Retain...)
 		props.schema.AddAll(op.As...)
+		props.columnUniqueCardinality = make(map[int64]int64)
+		for _, c := range op.Retain {
+			props.columnUniqueCardinality[*c.ColumnId] = inputs[0].columnUniqueCardinality[*c.ColumnId]
+		}
+		for i, c := range op.As {
+			props.columnUniqueCardinality[*c.ColumnId] = ss.uniqueCardinality(op.Compute[i], inputs[0])
+		}
 		return props
 	case LogicalJoin:
 		var props logicalProps
 		props.cardinality = op.cardinality(inputs)
 		props.schema = inputs[0].schema.Union(inputs[1].schema)
+		props.columnUniqueCardinality = make(map[int64]int64)
+		for _, c := range props.schema {
+			props.columnUniqueCardinality[*c.ColumnId] = max(inputs[0].columnUniqueCardinality[*c.ColumnId], inputs[1].columnUniqueCardinality[*c.ColumnId])
+		}
 		if op.JoinType == MarkJoinType {
 			props.schema.Add(op.Mark)
 		}
@@ -202,6 +228,7 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		var props logicalProps
 		props.cardinality = inputs[1].cardinality
 		props.schema = inputs[1].schema
+		props.columnUniqueCardinality = inputs[1].columnUniqueCardinality
 		return props
 	case LogicalGetWith:
 		gid, ok := ss.withs[*op.With.WithQueryName]
@@ -211,10 +238,19 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		var props logicalProps
 		props.cardinality = ss.groups[gid].props.cardinality
 		props.schema = makeSchema(op.With.Parent.ColumnList...)
+		props.columnUniqueCardinality = ss.groups[gid].props.columnUniqueCardinality
 		return props
 	case LogicalAggregate:
 		var props logicalProps
 		props.cardinality = inputs[0].cardinality / 2
+		props.columnUniqueCardinality = make(map[int64]int64)
+		for _, c := range op.GroupBy {
+			props.cardinality *= inputs[0].columnUniqueCardinality[*c.ColumnId]
+			props.columnUniqueCardinality[*c.ColumnId] = inputs[0].columnUniqueCardinality[*c.ColumnId]
+		}
+		for i := range op.As {
+			props.columnUniqueCardinality[*op.As[i].ColumnId] = inputs[0].columnUniqueCardinality[*op.Aggregate[i].ColumnId]
+		}
 		props.schema = make(Schema)
 		props.schema.AddAll(op.GroupBy...)
 		props.schema.AddAll(op.As...)
@@ -223,30 +259,52 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		var props logicalProps
 		props.cardinality = inputs[0].cardinality / 2
 		props.schema = inputs[0].schema
+		props.columnUniqueCardinality = make(map[int64]int64)
+		for _, c := range props.schema {
+			props.columnUniqueCardinality[*c.ColumnId] = int64(op.Limit)
+		}
 		return props
 	case LogicalSort:
-		var props logicalProps
-		props.cardinality = inputs[0].cardinality
-		props.schema = inputs[0].schema
-		return props
+		return inputs[0]
 	case LogicalSetOperation:
 		var props logicalProps
 		props.cardinality = op.cardinality(inputs)
 		props.schema = inputs[0].schema
+		props.columnUniqueCardinality = inputs[0].columnUniqueCardinality
 		return props
 	case LogicalValues:
 		var props logicalProps
 		props.cardinality = int64(len(op.Rows))
 		props.schema = makeSchema(op.Schema...)
+		props.columnUniqueCardinality = make(map[int64]int64)
+		for _, c := range props.schema {
+			props.columnUniqueCardinality[*c.ColumnId] = int64(len(op.Rows))
+		}
 		return props
 	case LogicalInsert, LogicalUpdate, LogicalDelete, LogicalDML:
 		var props logicalProps
 		props.cardinality = 0
 		props.schema = emptySchema
+		props.columnUniqueCardinality = make(map[int64]int64)
 		return props
 	default:
 		panic(op)
 	}
+}
+
+func (ss *sspace) uniqueCardinality(e ScalarExpr, input logicalProps) int64 {
+	switch e := e.(type) {
+	case Literal:
+		return 1
+	case Column:
+		return input.columnUniqueCardinality[*e.Column.ColumnId]
+	case Call:
+		// TODO more fns
+		return 1
+	case Cast:
+		return ss.uniqueCardinality(e.Value, input)
+	}
+	panic(e)
 }
 
 // physicalCost computes the local cost of the physical operator at the head of a multi-expression tree.
