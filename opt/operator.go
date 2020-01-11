@@ -170,42 +170,56 @@ type OperatorExpr struct {
 	props *logicalProps
 }
 
+func (op OperatorExpr) correlated() bool {
+	inputs := make([]Schema, len(op.Inputs))
+	for i, in := range op.Inputs {
+		inputs[i] = in.props.schema
+	}
+	if correlatedOperator(op.Op, inputs) {
+		return true
+	}
+	for _, i := range op.Inputs {
+		if i.correlated() {
+			return true
+		}
+	}
+	return false
+}
+
 func correlatedOperator(op Operator, inputs []Schema) bool {
 	switch op := op.(type) {
-	case TableFreeScan:
+	case Leaf:
+		// We only check if the materialized part of the expression is correlated.
+		// We assemble a complete, un-correlated expression tree my making sure that every part is uncorrelated from the bottom up.
 		return false
-	case SeqScan:
+	case LogicalGet:
 		return correlatedTableScan(op.Predicates, op.Table, inputs)
-	case IndexScan:
-		return correlatedTableScan(op.Predicates, op.Table, inputs)
-	case Filter:
+	case LogicalFilter:
 		return correlatedExprs(op.Predicates, inputs)
-	case Project:
+	case LogicalProject:
 		return correlatedExprs(op.Compute, inputs)
-	case NestedLoop:
+	case LogicalJoin:
 		return correlatedJoin(op.JoinType, op.Mark, op.Predicates, inputs)
-	case HashJoin:
-		return correlatedJoin(op.JoinType, op.Mark, op.Predicates, inputs)
-	case CreateTempTable:
+	case LogicalWith:
 		return false
-	case GetTempTable:
+	case LogicalGetWith:
 		return false
-	case Aggregate:
+	case LogicalAggregate:
 		return correlatedColumns(op.GroupBy, inputs) || correlatedColumns(op.Aggregate, inputs)
-	case Limit:
+	case LogicalLimit:
 		return false
-	case Sort:
+	case LogicalSort:
 		return correlatedColumns(op.OrderBy, inputs)
-	case SetOperation:
+	case LogicalSetOperation:
 		return false
-	case Values:
+	case LogicalValues:
 		for _, row := range op.Rows {
 			if correlatedExprs(row, inputs) {
 				return true
 			}
 		}
 		return false
-	case Insert, Update, Delete, ExecuteDML, CreateTableAs:
+	case LogicalInsert, LogicalUpdate, LogicalDelete, LogicalDML:
 		return false
 	default:
 		panic(op)

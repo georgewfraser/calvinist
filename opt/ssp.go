@@ -349,9 +349,6 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 	for i, gid := range mexpr.inputs {
 		inputs[i] = ss.groups[gid].props
 	}
-	if ss.correlated(mexpr) {
-		return math.MaxFloat64
-	}
 	switch op := mexpr.op.(type) {
 	case TableFreeScan:
 		return Cost(0)
@@ -431,12 +428,4 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 	default:
 		panic(op)
 	}
-}
-
-func (ss *sspace) correlated(mexpr *multiExpr) bool {
-	inputs := make([]Schema, len(mexpr.inputs))
-	for i, gid := range mexpr.inputs {
-		inputs[i] = ss.groups[gid].props.schema
-	}
-	return correlatedOperator(mexpr.op, inputs)
 }

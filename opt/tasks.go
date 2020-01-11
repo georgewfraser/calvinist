@@ -81,6 +81,10 @@ func (opt *Optimizer) applyRule(rule rule, mexpr *multiExpr, explore bool) {
 		return
 	}
 	for _, before := range rule.pattern().bind(mexpr, &opt.ss) {
+		// Refuse to create physical plans with correlated subqueries:
+		if rule.outputIsPhysical() && before.correlated() {
+			continue
+		}
 		// Does this rule apply to this expr?
 		if !rule.condition(before) {
 			continue
