@@ -525,7 +525,7 @@ var optTests = []struct {
 		// Right idea is probably to impute a pseudo-column representing the tuple id, and then reference that in the delete (and update) step.
 		expect: `Delete customer
 					Project true:$mark.$in
-						MestedLoop SemiJoinType (ZetaSQL:$equal customer.person_id customer.person_id)
+						NestedLoop SemiJoinType (ZetaSQL:$equal customer.person_id customer.person_id)
 							Project customer.person_id
 								SeqScan (ZetaSQL:$equal customer.account_number 0) customer
 							SeqScan customer`,

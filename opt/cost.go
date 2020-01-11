@@ -37,6 +37,13 @@ const (
 	costBitBF = 100000
 )
 
+func (cost Cost) String() string {
+	if cost == math.MaxFloat64 {
+		return "Inf"
+	}
+	return fmt.Sprintf("%e", cost)
+}
+
 type Stats struct {
 	TableCardinality        map[string]int64
 	ColumnUniqueCardinality map[string]int64

@@ -141,11 +141,7 @@ func (ss *sspace) explain(mexpr *multiExpr, indent int, s *strings.Builder) {
 	}
 	s.WriteString(fmt.Sprintf("%d:", mexpr.parent))
 	s.WriteString(mexpr.op.String())
-	if g.upperBound == math.MaxFloat64 {
-		s.WriteString(fmt.Sprintf(" <%d> [%e, Inf]", g.props.cardinality, g.lowerBound))
-	} else {
-		s.WriteString(fmt.Sprintf(" <%d> [%e, %e]", g.props.cardinality, g.lowerBound, g.upperBound))
-	}
+	s.WriteString(fmt.Sprintf(" <%d> [%s, %s]", g.props.cardinality, g.lowerBound, g.upperBound))
 	for _, gid := range mexpr.inputs {
 		s.WriteRune('\n')
 		ss.explain(ss.canonical(gid), indent+1, s)
@@ -170,29 +166,22 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 			return props
 		}
 		props.schema = makeSchema(op.Table.Parent.ColumnList...)
-		selectivity := 1.0
-		for _, p := range op.Predicates {
-			selectivity *= ss.predicateSelectivity(p, inputs[0])
-		}
-		props.cardinality = max(1, ceil(float64(ss.stats.cardinality(op.Table.Table))*selectivity))
+		props.cardinality = ss.stats.cardinality(op.Table.Table)
 		props.columnUniqueCardinality = make(map[int64]int64)
 		for _, c := range props.schema {
 			props.columnUniqueCardinality[*c.ColumnId] = ss.stats.columnUniqueCardinality(c)
 		}
+		ss.applySelectivity(ss.totalSelectivity(op.Predicates, props), &props)
 		return props
 	case LogicalFilter:
 		var props logicalProps
 		props.schema = inputs[0].schema
 		props.cardinality = inputs[0].cardinality
-		selectivity := 1.0
-		for _, p := range op.Predicates {
-			selectivity *= ss.predicateSelectivity(p, inputs[0])
-		}
-		props.cardinality = max(1, ceil(float64(props.cardinality)*selectivity))
 		props.columnUniqueCardinality = make(map[int64]int64)
-		for _, c := range props.schema {
-			props.columnUniqueCardinality[*c.ColumnId] = max(1, ceil(float64(inputs[0].columnUniqueCardinality[*c.ColumnId])*selectivity))
+		for i, c := range inputs[0].columnUniqueCardinality {
+			props.columnUniqueCardinality[i] = c
 		}
+		ss.applySelectivity(ss.totalSelectivity(op.Predicates, props), &props)
 		return props
 	case LogicalProject:
 		var props logicalProps
@@ -212,17 +201,18 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		var props logicalProps
 		props.schema = inputs[0].schema.Union(inputs[1].schema)
 		left, right := inputs[0].cardinality, inputs[1].cardinality
-		if len(op.Predicates) > 0 {
-			props.cardinality = joinCardinality(op.JoinType, left, right)
-		} else {
-			props.cardinality = left * right
-		}
+		props.cardinality = left * right
 		props.columnUniqueCardinality = make(map[int64]int64)
 		for _, c := range props.schema {
 			props.columnUniqueCardinality[*c.ColumnId] = max(inputs[0].columnUniqueCardinality[*c.ColumnId], inputs[1].columnUniqueCardinality[*c.ColumnId])
 		}
 		if op.JoinType == MarkJoinType {
 			props.schema.Add(op.Mark)
+		}
+		ss.applySelectivity(ss.totalSelectivity(op.Predicates, props), &props)
+		// We want (SemiJoin _ _) to have the same selectivity as (Filter $mark.$in (MarkJoin _ _))
+		if op.JoinType == SemiJoinType || op.JoinType == AntiJoinType {
+			ss.applySelectivity(0.5, &props)
 		}
 		return props
 	case LogicalWith:
@@ -293,6 +283,21 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 	}
 }
 
+func (ss *sspace) applySelectivity(selectivity float64, props *logicalProps) {
+	props.cardinality = max(1, ceil(float64(props.cardinality)*selectivity))
+	for i, c := range props.columnUniqueCardinality {
+		props.columnUniqueCardinality[i] = max(1, ceil(float64(c)*selectivity))
+	}
+}
+
+func (ss *sspace) totalSelectivity(predicates []ScalarExpr, props logicalProps) float64 {
+	selectivity := 1.0
+	for _, p := range predicates {
+		selectivity *= ss.predicateSelectivity(p, props)
+	}
+	return selectivity
+}
+
 func (ss *sspace) predicateSelectivity(e ScalarExpr, input logicalProps) float64 {
 	switch e := e.(type) {
 	case Literal:
@@ -335,19 +340,6 @@ func (ss *sspace) uniqueCardinality(e ScalarExpr, input logicalProps) int64 {
 	panic(e)
 }
 
-func joinCardinality(join JoinType, left, right int64) int64 {
-	switch join {
-	case InnerJoinType, RightJoinType, MarkJoinType:
-		return max(left, right)
-	case OuterJoinType:
-		return left + right
-	case SemiJoinType, AntiJoinType, SingleJoinType:
-		return right
-	default:
-		panic(join)
-	}
-}
-
 // physicalCost computes the local cost of the physical operator at the head of a multi-expression tree.
 // To compute the total physical cost of an expression, you need to choose a single physical expression
 // at every node of the tree and add up the local costs.
@@ -356,6 +348,9 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 	inputs := make([]logicalProps, len(mexpr.inputs))
 	for i, gid := range mexpr.inputs {
 		inputs[i] = ss.groups[gid].props
+	}
+	if ss.correlated(mexpr) {
+		return math.MaxFloat64
 	}
 	switch op := mexpr.op.(type) {
 	case TableFreeScan:
@@ -436,4 +431,12 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 	default:
 		panic(op)
 	}
+}
+
+func (ss *sspace) correlated(mexpr *multiExpr) bool {
+	inputs := make([]Schema, len(mexpr.inputs))
+	for i, gid := range mexpr.inputs {
+		inputs[i] = ss.groups[gid].props.schema
+	}
+	return correlatedOperator(mexpr.op, inputs)
 }

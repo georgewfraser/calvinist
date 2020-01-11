@@ -198,7 +198,7 @@ func (op LogicalGet) String() string {
 		s.WriteRune(' ')
 		s.WriteString(*op.Table.Table.FullName)
 	}
-	if verbose && op.Table != nil {
+	if verboseTables && op.Table != nil {
 		for _, c := range op.Table.Parent.ColumnList {
 			s.WriteRune(' ')
 			s.WriteString(Column{c}.String())
@@ -247,7 +247,7 @@ func (op LogicalGetWith) String() string {
 	s.WriteString(reflect.TypeOf(op).Name())
 	s.WriteRune(' ')
 	s.WriteString(*op.With.WithQueryName)
-	if verbose {
+	if verboseTables {
 		for _, c := range op.With.Parent.ColumnList {
 			s.WriteRune(' ')
 			s.WriteString(Column{c}.String())

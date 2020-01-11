@@ -6,6 +6,7 @@ import (
 )
 
 var verbose = false
+var verboseTables = false
 var prune = true
 
 type Optimizer struct {

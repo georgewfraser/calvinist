@@ -2,6 +2,7 @@ package opt
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 )
@@ -80,13 +81,6 @@ func (opt *Optimizer) applyRule(rule rule, mexpr *multiExpr, explore bool) {
 		return
 	}
 	for _, before := range rule.pattern().bind(mexpr, &opt.ss) {
-		// Refuse to create physical plans with correlated subqueries:
-		// TODO it's an assumption of Columbia that there is *always* a winner for each input.
-		// If we don't declare a winner in a child, a physical parent will use the lower-bound-cost as the inputCost,
-		// and will go ahead and declare itself a winner.
-		if rule.outputIsPhysical() && before.correlated() {
-			continue
-		}
 		// Does this rule apply to this expr?
 		if !rule.condition(before) {
 			continue
@@ -141,7 +135,7 @@ func (opt *Optimizer) optimizeInputs(mexpr *multiExpr) {
 	// Thus, physicalCost + sum(inputCosts) = a lower-bound for the total cost of the best strategy for this group.
 	physicalCost, inputCosts := opt.initCostsUsingLowerBound(mexpr)
 	for inputNumber := range mexpr.inputs {
-		if opt.stopEarly(mexpr.parent, physicalCost, inputCosts) {
+		if opt.stopEarly(mexpr, physicalCost, inputCosts) {
 			return
 		}
 		// Optimize input group
@@ -159,16 +153,32 @@ func (opt *Optimizer) optimizeInputs(mexpr *multiExpr) {
 	opt.tryToDeclareWinner(mexpr, physicalCost, inputCosts)
 }
 
-func (opt *Optimizer) stopEarly(gid groupID, physicalCost Cost, inputCosts []Cost) bool {
+func (opt *Optimizer) stopEarly(mexpr *multiExpr, physicalCost Cost, inputCosts []Cost) bool {
 	lowerBound := costSoFar(physicalCost, inputCosts)
-	upperBound := opt.ss.groups[gid].upperBound
-	return prune && lowerBound >= upperBound
+	upperBound := opt.ss.groups[mexpr.parent].upperBound
+	stop := prune && lowerBound >= upperBound
+	if verbose && stop {
+		var s strings.Builder
+		s.WriteString(fmt.Sprintf("Stop early %d:%s >= %s", mexpr.parent, lowerBound, upperBound))
+	}
+	return stop
 }
 
 func (opt *Optimizer) tryToDeclareWinner(mexpr *multiExpr, physicalCost Cost, inputCosts []Cost) {
 	g := opt.ss.groups[mexpr.parent]
 	costSoFar := costSoFar(physicalCost, inputCosts)
-	if g.winner == nil || costSoFar < g.winner.cost {
+	newWinner := g.winner == nil || costSoFar < g.winner.cost
+	if verbose {
+		var s strings.Builder
+		if newWinner {
+			s.WriteString(fmt.Sprintf("New Winner %d:%s:\n", mexpr.parent, costSoFar))
+		} else {
+			s.WriteString(fmt.Sprintf("Failed Winner %d:%s:\n", mexpr.parent, costSoFar))
+		}
+		opt.ss.explain(mexpr, 1, &s)
+		println(s.String())
+	}
+	if newWinner {
 		g.winner = &winner{mexpr, costSoFar}
 		g.upperBound = costSoFar
 	}
@@ -190,7 +200,13 @@ func (opt *Optimizer) initCostsUsingLowerBound(mexpr *multiExpr) (physicalCost C
 
 func costSoFar(physicalCost Cost, inputCosts []Cost) Cost {
 	cost := physicalCost
+	if physicalCost == math.MaxFloat64 {
+		return math.MaxFloat64
+	}
 	for _, inputCost := range inputCosts {
+		if inputCost == math.MaxFloat64 {
+			return math.MaxFloat64
+		}
 		cost += inputCost
 	}
 	return cost
