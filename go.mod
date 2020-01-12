@@ -1,6 +1,7 @@
 module github.com/georgewfraser/calvinist
 
 require (
+	github.com/BurntSushi/toml v0.3.1
 	github.com/Microsoft/go-winio v0.4.14 // indirect
 	github.com/cockroachdb/pebble v0.0.0-20191017132535-9d80716063bb
 	github.com/coreos/bbolt v1.3.3 // indirect

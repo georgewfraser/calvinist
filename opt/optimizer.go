@@ -20,10 +20,11 @@ func (opt *Optimizer) Optimize(expr OperatorExpr, stats Stats) (OperatorExpr, Co
 	if len(opt.rules) == 0 {
 		opt.rules = optimizationRules
 	}
-	expr, cost := decorrelate(expr)
-	if cost == math.MaxFloat64 {
+	expr = bottomUpRewrite(expr)
+	if expr.correlated() {
 		return expr, Cost(math.MaxFloat64)
 	}
+	expr = topDownRewrite(expr)
 	opt.ss.stats = stats
 	mexpr := opt.ss.newGroup(expr)
 	if verbose {
@@ -37,13 +38,16 @@ func (opt *Optimizer) Optimize(expr OperatorExpr, stats Stats) (OperatorExpr, Co
 	return opt.ss.winner(opt.ss.root)
 }
 
-func decorrelate(expr OperatorExpr) (OperatorExpr, Cost) {
-	var decorrelate bottomUpRewrite
-	decorrelate.rules = decorrelateRules
-	decorrelate.goal = func(expr OperatorExpr) bool {
-		return !expr.correlated()
-	}
-	decorrelate.ss.root = decorrelate.ss.newGroup(expr).parent
-	decorrelate.rewriteGroup(decorrelate.ss.root)
-	return decorrelate.ss.winner(decorrelate.ss.root)
+func bottomUpRewrite(expr OperatorExpr) OperatorExpr {
+	var rewrite rewrite
+	rewrite.rules = bottomUpRules
+	mexpr := rewrite.ss.newGroup(expr)
+	return rewrite.bottomUpRewrite(mexpr)
+}
+
+func topDownRewrite(expr OperatorExpr) OperatorExpr {
+	var rewrite rewrite
+	rewrite.rules = topDownRules
+	mexpr := rewrite.ss.newGroup(expr)
+	return rewrite.topDownRewrite(mexpr)
 }

@@ -1,0 +1,29 @@
+[[test]]
+query = 'select 1 from person where exists (select 1 from customer where customer.person_id = person.person_id)'
+expect = '''
+LogicalProject 1:$query.$col1
+	LogicalJoin MarkJoinType $mark.$exists (ZetaSQL:$equal customer.person_id person.person_id)
+		LogicalProject 1:$expr_subquery.$col1
+			LogicalGet customer
+		LogicalGet person
+'''
+
+[[test]]
+query = 'select 1 from (select * from person where first_name like "A%") where last_name like "A%"'
+expect = '''
+LogicalProject 1:$query.$col1
+	LogicalFilter (ZetaSQL:$like person.first_name "A%") (ZetaSQL:$like person.last_name "A%")
+		LogicalGet person
+'''
+
+[[test]]
+query = 'select (select name from store where store.store_id = customer.customer_id and store.name like "A%"), (select first_name from person where person.person_id = customer.person_id) from customer'
+expect = '''
+LogicalProject store.name:$query.$col1 person.first_name:$query.$col2
+	LogicalJoin SingleJoinType (ZetaSQL:$equal person.person_id customer.person_id)
+		LogicalGet person
+		LogicalJoin SingleJoinType (ZetaSQL:$equal store.store_id customer.customer_id)
+			LogicalFilter (ZetaSQL:$like store.name "A%")
+				LogicalGet store
+			LogicalGet customer
+'''

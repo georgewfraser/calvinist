@@ -2,6 +2,7 @@ package opt
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 
@@ -9,56 +10,38 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-var rewriteTests = []struct {
-	query, expect string
-}{
-	{
-		query: `select 1 from person where exists (select 1 from customer where customer.person_id = person.person_id)`,
-		expect: `LogicalProject 1:$query.$col1
-					LogicalFilter $mark.$exists
-						LogicalJoin MarkJoinType (ZetaSQL:$equal customer.person_id person.person_id)
-							LogicalProject customer.person_id 1:$expr_subquery.$col1
-								LogicalGet customer
-							LogicalGet person`,
-	},
-}
-
 func TestRewrite(t *testing.T) {
 	sql := zclient.MockZetaSql()
 	schema, _ := AdventureWorks()
-	only := false
-	for _, tt := range rewriteTests {
+	out, err := os.OpenFile("./rewrite_test.x.toml", os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0666)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer out.Close()
+	for _, tt := range parseTestCases("./rewrite_test.toml") {
 		var req zetasql.AnalyzeRequest
-		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
+		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.Query}
 		req.Options = zclient.DefaultAnalyzerOptions()
 		req.SimpleCatalog = schema
 		resp, err := sql.Analyze(context.Background(), &req)
 		if err != nil {
 			panic(err)
 		}
-		var opt bottomUpRewrite
-		opt.rules = decorrelateRules
-		opt.goal = func(expr OperatorExpr) bool {
-			return !expr.correlated()
-		}
 		expr := Convert(resp.GetResolvedStatement())
-		opt.ss.root = opt.ss.newGroup(expr).parent
-		opt.rewriteGroup(opt.ss.root)
-		optimized, _ := opt.ss.winner(opt.ss.root)
+		var topDown rewrite
+		topDown.rules = topDownRules
+		expr = topDown.topDownRewrite(topDown.ss.newGroup(expr))
+		var bottomUp rewrite
+		bottomUp.rules = bottomUpRules
+		expr = bottomUp.bottomUpRewrite(bottomUp.ss.newGroup(expr))
 		var s strings.Builder
-		optimized.explain(&opt.ss, 2, &s)
-		actual := s.String()
-		tt.expect = strings.ReplaceAll(tt.expect, "\n", "\n")
-		actual = strings.ReplaceAll(actual, "\n", "\n\t\t")
-		tt.expect = strings.ReplaceAll(tt.expect, "\r", "")
-		actual = strings.ReplaceAll(actual, "\r", "")
-		tt.expect = strings.TrimSpace(tt.expect)
-		actual = strings.TrimSpace(actual)
-		if tt.expect != actual {
-			t.Errorf("optimize:\n\tinput:\t\t%s\n\texpected:\t%s\n\tactual:\t\t%s", tt.query, tt.expect, actual)
+		expr.explain(0, &s)
+		expect := strings.TrimSpace(tt.Expect)
+		actual := strings.TrimSpace(s.String())
+		if expect != actual {
+			t.Error(tt.Query, "\n", actual)
 		}
-	}
-	if only {
-		t.Error("not all tests were run")
+		out.WriteString(testCase{tt.Query, actual}.String())
+		out.WriteString("\n")
 	}
 }

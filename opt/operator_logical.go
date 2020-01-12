@@ -22,8 +22,6 @@ type (
 
 	// LogicalProject implements the SELECT clause.
 	LogicalProject struct {
-		// TODO do we actually need retain? Compilation strategy doesn't use it.
-		Retain  []*zetasql.ResolvedColumnProto
 		Compute []ScalarExpr
 		As      []*zetasql.ResolvedColumnProto
 	}
@@ -214,10 +212,6 @@ func (op LogicalFilter) String() string {
 func (op LogicalProject) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
-	for _, c := range op.Retain {
-		s.WriteRune(' ')
-		s.WriteString(Column{c}.String())
-	}
 	for i := range op.Compute {
 		s.WriteRune(' ')
 		s.WriteString(op.Compute[i].String())

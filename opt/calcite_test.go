@@ -865,14 +865,8 @@ func IgnoreTestCalcite(t *testing.T) {
 		expr := Convert(resp.GetResolvedStatement())
 		optimized, _ := opt.Optimize(expr, stats)
 		var s strings.Builder
-		optimized.explain(&opt.ss, 2, &s)
-		actual := s.String()
-		tt.same = strings.ReplaceAll(tt.same, "\n", "\n")
-		actual = strings.ReplaceAll(actual, "\n", "\n\t\t")
-		tt.same = strings.ReplaceAll(tt.same, "\r", "")
-		actual = strings.ReplaceAll(actual, "\r", "")
-		tt.same = strings.TrimSpace(tt.same)
-		actual = strings.TrimSpace(actual)
+		optimized.explain(2, &s)
+		actual := strings.TrimSpace(s.String())
 		if tt.same != actual {
 			t.Errorf("calcite:\n\tinput:\t\t%s\n\texpected:\t%s\n\tactual:\t\t%s", tt.query, tt.same, actual)
 		}

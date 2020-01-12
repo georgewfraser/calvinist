@@ -260,9 +260,7 @@ func (conv *converter) convertOrderBy(q *zetasql.ResolvedOrderByScanProto) Opera
 		sort.OrderBy = append(sort.OrderBy, item.ColumnRef.Column)
 		sort.Desc = append(sort.Desc, *item.IsDescending)
 	}
-	var project LogicalProject
-	project.Retain = q.Parent.ColumnList
-	return makeExpr(project, makeExpr(sort, conv.convertAnyResolvedScan(q.InputScan)))
+	return makeExpr(sort, conv.convertAnyResolvedScan(q.InputScan))
 }
 
 func (conv *converter) convertLimitOffset(q *zetasql.ResolvedLimitOffsetScanProto) OperatorExpr {
@@ -293,6 +291,9 @@ func convertLimitOffsetLiteral(i *zetasql.AnyResolvedExprProto) int {
 
 func (conv *converter) convertProject(q *zetasql.ResolvedProjectScanProto) OperatorExpr {
 	input := conv.convertAnyResolvedScan(q.InputScan)
+	if len(q.ExprList) == 0 {
+		return input
+	}
 	computed := make(map[int64]ScalarExpr)
 	for _, c := range q.ExprList {
 		computed[*c.Column.ColumnId] = conv.convertExpr(c.Expr, &input)
@@ -302,8 +303,6 @@ func (conv *converter) convertProject(q *zetasql.ResolvedProjectScanProto) Opera
 		if expr, ok := computed[*c.ColumnId]; ok {
 			project.Compute = append(project.Compute, expr)
 			project.As = append(project.As, c)
-		} else {
-			project.Retain = append(project.Retain, c)
 		}
 	}
 	return makeExpr(project, input)
@@ -332,7 +331,6 @@ func (conv *converter) convertAggregate(q *zetasql.ResolvedAggregateScanProto) O
 		project.As = append(project.As, c.Column)
 		aggregate.GroupBy = append(aggregate.GroupBy, c.Column)
 	}
-	retained := make(Schema)
 	for i, c := range q.Parent.AggregateList {
 		fnCall := c.Expr.Node.(*zetasql.AnyResolvedExprProto_ResolvedFunctionCallBaseNode).ResolvedFunctionCallBaseNode
 		nonScalarFnCall := fnCall.Node.(*zetasql.AnyResolvedFunctionCallBaseProto_ResolvedNonScalarFunctionCallBaseNode).ResolvedNonScalarFunctionCallBaseNode
@@ -351,10 +349,6 @@ func (conv *converter) convertAggregate(q *zetasql.ResolvedAggregateScanProto) O
 		// If aggregate has a column references as its arg, add the column reference directly and continue.
 		if expr, ok := args[0].Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode); ok {
 			column := expr.ResolvedColumnRefNode.Column
-			if !retained.Contains(column) {
-				project.Retain = append(project.Retain, column)
-				retained.Add(column)
-			}
 			aggregate.Aggregate = append(aggregate.Aggregate, column)
 			continue
 		}
@@ -365,6 +359,9 @@ func (conv *converter) convertAggregate(q *zetasql.ResolvedAggregateScanProto) O
 		project.Compute = append(project.Compute, scalar)
 		project.As = append(project.As, column)
 		aggregate.Aggregate = append(aggregate.Aggregate, column)
+	}
+	if len(project.Compute) == 0 {
+		return makeExpr(aggregate, input)
 	}
 	return makeExpr(aggregate, makeExpr(project, input))
 }
@@ -660,7 +657,6 @@ func (conv *converter) convertUpdateStmt(q *zetasql.ResolvedUpdateStmtProto) Ope
 		target := item.Target.Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode).ResolvedColumnRefNode.Column
 		update.Targets = append(update.Targets, target)
 		if column, ok := item.SetValue.Value.Node.(*zetasql.AnyResolvedExprProto_ResolvedColumnRefNode); ok {
-			project.Retain = append(project.Retain, column.ResolvedColumnRefNode.Column)
 			update.Values = append(update.Values, column.ResolvedColumnRefNode.Column)
 			continue
 		}
@@ -673,6 +669,9 @@ func (conv *converter) convertUpdateStmt(q *zetasql.ResolvedUpdateStmtProto) Ope
 		project.Compute = append(project.Compute, scalar)
 		project.As = append(project.As, intermediate)
 		update.Values = append(update.Values, intermediate)
+	}
+	if len(project.Compute) == 0 {
+		return makeExpr(update, input)
 	}
 	return makeExpr(update, makeExpr(project, input))
 }

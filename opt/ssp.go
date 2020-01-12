@@ -197,12 +197,12 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 	case LogicalProject:
 		var props logicalProps
 		props.schema = make(Schema)
-		props.cardinality = inputs[0].cardinality
-		props.schema.AddAll(op.Retain...)
+		props.schema.Merge(inputs[0].schema)
 		props.schema.AddAll(op.As...)
+		props.cardinality = inputs[0].cardinality
 		props.columnUniqueCardinality = make(map[int64]int64)
-		for _, c := range op.Retain {
-			props.columnUniqueCardinality[*c.ColumnId] = inputs[0].columnUniqueCardinality[*c.ColumnId]
+		for c, n := range inputs[0].columnUniqueCardinality {
+			props.columnUniqueCardinality[c] = n
 		}
 		for i, c := range op.As {
 			props.columnUniqueCardinality[*c.ColumnId] = ss.uniqueCardinality(op.Compute[i], inputs[0])

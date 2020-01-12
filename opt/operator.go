@@ -270,7 +270,7 @@ func equalOperator(left, right Operator) bool {
 		return equalExprs(left.Predicates, right.Predicates)
 	case LogicalProject:
 		right := right.(LogicalProject)
-		return equalColumns(left.Retain, right.Retain) && equalExprs(left.Compute, right.Compute) && equalColumns(left.As, right.As)
+		return equalExprs(left.Compute, right.Compute) && equalColumns(left.As, right.As)
 	case LogicalJoin:
 		right := right.(LogicalJoin)
 		if left.JoinType != right.JoinType {
@@ -367,7 +367,6 @@ func hashOperator(op Operator, h hash.Hash32) {
 		hashExprs(op.Predicates, h)
 	case LogicalProject:
 		binary.Write(h, binary.LittleEndian, op.Type())
-		hashColumns(op.Retain, h)
 		hashExprs(op.Compute, h)
 		hashColumns(op.As, h)
 	case LogicalJoin:
@@ -506,7 +505,7 @@ func hashBools(cs []bool, h hash.Hash32) {
 	}
 }
 
-func (op OperatorExpr) explain(ss *sspace, indent int, s *strings.Builder) {
+func (op OperatorExpr) explain(indent int, s *strings.Builder) {
 	for i := 0; i < indent; i++ {
 		s.WriteRune('\t')
 	}
@@ -514,7 +513,7 @@ func (op OperatorExpr) explain(ss *sspace, indent int, s *strings.Builder) {
 	s.WriteString(head)
 	for _, input := range op.Inputs {
 		s.WriteRune('\n')
-		input.explain(ss, indent+1, s)
+		input.explain(indent+1, s)
 	}
 }
 
