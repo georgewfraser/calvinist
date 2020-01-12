@@ -152,7 +152,8 @@ func (opt *Optimizer) stopEarly(mexpr *multiExpr, physicalCost Cost, inputCosts 
 	stop := prune && lowerBound >= upperBound
 	if verbose && stop {
 		var s strings.Builder
-		s.WriteString(fmt.Sprintf("Stop early %d:%s >= %s", mexpr.parent, lowerBound, upperBound))
+		s.WriteString(fmt.Sprintf("Stop %d:%s %s >= %s", mexpr.parent, mexpr.op.String(), lowerBound, upperBound))
+		println(s.String())
 	}
 	return stop
 }
@@ -164,9 +165,9 @@ func (opt *Optimizer) tryToDeclareWinner(mexpr *multiExpr, physicalCost Cost, in
 	if verbose {
 		var s strings.Builder
 		if newWinner {
-			s.WriteString(fmt.Sprintf("New Winner %d:%s:\n", mexpr.parent, costSoFar))
+			s.WriteString(fmt.Sprintf("Winner %d:%s:\n", mexpr.parent, costSoFar))
 		} else {
-			s.WriteString(fmt.Sprintf("Failed Winner %d:%s:\n", mexpr.parent, costSoFar))
+			s.WriteString(fmt.Sprintf("Reject %d:%s:\n", mexpr.parent, costSoFar))
 		}
 		opt.ss.explain(mexpr, 1, &s)
 		println(s.String())

@@ -43,8 +43,8 @@ func TestCopyInSame(t *testing.T) {
 	}
 	// (LogicalGet 1)
 	t1, t2 := fakeTable(1), fakeTable(1)
-	a = ssp.newGroup(makeExpr(LogicalGet{t1, nil}))
-	b = ssp.newGroup(makeExpr(LogicalGet{t2, nil}))
+	a = ssp.newGroup(makeExpr(LogicalGet{t1}))
+	b = ssp.newGroup(makeExpr(LogicalGet{t2}))
 	if a.parent != b.parent {
 		t.Error(a.parent, b.parent)
 	}
@@ -52,8 +52,8 @@ func TestCopyInSame(t *testing.T) {
 		t.Error(len(ssp.groups))
 	}
 	// (LogicalProject (LogicalGet 1))
-	a = ssp.newGroup(makeExpr(LogicalProject{}, makeExpr(LogicalGet{t1, nil})))
-	b = ssp.newGroup(makeExpr(LogicalProject{}, makeExpr(LogicalGet{t2, nil})))
+	a = ssp.newGroup(makeExpr(LogicalProject{}, makeExpr(LogicalGet{t1})))
+	b = ssp.newGroup(makeExpr(LogicalProject{}, makeExpr(LogicalGet{t2})))
 	if a.parent != b.parent {
 		t.Error(a.parent, b.parent)
 	}
@@ -66,8 +66,8 @@ func TestCopyInDifferent(t *testing.T) {
 	var ssp sspace
 	// (LogicalProject (LogicalGet 1)) <> (LogicalProject (LogicalGet 2))
 	t1, t2 := fakeTable(1), fakeTable(2)
-	a := ssp.newGroup(makeExpr(LogicalGet{t1, nil}))
-	b := ssp.newGroup(makeExpr(LogicalGet{t2, nil}))
+	a := ssp.newGroup(makeExpr(LogicalGet{t1}))
+	b := ssp.newGroup(makeExpr(LogicalGet{t2}))
 	if a.parent == b.parent {
 		t.Error(a.parent, b.parent)
 	}

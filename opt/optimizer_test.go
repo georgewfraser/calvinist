@@ -26,7 +26,7 @@ var optTests = []struct {
 	{
 		query: `select customer_id from customer where store_id = 1`,
 		expect: `Project customer.customer_id
-					IndexScan (ZetaSQL:$equal customer.store_id 1) customer (store_id)`,
+					IndexScan customer (store_id = 1)`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer, store`,
@@ -38,9 +38,8 @@ var optTests = []struct {
 	{
 		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id`,
 		expect: `Project customer.customer_id store.store_id
-					HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
-						SeqScan store
-						SeqScan customer`,
+					IndexLoop InnerJoinType customer (store_id = store.store_id)
+						SeqScan store`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id`,
@@ -111,43 +110,40 @@ var optTests = []struct {
 		query: `select customer.customer_id, store.store_id from customer, store where customer.customer_id = 1`,
 		expect: `Project customer.customer_id store.store_id
 					NestedLoop InnerJoinType
-						IndexScan (ZetaSQL:$equal customer.customer_id 1) customer (customer_id)
+						IndexScan customer (customer_id = 1)
 						SeqScan store`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer, store where store.store_id = 1`,
 		expect: `Project customer.customer_id store.store_id
 					NestedLoop InnerJoinType
-						IndexScan (ZetaSQL:$equal store.store_id 1) store (store_id)
+						IndexScan store (store_id = 1)
 						SeqScan customer`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and customer.customer_id = 1`,
 		expect: `Project customer.customer_id store.store_id
-					NestedLoop InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
-						IndexScan (ZetaSQL:$equal customer.customer_id 1) customer (customer_id)
-						SeqScan store`,
+					IndexLoop InnerJoinType store (store_id = customer.store_id)
+						IndexScan customer (customer_id = 1)`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and store.store_id = 1`,
 		expect: `Project customer.customer_id store.store_id
-					NestedLoop InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
-						IndexScan (ZetaSQL:$equal store.store_id 1) store (store_id)
-						SeqScan customer`,
+					IndexLoop InnerJoinType customer (store_id = store.store_id)
+						IndexScan store (store_id = 1)`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer left join store on customer.store_id = store.store_id where store.store_id = 1`,
 		expect: `Project customer.customer_id store.store_id
 					NestedLoop RightJoinType (ZetaSQL:$equal customer.store_id store.store_id)
-						IndexScan (ZetaSQL:$equal store.store_id 1) store (store_id)
+						IndexScan store (store_id = 1)
 						SeqScan customer`,
 	},
 	{
 		query: `select customer.customer_id, store.store_id from customer right join store on customer.store_id = store.store_id where store.store_id = 1`,
 		expect: `Project customer.customer_id store.store_id
-					NestedLoop RightJoinType (ZetaSQL:$equal customer.store_id store.store_id)
-						SeqScan customer
-						IndexScan (ZetaSQL:$equal store.store_id 1) store (store_id)`,
+					IndexLoop RightJoinType customer (store_id = store.store_id)
+						IndexScan store (store_id = 1)`,
 	},
 	{
 		query: `select 1 as a union all select 2 as a`,
@@ -160,9 +156,9 @@ var optTests = []struct {
 	{
 		query: `select 1 from (select *, rand() as random from customer) where customer_id < random and customer_id <> 0`,
 		expect: `Project 1:$query.$col1
-					Filter (ZetaSQL:$less (Cast customer.customer_id float64) $subquery1.random)
+					Filter (ZetaSQL:$less (Cast customer.customer_id float64) $subquery1.random) (ZetaSQL:$not_equal customer.customer_id 0)
 						Project customer.customer_id customer.person_id customer.store_id customer.account_number customer.modified_date (ZetaSQL:rand):$subquery1.random
-							SeqScan (ZetaSQL:$not_equal customer.customer_id 0) customer`,
+							SeqScan customer`,
 	},
 	{
 		query: `select * from (select * from (select customer_id / 2 as id from customer) where id > 10) where id < 100`,
@@ -191,8 +187,8 @@ var optTests = []struct {
 						Project store.store_id
 							SeqScan store
 						HashJoin InnerJoinType (ZetaSQL:$equal person.person_id customer.person_id)
-							SeqScan person
-							SeqScan customer`,
+							SeqScan customer
+							SeqScan person`,
 	},
 	{
 		query: `select 1 from customer
@@ -227,7 +223,8 @@ var optTests = []struct {
 							SeqScan person
 						HashJoin SingleJoinType (ZetaSQL:$equal store.store_id customer.customer_id)
 							Project store.name store.store_id
-								SeqScan (ZetaSQL:$like store.name "A%") store
+								Filter (ZetaSQL:$like store.name "A%")
+									SeqScan store
 							SeqScan customer`,
 	},
 	{
@@ -280,7 +277,8 @@ var optTests = []struct {
 							Aggregate customer.store_id (ZetaSQL:max customer.modified_date):$aggregate.$agg1
 								Project customer.modified_date customer.store_id
 									SeqScan customer
-						SeqScan (ZetaSQL:$like store.name "A%") store`,
+						Filter (ZetaSQL:$like store.name "A%")
+							SeqScan store`,
 	},
 	{
 		query: `select (select max(modified_date) from customer where customer.store_id = store.store_id and customer.account_number > 100) from store`,
@@ -289,7 +287,8 @@ var optTests = []struct {
 						Project $aggregate.$agg1 customer.store_id
 							Aggregate customer.store_id (ZetaSQL:max customer.modified_date):$aggregate.$agg1
 								Project customer.modified_date customer.store_id
-									SeqScan (ZetaSQL:$greater customer.account_number 100) customer
+									Filter (ZetaSQL:$greater customer.account_number 100)
+										SeqScan customer
 						SeqScan store`,
 	},
 	{
@@ -300,9 +299,8 @@ var optTests = []struct {
 					HashJoin SemiJoinType (ZetaSQL:$equal customer.modified_date customer.modified_date) (ZetaSQL:$greater customer.account_number customer.account_number)
 						Project customer.modified_date customer.account_number
 							SeqScan customer
-						HashJoin InnerJoinType (ZetaSQL:$equal customer.store_id store.store_id)
-							SeqScan store
-							SeqScan customer`,
+						IndexLoop InnerJoinType customer (store_id = store.store_id)
+							SeqScan store`,
 	},
 	{
 		query: `select customer_id from (select *, account_number - 1 as prev_account_number from customer) c1 where person_id in (select person_id from customer c2 where c1.prev_account_number = c2.account_number)`,
@@ -407,13 +405,13 @@ var optTests = []struct {
 		query: `update person set first_name = 'Foo' where person_id = 1`,
 		expect: `Update person.first_name=$update.$col1
 					Project "Foo":$update.$col1
-						IndexScan (ZetaSQL:$equal person.person_id 1) person (person_id)`,
+						IndexScan person (person_id = 1)`,
 	},
 	{
 		query: `update person set first_name = (select last_name) where person_id = 1`,
 		expect: `Update person.first_name=$update.$col1
 					Project person.last_name:$update.$col1
-						IndexScan (ZetaSQL:$equal person.person_id 1) person (person_id)`,
+						IndexScan person (person_id = 1)`,
 	},
 	{
 		query: `update customer set account_number = account_number + 1 from person where customer.person_id = person.person_id`,
@@ -437,19 +435,20 @@ var optTests = []struct {
 					Project 0x0:$update.$col1
 						HashJoin SemiJoinType (ZetaSQL:$equal customer.person_id person.person_id)
 							Project person.person_id
-								SeqScan (ZetaSQL:$equal person.first_name "Joe") person
+								Filter (ZetaSQL:$equal person.first_name "Joe")
+									SeqScan person
 							SeqScan customer`,
 	},
 	{
 		query: `update customer set account_number = default where person_id = 1`,
 		expect: `Update customer.account_number=default
 					Project 
-						IndexScan (ZetaSQL:$equal customer.person_id 1) customer (person_id)`,
+						IndexScan customer (person_id = 1)`,
 	},
 	{
 		query: `delete customer where person_id = 1`,
 		expect: `Delete customer
-					IndexScan (ZetaSQL:$equal customer.person_id 1) customer (person_id)`,
+					IndexScan customer (person_id = 1)`,
 	},
 	{
 		query: `delete person where person_id in (select person_id from customer)`,
@@ -469,7 +468,8 @@ var optTests = []struct {
 					Project true:$mark.$in
 						NestedLoop SemiJoinType (ZetaSQL:$equal customer.person_id customer.person_id)
 							Project customer.person_id
-								SeqScan (ZetaSQL:$equal customer.account_number 0) customer
+								Filter (ZetaSQL:$equal customer.account_number 0)
+									SeqScan customer
 							SeqScan customer`,
 	},
 	{

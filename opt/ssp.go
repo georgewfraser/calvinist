@@ -149,7 +149,11 @@ func (ss *sspace) explain(mexpr *multiExpr, indent int, s *strings.Builder) {
 	}
 	s.WriteString(fmt.Sprintf("%d:", mexpr.parent))
 	s.WriteString(mexpr.op.String())
-	s.WriteString(fmt.Sprintf(" <%d> [%s, %s]", g.props.cardinality, g.lowerBound, g.upperBound))
+	if g.winner != nil {
+		s.WriteString(fmt.Sprintf(" <%d> [%s, %s]", g.props.cardinality, g.lowerBound, g.winner.cost))
+	} else {
+		s.WriteString(fmt.Sprintf(" <%d> [%s, %s]", g.props.cardinality, g.lowerBound, g.upperBound))
+	}
 	for _, gid := range mexpr.inputs {
 		s.WriteRune('\n')
 		ss.explain(ss.canonical(gid), indent+1, s)
@@ -179,7 +183,6 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		for _, c := range props.schema {
 			props.columnUniqueCardinality[*c.ColumnId] = ss.stats.columnUniqueCardinality(c)
 		}
-		ss.applySelectivity(ss.totalSelectivity(op.Predicates, props), &props)
 		return props
 	case LogicalFilter:
 		var props logicalProps
@@ -361,61 +364,44 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 	case TableFreeScan:
 		return Cost(0)
 	case SeqScan:
-		width := int64(len(op.Table.Parent.ColumnList))
 		length := ss.stats.cardinality(op.Table.Table)
-		return Cost(length*width) * (costCPUReadWrite + costIO) // Predicates are free for some reason?
+		blocks := max(1, length*tupleSize/blockSize)
+		total := Cost(blocks) * costReadBlock
+		return total
 	case IndexScan:
-		width := int64(len(op.Table.Parent.ColumnList))
-		length := output.cardinality
-		return Cost(length*width)*(costCPUReadWrite+costIO) + Cost(length)*costIndexProbe
+		blocks := output.cardinality
+		return Cost(blocks) * costReadBlock
 	case Filter:
-		return Cost(inputs[0].cardinality)*costCPUPred + Cost(output.cardinality)*costTouchCopy
+		return Cost(inputs[0].cardinality*int64(len(op.Predicates))) * costCPUPred
 	case Project:
-		return Cost(output.cardinality) * costTouchCopy
+		return Cost(inputs[0].cardinality*int64(len(op.Compute))) * costCPUEval
 	case NestedLoop:
 		left, right := inputs[0].cardinality, inputs[1].cardinality
-		total := Cost(left)*costTouchCopy + Cost(output.cardinality)*costTouchCopy
-		if len(op.Predicates) > 0 {
-			total += Cost(left*right) * costCPUPred
-		}
-		// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)
-		// If we ever allow pushing predicates into joins, filters, and table scans, we will want to eliminate this
-		if op.JoinType == MarkJoinType {
-			total += Cost(output.cardinality) * costTouchCopy
-		}
-		// This is a total hack, but we want semi and anti joins to be preferred to mark joins
-		if op.JoinType == MarkJoinType || op.JoinType == SingleJoinType {
-			total *= 1.01
-		}
+		total := Cost(left)*costArrayBuild + Cost(left*right)*costArrayProbe
+		total += Cost(left*right*int64(len(op.Predicates))) * costCPUPred
+		return total
+	case IndexLoop:
+		right := inputs[0].cardinality
+		total := Cost(right) * costReadBlock
+		total += Cost(right*int64(len(op.Predicates))) * costCPUPred
 		return total
 	case HashJoin:
 		left, right := inputs[0].cardinality, inputs[1].cardinality
-		total := Cost(left)*costHashBuild + Cost(right)*costHashProbe + Cost(output.cardinality)*costTouchCopy
-		if len(op.Predicates) > len(op.EquiLeft) {
-			total += Cost(right) * costCPUPred
-		}
-		// We pay the cost of output twice so that (Project true:$mark (SemiJoin _ _)) is the same cost as (MarkJoin _ _)
-		// If we ever allow pushing predicates into joins, filters, and table scans, we will want to eliminate this
-		if op.JoinType == MarkJoinType {
-			total += Cost(output.cardinality) * costTouchCopy
-		}
-		// This is a total hack, but we want semi and anti joins to be preferred to mark joins
-		if op.JoinType == MarkJoinType || op.JoinType == SingleJoinType {
-			total *= 1.01
-		}
+		total := Cost(left)*costHashBuild + Cost(right)*costHashProbe
+		total += Cost(max(left, right)*int64(len(op.Predicates))) * costCPUPred
 		return total
 	case CreateTempTable:
-		width := int64(inputs[0].schema.Size())
 		length := inputs[0].cardinality
-		return Cost(length*width) * (costCPUReadWrite + costIO)
+		blocks := max(1, length*tupleSize/blockSize)
+		return Cost(blocks) * costWriteBlock
 	case GetTempTable:
 		gid := ss.withs[*op.LogicalGetWith.With.WithQueryName]
 		length := ss.groups[gid].props.cardinality
-		width := int64(len(op.With.Parent.ColumnList))
-		return Cost(length*width) * (costCPUReadWrite + costIO)
+		blocks := max(1, length*tupleSize/blockSize)
+		return Cost(blocks) * costReadBlock
 	case Aggregate:
-		costPerRow := costHashBuild + Cost(len(op.Aggregate))*costCPUApply
-		return Cost(inputs[0].cardinality)*costPerRow + Cost(output.cardinality)*costTouchCopy
+		length := inputs[0].cardinality
+		return Cost(length*int64(len(op.GroupBy)))*costHashBuild + Cost(length*int64(len(op.Aggregate)))*costCPUApply
 	case Limit:
 		return Cost(0)
 	case Sort:
@@ -426,11 +412,13 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 		log := 2 * card * math.Log2(card)
 		return Cost(log) * costCPUCompMove
 	case SetOperation:
-		return Cost(output.cardinality) * costTouchCopy
+		return Cost(0)
 	case Values:
-		return Cost(output.cardinality) * costTouchCopy
+		return Cost(0)
 	case Insert, Update, Delete, CreateTableAs:
-		return Cost(inputs[0].cardinality) * (costCPUReadWrite + costIO)
+		length := inputs[0].cardinality
+		blocks := max(1, length*tupleSize/blockSize)
+		return Cost(blocks) * costWriteBlock
 	case ExecuteDML:
 		return 0
 	default:

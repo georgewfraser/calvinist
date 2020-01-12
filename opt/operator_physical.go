@@ -2,6 +2,7 @@ package opt
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/georgewfraser/calvinist/txns"
@@ -26,14 +27,12 @@ type (
 
 	// IndexScan implements LogicalGet using an index.
 	IndexScan struct {
-		Table      *zetasql.ResolvedTableScanProto
-		Index      *zetasql.ResolvedColumnProto
-		Equals     ScalarExpr
-		Predicates []ScalarExpr
+		Table  *zetasql.ResolvedTableScanProto
+		Index  *zetasql.ResolvedColumnProto
+		Equals ScalarExpr
 	}
 
 	// Filter is the canonical implementation of LogicalFilter.
-	// It's always more efficient to embed predicates into Get and Join operations, so Filter should not appear in optimized plans.
 	Filter struct {
 		LogicalFilter
 	}
@@ -51,6 +50,14 @@ type (
 	// If there are >1 rows on both sides, it's very inefficient because it generates n^2 intermediate values.
 	NestedLoop struct {
 		LogicalJoin
+	}
+
+	// IndexLoop implements a join as a nested loop, where the inner part of the loop is an IndexScan.
+	IndexLoop struct {
+		IndexScan
+		JoinType   JoinType
+		Predicates []ScalarExpr
+		Mark       *zetasql.ResolvedColumnProto
 	}
 
 	// HashJoin joins two tables by hashing both sides of an equality predicate.
@@ -129,6 +136,7 @@ func (IndexScan) operatorNode()       {}
 func (Filter) operatorNode()          {}
 func (Project) operatorNode()         {}
 func (NestedLoop) operatorNode()      {}
+func (IndexLoop) operatorNode()       {}
 func (HashJoin) operatorNode()        {}
 func (CreateTempTable) operatorNode() {}
 func (GetTempTable) operatorNode()    {}
@@ -149,6 +157,7 @@ func (IndexScan) Type() OperatorType       { return IndexScanType }
 func (Filter) Type() OperatorType          { return FilterType }
 func (Project) Type() OperatorType         { return ProjectType }
 func (NestedLoop) Type() OperatorType      { return NestedLoopType }
+func (IndexLoop) Type() OperatorType       { return IndexLoopType }
 func (HashJoin) Type() OperatorType        { return HashJoinType }
 func (CreateTempTable) Type() OperatorType { return CreateTempTableType }
 func (GetTempTable) Type() OperatorType    { return GetTempTableType }
@@ -171,13 +180,14 @@ func (op SeqScan) String() string {
 }
 func (op IndexScan) String() string {
 	var s strings.Builder
-	s.WriteString("IndexScan")
-	writePredicates(op.Predicates, &s)
+	s.WriteString(reflect.TypeOf(op).Name())
 	s.WriteRune(' ')
 	s.WriteString(*op.Table.Table.FullName)
 	s.WriteRune(' ')
 	s.WriteRune('(')
 	s.WriteString(*op.Index.Name)
+	s.WriteString(" = ")
+	s.WriteString(op.Equals.String())
 	s.WriteRune(')')
 	return s.String()
 }
@@ -190,9 +200,24 @@ func (op Project) String() string {
 func (op NestedLoop) String() string {
 	return fmt.Sprintf("NestedLoop %s", argsOnly(op.LogicalJoin.String()))
 }
+func (op IndexLoop) String() string {
+	var s strings.Builder
+	s.WriteString(reflect.TypeOf(op).Name())
+	s.WriteRune(' ')
+	s.WriteString(op.JoinType.String())
+	s.WriteRune(' ')
+	s.WriteString(*op.Table.Table.FullName)
+	s.WriteRune(' ')
+	s.WriteRune('(')
+	s.WriteString(*op.Index.Name)
+	s.WriteString(" = ")
+	s.WriteString(op.Equals.String())
+	s.WriteRune(')')
+	return s.String()
+}
 func (op HashJoin) String() string {
 	var s strings.Builder
-	s.WriteString("HashJoin")
+	s.WriteString(reflect.TypeOf(op).Name())
 	s.WriteRune(' ')
 	s.WriteString(op.JoinType.String())
 	for _, p := range op.Predicates {

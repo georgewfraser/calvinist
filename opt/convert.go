@@ -164,7 +164,7 @@ func (conv *converter) convertSingleRow(q *zetasql.ResolvedSingleRowScanProto) O
 }
 
 func (conv *converter) convertTableScan(q *zetasql.ResolvedTableScanProto) OperatorExpr {
-	return makeExpr(LogicalGet{q, nil})
+	return makeExpr(LogicalGet{q})
 }
 
 func (conv *converter) convertJoin(q *zetasql.ResolvedJoinScanProto) OperatorExpr {

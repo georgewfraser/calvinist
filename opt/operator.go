@@ -37,6 +37,7 @@ const (
 	FilterType
 	ProjectType
 	NestedLoopType
+	IndexLoopType
 	HashJoinType
 	AggregateType
 	LimitType
@@ -64,7 +65,7 @@ func (op OperatorType) IsPhysical() bool {
 		LogicalInsertType, LogicalValuesType, LogicalUpdateType, LogicalDeleteType, LogicalDMLType:
 		return false
 	case TableFreeScanType, SeqScanType, IndexScanType, FilterType, ProjectType,
-		NestedLoopType, HashJoinType,
+		NestedLoopType, IndexLoopType, HashJoinType,
 		AggregateType, LimitType, SortType, SetOperationType,
 		CreateTempTableType, GetTempTableType,
 		InsertType, ValuesType, UpdateType, DeleteType, ExecuteDMLType, CreateTableAsType:
@@ -122,6 +123,8 @@ func (op OperatorType) String() string {
 		return "ProjectType"
 	case NestedLoopType:
 		return "NestedLoopType"
+	case IndexLoopType:
+		return "IndexLoopType"
 	case HashJoinType:
 		return "HashJoinType"
 	case AggregateType:
@@ -193,7 +196,7 @@ func correlatedOperator(op Operator, inputs []Schema) bool {
 		// We assemble a complete, un-correlated expression tree my making sure that every part is uncorrelated from the bottom up.
 		return false
 	case LogicalGet:
-		return correlatedTableScan(op.Predicates, op.Table, inputs)
+		return false
 	case LogicalFilter:
 		return correlatedExprs(op.Predicates, inputs)
 	case LogicalProject:
@@ -241,14 +244,6 @@ func correlatedColumns(cs []*zetasql.ResolvedColumnProto, inputs []Schema) bool 
 	}
 	return false
 }
-func correlatedTableScan(predicates []ScalarExpr, table *zetasql.ResolvedTableScanProto, inputs []Schema) bool {
-	var inputsWithTable []Schema
-	inputsWithTable = append(inputsWithTable, inputs...)
-	if table != nil {
-		inputsWithTable = append(inputsWithTable, makeSchema(table.Parent.ColumnList...))
-	}
-	return correlatedExprs(predicates, inputsWithTable)
-}
 func correlatedJoin(join JoinType, mark *zetasql.ResolvedColumnProto, predicates []ScalarExpr, inputs []Schema) bool {
 	if join == MarkJoinType {
 		inputsWithMark := make([]Schema, len(inputs)+1)
@@ -267,9 +262,6 @@ func equalOperator(left, right Operator) bool {
 	case LogicalGet:
 		right := right.(LogicalGet)
 		if !equalTable(left.Table, right.Table) {
-			return false
-		}
-		if !equalExprs(left.Predicates, right.Predicates) {
 			return false
 		}
 		return true
@@ -370,7 +362,6 @@ func hashOperator(op Operator, h hash.Hash32) {
 			// and we need separate multiExpr's for each appearence.
 			hashColumns(op.Table.GetParent().ColumnList, h)
 		}
-		hashExprs(op.Predicates, h)
 	case LogicalFilter:
 		binary.Write(h, binary.LittleEndian, op.Type())
 		hashExprs(op.Predicates, h)

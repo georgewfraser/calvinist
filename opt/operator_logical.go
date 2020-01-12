@@ -12,8 +12,7 @@ import (
 type (
 	// LogicalGet implements the FROM clause.
 	LogicalGet struct {
-		Table      *zetasql.ResolvedTableScanProto
-		Predicates []ScalarExpr
+		Table *zetasql.ResolvedTableScanProto
 	}
 
 	// LogicalFilter implements the WHERE/HAVING clauses.
@@ -23,6 +22,7 @@ type (
 
 	// LogicalProject implements the SELECT clause.
 	LogicalProject struct {
+		// TODO do we actually need retain? Compilation strategy doesn't use it.
 		Retain  []*zetasql.ResolvedColumnProto
 		Compute []ScalarExpr
 		As      []*zetasql.ResolvedColumnProto
@@ -32,7 +32,7 @@ type (
 	LogicalJoin struct {
 		JoinType   JoinType
 		Predicates []ScalarExpr
-		// If JoinType == MarkJoin, Mark is the output of the left side of the join.
+		// Mark is the output of the left side of the join when JoinType == MarkJoin.
 		Mark *zetasql.ResolvedColumnProto
 	}
 
@@ -193,7 +193,6 @@ func (LogicalDML) Type() OperatorType          { return LogicalDMLType }
 func (op LogicalGet) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
-	writePredicates(op.Predicates, &s)
 	if op.Table != nil {
 		s.WriteRune(' ')
 		s.WriteString(*op.Table.Table.FullName)
@@ -388,6 +387,12 @@ func writePredicates(ps []ScalarExpr, s *strings.Builder) {
 	}
 }
 
+func min(i, j int64) int64 {
+	if i < j {
+		return i
+	}
+	return j
+}
 func max(i, j int64) int64 {
 	if i > j {
 		return i
