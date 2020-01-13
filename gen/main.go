@@ -23,26 +23,13 @@ var numericTypes = []opt.Type{
 	// opt.NUMERIC,
 }
 
-var binaryFunctions = []struct {
-	Function opt.Function
-	Operator string
-	Types    []opt.Type
-}{
-	{opt.FN_ADD, "+", numericTypes},
+var binaryTypes = []opt.Type{
+	opt.INT32,
+	opt.INT64,
+	opt.UINT32,
+	opt.UINT64,
+	// opt.BYTES,
 }
-
-const binaryTemplate = `
-func {{.Function}}(node Call, frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	switch node.Returns {
-	{{range $index, $type := .Types}}
-	case opt.{{$type}}: 
-		return left.({{$type.Name}}) {{$.Operator}} right.({{$type.Name}})
-	{{end}} 
-	default:
-		panic(node.Returns)
-	}
-}`
 
 var equalityTypes = []opt.Type{
 	opt.INT32,
@@ -61,20 +48,71 @@ var equalityTypes = []opt.Type{
 	// opt.NUMERIC,
 }
 
-const equalsTemplate = `
-func FN_EQUAL(node Call, frame Frame) interface{} {
+var comparableTypes = []opt.Type{
+	opt.INT32,
+	opt.INT64,
+	opt.UINT32,
+	opt.UINT64,
+	// opt.BOOL,
+	opt.FLOAT,
+	opt.DOUBLE,
+	opt.STRING,
+	// opt.DATE,
+	// opt.TIMESTAMP,
+	opt.ENUM,
+	// opt.TIME,
+	// opt.DATETIME,
+	// opt.NUMERIC,
+}
+
+type binaryOperator struct {
+	Function opt.Function
+	Operator string
+	Types    []opt.Type
+}
+
+var binaryFunctions = []binaryOperator{
+	{opt.FN_MULTIPLY, "*", numericTypes},
+	{opt.FN_DIVIDE, "/", numericTypes},
+	{opt.FN_ADD, "+", numericTypes},
+	{opt.FN_SUBTRACT, "-", numericTypes},
+	{opt.FN_BITWISE_LEFT_SHIFT, "<<", binaryTypes},
+	{opt.FN_BITWISE_RIGHT_SHIFT, ">>", binaryTypes},
+	{opt.FN_BITWISE_AND, "&", binaryTypes},
+	{opt.FN_BITWISE_XOR, "^", binaryTypes},
+	{opt.FN_BITWISE_OR, "|", binaryTypes},
+	{opt.FN_EQUAL, "==", equalityTypes},
+	{opt.FN_LESS, "<", comparableTypes},
+	{opt.FN_GREATER, ">", comparableTypes},
+	{opt.FN_LESS_OR_EQUAL, "<=", comparableTypes},
+	{opt.FN_GREATER_OR_EQUAL, ">=", comparableTypes},
+	{opt.FN_NOT_EQUAL, "!=", comparableTypes},
+}
+
+const binaryTemplate = `
+func (node Call) {{.Function}}(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
 	switch node.Types[0] {
 	{{range $index, $type := .Types}}
 	case opt.{{$type}}: 
-		return left.({{$type.Name}}) == right.({{$type.Name}})
+		return left.({{$type.Name}}) {{$.Operator}} right.({{$type.Name}})
 	{{end}} 
 	default:
 		panic(node.Types[0])
 	}
 }`
 
-var equalsTypes = struct{ Types []opt.Type }{equalityTypes}
+const callTemplate = `
+func (node Call) Execute(frame Frame) interface{} {
+	switch node.Fn {
+	{{range $index, $function := .Functions}}
+	case opt.{{$function.Function}}:
+		return node.{{$function.Function}}(frame)
+	{{end}}
+	default:
+		panic(node.Fn)
+	}
+}`
 
 func main() {
 	out, err := os.OpenFile("node.gen.go", os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0666)
@@ -83,12 +121,13 @@ func main() {
 	}
 	defer out.Close()
 	out.WriteString(header)
-	for _, binary := range binaryFunctions {
+	for _, binaryData := range binaryFunctions {
 		out.WriteString("\n")
-		t := template.Must(template.New("binary").Parse(binaryTemplate))
-		t.Execute(out, binary)
+		binaryTemplate := template.Must(template.New("binary").Parse(binaryTemplate))
+		binaryTemplate.Execute(out, binaryData)
 	}
 	out.WriteString("\n")
-	t := template.Must(template.New("equals").Parse(equalsTemplate))
-	t.Execute(out, equalsTypes)
+	callTemplate := template.Must(template.New("call").Parse(callTemplate))
+	callData := struct{ Functions []binaryOperator }{binaryFunctions}
+	callTemplate.Execute(out, callData)
 }

@@ -46,17 +46,6 @@ func (node Get) Execute(frame Frame) interface{} {
 	return frame.Get(node.Slot)
 }
 
-func (node Call) Execute(frame Frame) interface{} {
-	switch node.Fn {
-	case opt.FN_ADD:
-		return FN_ADD(node, frame)
-	case opt.FN_EQUAL:
-		return FN_EQUAL(node, frame)
-	default:
-		panic(node.Fn)
-	}
-}
-
 func (node Cast) Execute(frame Frame) interface{} {
 	value := node.Value.Execute(frame)
 	switch node.Type {

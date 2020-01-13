@@ -1,4 +1,12 @@
 [[Test]]
+Query = "select 10 * 2"
+Expect = [20]
+
+[[Test]]
+Query = "select 10 / 2"
+Expect = [5.0]
+
+[[Test]]
 Query = "select 1 + 1"
 Expect = [2]
 
@@ -7,8 +15,48 @@ Query = "select 1.0 + 1.0"
 Expect = [2.0]
 
 [[Test]]
+Query = "select 10 - 1"
+Expect = [9]
+
+[[Test]]
+Query = "select 1 << 10"
+Expect = [1024]
+
+[[Test]]
+Query = "select 1024 >> 9"
+Expect = [2]
+
+[[Test]]
+Query = "select 2 & 1"
+Expect = [0]
+
+[[Test]]
+Query = "select 2 ^ 1"
+Expect = [3]
+
+[[Test]]
+Query = "select 2 | 1"
+Expect = [3]
+
+[[Test]]
 Query = "select 'foo' = 'bar'"
 Expect = [false]
+
+[[Test]]
+Query = "select 'foo' <> 'bar'"
+Expect = [true]
+
+[[Test]]
+Query = "select 'foo' != 'bar'"
+Expect = [true]
+
+[[Test]]
+Query = "select 'foo' < 'bar'"
+Expect = [false]
+
+[[Test]]
+Query = "select 'foo' > 'bar'"
+Expect = [true]
 
 [[Test]]
 Query = "select 1 as foo"

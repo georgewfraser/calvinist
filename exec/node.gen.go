@@ -3,9 +3,63 @@ package exec
 
 import "github.com/georgewfraser/calvinist/opt"
 
-func FN_ADD(node Call, frame Frame) interface{} {
+func (node Call) FN_MULTIPLY(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	switch node.Returns {
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) * right.(int32)
+
+	case opt.INT64:
+		return left.(int64) * right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) * right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) * right.(uint64)
+
+	case opt.FLOAT:
+		return left.(float32) * right.(float32)
+
+	case opt.DOUBLE:
+		return left.(float64) * right.(float64)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_DIVIDE(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) / right.(int32)
+
+	case opt.INT64:
+		return left.(int64) / right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) / right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) / right.(uint64)
+
+	case opt.FLOAT:
+		return left.(float32) / right.(float32)
+
+	case opt.DOUBLE:
+		return left.(float64) / right.(float64)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_ADD(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
 
 	case opt.INT32:
 		return left.(int32) + right.(int32)
@@ -26,11 +80,143 @@ func FN_ADD(node Call, frame Frame) interface{} {
 		return left.(float64) + right.(float64)
 
 	default:
-		panic(node.Returns)
+		panic(node.Types[0])
 	}
 }
 
-func FN_EQUAL(node Call, frame Frame) interface{} {
+func (node Call) FN_SUBTRACT(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) - right.(int32)
+
+	case opt.INT64:
+		return left.(int64) - right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) - right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) - right.(uint64)
+
+	case opt.FLOAT:
+		return left.(float32) - right.(float32)
+
+	case opt.DOUBLE:
+		return left.(float64) - right.(float64)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_BITWISE_LEFT_SHIFT(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) << right.(int32)
+
+	case opt.INT64:
+		return left.(int64) << right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) << right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) << right.(uint64)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_BITWISE_RIGHT_SHIFT(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) >> right.(int32)
+
+	case opt.INT64:
+		return left.(int64) >> right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) >> right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) >> right.(uint64)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_BITWISE_AND(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) & right.(int32)
+
+	case opt.INT64:
+		return left.(int64) & right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) & right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) & right.(uint64)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_BITWISE_XOR(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) ^ right.(int32)
+
+	case opt.INT64:
+		return left.(int64) ^ right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) ^ right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) ^ right.(uint64)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_BITWISE_OR(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) | right.(int32)
+
+	case opt.INT64:
+		return left.(int64) | right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) | right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) | right.(uint64)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_EQUAL(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
 	switch node.Types[0] {
 
@@ -63,5 +249,223 @@ func FN_EQUAL(node Call, frame Frame) interface{} {
 
 	default:
 		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_LESS(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) < right.(int32)
+
+	case opt.INT64:
+		return left.(int64) < right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) < right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) < right.(uint64)
+
+	case opt.FLOAT:
+		return left.(float32) < right.(float32)
+
+	case opt.DOUBLE:
+		return left.(float64) < right.(float64)
+
+	case opt.STRING:
+		return left.(string) < right.(string)
+
+	case opt.ENUM:
+		return left.(int32) < right.(int32)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_GREATER(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) > right.(int32)
+
+	case opt.INT64:
+		return left.(int64) > right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) > right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) > right.(uint64)
+
+	case opt.FLOAT:
+		return left.(float32) > right.(float32)
+
+	case opt.DOUBLE:
+		return left.(float64) > right.(float64)
+
+	case opt.STRING:
+		return left.(string) > right.(string)
+
+	case opt.ENUM:
+		return left.(int32) > right.(int32)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_LESS_OR_EQUAL(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) <= right.(int32)
+
+	case opt.INT64:
+		return left.(int64) <= right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) <= right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) <= right.(uint64)
+
+	case opt.FLOAT:
+		return left.(float32) <= right.(float32)
+
+	case opt.DOUBLE:
+		return left.(float64) <= right.(float64)
+
+	case opt.STRING:
+		return left.(string) <= right.(string)
+
+	case opt.ENUM:
+		return left.(int32) <= right.(int32)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_GREATER_OR_EQUAL(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) >= right.(int32)
+
+	case opt.INT64:
+		return left.(int64) >= right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) >= right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) >= right.(uint64)
+
+	case opt.FLOAT:
+		return left.(float32) >= right.(float32)
+
+	case opt.DOUBLE:
+		return left.(float64) >= right.(float64)
+
+	case opt.STRING:
+		return left.(string) >= right.(string)
+
+	case opt.ENUM:
+		return left.(int32) >= right.(int32)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_NOT_EQUAL(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return left.(int32) != right.(int32)
+
+	case opt.INT64:
+		return left.(int64) != right.(int64)
+
+	case opt.UINT32:
+		return left.(uint32) != right.(uint32)
+
+	case opt.UINT64:
+		return left.(uint64) != right.(uint64)
+
+	case opt.FLOAT:
+		return left.(float32) != right.(float32)
+
+	case opt.DOUBLE:
+		return left.(float64) != right.(float64)
+
+	case opt.STRING:
+		return left.(string) != right.(string)
+
+	case opt.ENUM:
+		return left.(int32) != right.(int32)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) Execute(frame Frame) interface{} {
+	switch node.Fn {
+
+	case opt.FN_MULTIPLY:
+		return node.FN_MULTIPLY(frame)
+
+	case opt.FN_DIVIDE:
+		return node.FN_DIVIDE(frame)
+
+	case opt.FN_ADD:
+		return node.FN_ADD(frame)
+
+	case opt.FN_SUBTRACT:
+		return node.FN_SUBTRACT(frame)
+
+	case opt.FN_BITWISE_LEFT_SHIFT:
+		return node.FN_BITWISE_LEFT_SHIFT(frame)
+
+	case opt.FN_BITWISE_RIGHT_SHIFT:
+		return node.FN_BITWISE_RIGHT_SHIFT(frame)
+
+	case opt.FN_BITWISE_AND:
+		return node.FN_BITWISE_AND(frame)
+
+	case opt.FN_BITWISE_XOR:
+		return node.FN_BITWISE_XOR(frame)
+
+	case opt.FN_BITWISE_OR:
+		return node.FN_BITWISE_OR(frame)
+
+	case opt.FN_EQUAL:
+		return node.FN_EQUAL(frame)
+
+	case opt.FN_LESS:
+		return node.FN_LESS(frame)
+
+	case opt.FN_GREATER:
+		return node.FN_GREATER(frame)
+
+	case opt.FN_LESS_OR_EQUAL:
+		return node.FN_LESS_OR_EQUAL(frame)
+
+	case opt.FN_GREATER_OR_EQUAL:
+		return node.FN_GREATER_OR_EQUAL(frame)
+
+	case opt.FN_NOT_EQUAL:
+		return node.FN_NOT_EQUAL(frame)
+
+	default:
+		panic(node.Fn)
 	}
 }
