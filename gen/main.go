@@ -65,13 +65,13 @@ var comparableTypes = []opt.Type{
 	// opt.NUMERIC,
 }
 
-type binaryOperator struct {
+type operator struct {
 	Function opt.Function
 	Operator string
 	Types    []opt.Type
 }
 
-var binaryFunctions = []binaryOperator{
+var binaryFunctions = []operator{
 	{opt.FN_MULTIPLY, "*", numericTypes},
 	{opt.FN_DIVIDE, "/", numericTypes},
 	{opt.FN_ADD, "+", numericTypes},
@@ -102,6 +102,19 @@ func (node Call) {{.Function}}(frame Frame) interface{} {
 	}
 }`
 
+const betweenTemplate = `
+func (node Call) {{.Function}}(frame Frame) interface{} {
+	test, lower, upper := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	switch node.Types[0] {
+	{{range $index, $type := .Types}}
+	case opt.{{$type}}: 
+		return lower.({{$type.Name}}) <= test.({{$type.Name}}) && test.({{$type.Name}}) <= upper.({{$type.Name}})
+	{{end}} 
+	default:
+		panic(node.Types[0])
+	}
+}`
+
 const callTemplate = `
 func (node Call) Execute(frame Frame) interface{} {
 	switch node.Fn {
@@ -121,13 +134,38 @@ func main() {
 	}
 	defer out.Close()
 	out.WriteString(header)
+	writeBinaryOperators(out)
+	writeBetween(out)
+	writeCall(out)
+}
+
+func writeBinaryOperators(out *os.File) {
 	for _, binaryData := range binaryFunctions {
 		out.WriteString("\n")
 		binaryTemplate := template.Must(template.New("binary").Parse(binaryTemplate))
 		binaryTemplate.Execute(out, binaryData)
 	}
+}
+
+func writeBetween(out *os.File) {
 	out.WriteString("\n")
+	betweenData := operator{opt.FN_BETWEEN, "", comparableTypes}
+	betweenTemplate := template.Must(template.New("between").Parse(betweenTemplate))
+	betweenTemplate.Execute(out, betweenData)
+}
+
+func writeCall(out *os.File) {
+	out.WriteString("\n")
+	type function struct {
+		Function opt.Function
+	}
+	var callData struct {
+		Functions []function
+	}
+	for _, op := range binaryFunctions {
+		callData.Functions = append(callData.Functions, function{op.Function})
+	}
+	callData.Functions = append(callData.Functions, function{opt.FN_BETWEEN})
 	callTemplate := template.Must(template.New("call").Parse(callTemplate))
-	callData := struct{ Functions []binaryOperator }{binaryFunctions}
 	callTemplate.Execute(out, callData)
 }

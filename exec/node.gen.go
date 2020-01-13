@@ -417,6 +417,39 @@ func (node Call) FN_NOT_EQUAL(frame Frame) interface{} {
 	}
 }
 
+func (node Call) FN_BETWEEN(frame Frame) interface{} {
+	test, lower, upper := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return lower.(int32) <= test.(int32) && test.(int32) <= upper.(int32)
+
+	case opt.INT64:
+		return lower.(int64) <= test.(int64) && test.(int64) <= upper.(int64)
+
+	case opt.UINT32:
+		return lower.(uint32) <= test.(uint32) && test.(uint32) <= upper.(uint32)
+
+	case opt.UINT64:
+		return lower.(uint64) <= test.(uint64) && test.(uint64) <= upper.(uint64)
+
+	case opt.FLOAT:
+		return lower.(float32) <= test.(float32) && test.(float32) <= upper.(float32)
+
+	case opt.DOUBLE:
+		return lower.(float64) <= test.(float64) && test.(float64) <= upper.(float64)
+
+	case opt.STRING:
+		return lower.(string) <= test.(string) && test.(string) <= upper.(string)
+
+	case opt.ENUM:
+		return lower.(int32) <= test.(int32) && test.(int32) <= upper.(int32)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
 func (node Call) Execute(frame Frame) interface{} {
 	switch node.Fn {
 
@@ -464,6 +497,9 @@ func (node Call) Execute(frame Frame) interface{} {
 
 	case opt.FN_NOT_EQUAL:
 		return node.FN_NOT_EQUAL(frame)
+
+	case opt.FN_BETWEEN:
+		return node.FN_BETWEEN(frame)
 
 	default:
 		panic(node.Fn)

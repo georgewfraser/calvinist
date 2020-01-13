@@ -59,6 +59,22 @@ Query = "select 'foo' > 'bar'"
 Expect = [true]
 
 [[Test]]
+Query = "select 'first' between 'second' and 'third'"
+Expect = [false]
+
+[[Test]]
+Query = "select 1 between 1 and 10"
+Expect = [true]
+
+[[Test]]
+Query = "select 10 between 1 and 10"
+Expect = [true]
+
+[[Test]]
+Query = "select 11 between 1 and 10"
+Expect = [false]
+
+[[Test]]
 Query = "select 1 as foo"
 Expect = [1]
 
