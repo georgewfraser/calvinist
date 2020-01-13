@@ -4,13 +4,14 @@ import (
 	"context"
 	"testing"
 
+	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 func BenchmarkOpt(b *testing.B) {
 	sql := zclient.MockZetaSql()
-	schema, stats := AdventureWorks()
+	schema, stats := meta.AdventureWorks()
 	tests := parseTestCases("./optimizer_test.toml")
 	exprs := make([]OperatorExpr, len(tests))
 	for i, tt := range tests {

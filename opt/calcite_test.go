@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
@@ -847,7 +848,7 @@ var calciteTests = []struct {
 
 func IgnoreTestCalcite(t *testing.T) {
 	sql := zclient.MockZetaSql()
-	schema, stats := Calcite()
+	schema, stats := meta.Calcite()
 	for _, tt := range calciteTests {
 		if tt.skip {
 			continue

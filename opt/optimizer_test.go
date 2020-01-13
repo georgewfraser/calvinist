@@ -6,13 +6,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 func TestOptimize(t *testing.T) {
 	sql := zclient.MockZetaSql()
-	schema, stats := AdventureWorks()
+	schema, stats := meta.AdventureWorks()
 	out, err := os.OpenFile("./optimizer_test.x.toml", os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0666)
 	if err != nil {
 		t.Fatal(err)

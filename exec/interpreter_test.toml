@@ -1,0 +1,11 @@
+[[Test]]
+Query = "select 1 + 1"
+Expect = [2]
+
+[[Test]]
+Query = "select 1 as foo"
+Expect = [1]
+
+[[Test]]
+Query = "select * from (select 1 as foo) foo, (select 2 as bar) bar where foo.foo + 1 = bar.bar"
+Expect = [1, 2]

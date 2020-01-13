@@ -6,13 +6,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 func TestConvert(t *testing.T) {
 	sql := zclient.MockZetaSql()
-	schema, _ := AdventureWorks()
+	schema, _ := meta.AdventureWorks()
 	out, err := os.OpenFile("./convert_test.x.toml", os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0666)
 	if err != nil {
 		t.Fatal(err)

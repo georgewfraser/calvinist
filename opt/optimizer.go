@@ -3,6 +3,8 @@ package opt
 import (
 	"math"
 	"strings"
+
+	"github.com/georgewfraser/calvinist/meta"
 )
 
 var verbose = false
@@ -16,7 +18,7 @@ type Optimizer struct {
 
 // Optimize explores the search space by applying transformation rules,
 // until we've comprehensively explored the space or we've reached maxSteps.
-func (opt *Optimizer) Optimize(expr OperatorExpr, stats Stats) (OperatorExpr, Cost) {
+func (opt *Optimizer) Optimize(expr OperatorExpr, stats meta.Stats) (OperatorExpr, Cost) {
 	if len(opt.rules) == 0 {
 		opt.rules = optimizationRules
 	}

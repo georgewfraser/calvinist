@@ -4,6 +4,8 @@ import (
 	"math/big"
 	"reflect"
 	"time"
+
+	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 type Type int
@@ -77,4 +79,49 @@ func (t Type) Reflect() reflect.Type {
 
 func (t Type) String() string {
 	return t.Reflect().String()
+}
+
+func TypeOf(t *zetasql.TypeProto) Type {
+	switch *t.TypeKind {
+	case zetasql.TypeKind_TYPE_INT32:
+		return INT32
+	case zetasql.TypeKind_TYPE_INT64:
+		return INT64
+	case zetasql.TypeKind_TYPE_UINT32:
+		return UINT32
+	case zetasql.TypeKind_TYPE_UINT64:
+		return UINT64
+	case zetasql.TypeKind_TYPE_BOOL:
+		return BOOL
+	case zetasql.TypeKind_TYPE_FLOAT:
+		return FLOAT
+	case zetasql.TypeKind_TYPE_DOUBLE:
+		return DOUBLE
+	case zetasql.TypeKind_TYPE_STRING:
+		return STRING
+	case zetasql.TypeKind_TYPE_BYTES:
+		return BYTES
+	case zetasql.TypeKind_TYPE_DATE:
+		return DATE
+	case zetasql.TypeKind_TYPE_TIMESTAMP:
+		return TIMESTAMP
+	case zetasql.TypeKind_TYPE_ENUM:
+		return ENUM
+	case zetasql.TypeKind_TYPE_ARRAY:
+		panic("TODO")
+	case zetasql.TypeKind_TYPE_STRUCT:
+		panic("TODO")
+	case zetasql.TypeKind_TYPE_PROTO:
+		panic("TODO")
+	case zetasql.TypeKind_TYPE_TIME:
+		return TIME
+	case zetasql.TypeKind_TYPE_DATETIME:
+		return DATETIME
+	case zetasql.TypeKind_TYPE_GEOGRAPHY:
+		panic("TODO")
+	case zetasql.TypeKind_TYPE_NUMERIC:
+		return NUMERIC
+	default:
+		panic(t.TypeKind)
+	}
 }

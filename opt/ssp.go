@@ -5,6 +5,8 @@ import (
 	"hash/fnv"
 	"math"
 	"strings"
+
+	"github.com/georgewfraser/calvinist/meta"
 )
 
 // sspace represents the space of possible plans that we're exploring.
@@ -21,7 +23,7 @@ type sspace struct {
 	// root is the top of the query we're currently optimizing.
 	root groupID
 	// stats stores what we know about each table.
-	stats Stats
+	stats meta.Stats
 	// withs tracks the groupID of every with-subquery.
 	withs map[string]groupID
 }
@@ -42,7 +44,7 @@ func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	g.id = groupID(len(ss.groups))
 	g.add(mexpr)
 	g.props = ss.logicalProps(mexpr)
-	g.lowerBound = ss.stats.computeLowerBoundCost(mexpr, g)
+	g.lowerBound = computeLowerBoundCost(ss.stats, mexpr, g)
 	g.upperBound = Cost(math.MaxFloat64)
 	ss.groups = append(ss.groups, &g)
 	mexpr.parent = g.id
@@ -178,10 +180,10 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 			return props
 		}
 		props.schema = makeSchema(op.Table.Parent.ColumnList...)
-		props.cardinality = ss.stats.cardinality(op.Table.Table)
+		props.cardinality = ss.stats.Cardinality(op.Table.Table)
 		props.columnUniqueCardinality = make(map[int64]int64)
 		for _, c := range props.schema {
-			props.columnUniqueCardinality[*c.ColumnId] = ss.stats.columnUniqueCardinality(c)
+			props.columnUniqueCardinality[*c.ColumnId] = ss.stats.ColumnUniqueCardinality(c)
 		}
 		return props
 	case LogicalFilter:
@@ -364,7 +366,7 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 	case TableFreeScan:
 		return Cost(0)
 	case SeqScan:
-		length := ss.stats.cardinality(op.Table.Table)
+		length := ss.stats.Cardinality(op.Table.Table)
 		blocks := max(1, length*tupleSize/blockSize)
 		total := Cost(blocks) * costReadBlock
 		return total
