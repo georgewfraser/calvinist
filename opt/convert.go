@@ -432,6 +432,7 @@ func goValue(e *zetasql.ValueProto) interface{} {
 	case *zetasql.ValueProto_BytesValue:
 		return node.BytesValue
 	case *zetasql.ValueProto_DateValue:
+		return time.Date(1970, 1, int(node.DateValue), 0, 0, 0, 0, time.UTC)
 	case *zetasql.ValueProto_EnumValue:
 		return node.EnumValue
 	case *zetasql.ValueProto_ArrayValue:
@@ -439,7 +440,7 @@ func goValue(e *zetasql.ValueProto) interface{} {
 	case *zetasql.ValueProto_ProtoValue:
 	case *zetasql.ValueProto_TimestampValue:
 		t := node.TimestampValue
-		return time.Unix(t.Seconds, int64(t.Nanos))
+		return time.Unix(t.Seconds, int64(t.Nanos)).UTC()
 	case *zetasql.ValueProto_DatetimeValue:
 	case *zetasql.ValueProto_TimeValue:
 	case *zetasql.ValueProto_GeographyValue:
@@ -450,7 +451,7 @@ func goValue(e *zetasql.ValueProto) interface{} {
 		// integer is written in little endian mode with the repeating most
 		// significant bytes suppressed. The most significant bit of the most
 		// significant byte in the written sequence of bytes represents the sign.
-		return big.NewFloat(0)
+		return big.NewFloat(1)
 	}
 	panic(e.Value)
 }
@@ -475,7 +476,10 @@ func (conv *converter) convertScalarFunctionCall(e *zetasql.ResolvedFunctionCall
 }
 
 func (conv *converter) convertCast(e *zetasql.ResolvedCastProto, outer *OperatorExpr) ScalarExpr {
-	return Cast{conv.convertExpr(e.Expr, outer), TypeOf(e.Parent.Type)}
+	value := conv.convertExpr(e.Expr, outer)
+	from := value.Type()
+	to := TypeOf(e.Parent.Type)
+	return Cast{value, from, to}
 }
 
 func (conv *converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto, outer *OperatorExpr) ScalarExpr {

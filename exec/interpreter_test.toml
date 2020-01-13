@@ -109,3 +109,347 @@ Expect = [1]
 [[Test]]
 Query = "select * from (select 1 as foo) foo, (select 2 as bar) bar where foo.foo + 1 = bar.bar"
 Expect = [1, 2]
+
+[[Test]]
+Query = "select cast(true as BOOL)"
+Expect = [true]
+
+[[Test]]
+Query = "select cast(true as INT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(true as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(true as UINT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(true as UINT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(true as STRING)"
+Expect = ["true"]
+
+[[Test]]
+Query = "select cast(cast(1 as INT32) as BOOL)"
+Expect = [true]
+
+[[Test]]
+Query = "select cast(cast(1 as INT32) as INT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as INT32) as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as INT32) as UINT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as INT32) as UINT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as INT32) as FLOAT)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as INT32) as DOUBLE)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as INT32) as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast(cast(1 as INT32) as NUMERIC)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as BOOL)"
+Expect = [true]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as INT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as UINT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as UINT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as FLOAT)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as DOUBLE)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as NUMERIC)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT32) as BOOL)"
+Expect = [true]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT32) as INT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT32) as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT32) as UINT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT32) as UINT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT32) as FLOAT)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT32) as DOUBLE)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT32) as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT32) as NUMERIC)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT64) as BOOL)"
+Expect = [true]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT64) as INT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT64) as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT64) as UINT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT64) as UINT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT64) as FLOAT)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT64) as DOUBLE)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT64) as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast(cast(1 as UINT64) as NUMERIC)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as NUMERIC) as INT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as NUMERIC) as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as NUMERIC) as UINT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as NUMERIC) as UINT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as NUMERIC) as FLOAT)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as NUMERIC) as DOUBLE)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as NUMERIC) as NUMERIC)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as NUMERIC) as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast(cast(1.0 as FLOAT) as INT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1.0 as FLOAT) as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1.0 as FLOAT) as UINT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1.0 as FLOAT) as UINT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1.0 as FLOAT) as FLOAT)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1.0 as FLOAT) as DOUBLE)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1.0 as FLOAT) as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast(cast(1.0 as FLOAT) as NUMERIC)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(1.0 as INT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(1.0 as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(1.0 as UINT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(1.0 as UINT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(1.0 as FLOAT)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(1.0 as DOUBLE)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(1.0 as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast(1.0 as NUMERIC)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast('1' as INT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast('1' as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast('1' as UINT32)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast('1' as UINT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast('1' as FLOAT)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast('1' as DOUBLE)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast('1' as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast('foo' as BYTES)"
+Expect = ["666f6f"]
+
+[[Test]]
+Query = "select cast('2020-01-01' as DATE)"
+Expect = [2019-12-31T00:00:00Z]
+
+[[Test]]
+Query = "select cast('2020-01-01T00:00:00Z' as TIMESTAMP)"
+Expect = [2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select cast('true' as BOOL)"
+Expect = [true]
+
+[[Test]]
+Query = "select cast('1' as NUMERIC)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast('foo' as BYTES) as BYTES)"
+Expect = ["666f6f"]
+
+[[Test]]
+Query = "select cast(cast('1' as BYTES) as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast(DATE '2020-01-01' as DATE)"
+Expect = [2019-12-31T00:00:00Z]
+
+[[Test]]
+Query = "select cast(DATE '2020-01-01' as TIMESTAMP)"
+Expect = [2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select cast(DATE '2020-01-01' as STRING)"
+Expect = ["2020-01-01"]
+
+[[Test]]
+Query = "select cast(TIMESTAMP '2020-01-01' as DATE)"
+Expect = [2019-12-31T00:00:00Z]
+
+[[Test]]
+Query = "select cast(TIMESTAMP '2020-01-01' as TIMESTAMP)"
+Expect = [2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select cast(TIMESTAMP '2020-01-01' as STRING)"
+Expect = ["2020-01-01 00:00:00+00"]

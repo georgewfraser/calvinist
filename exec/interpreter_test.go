@@ -2,9 +2,12 @@ package exec
 
 import (
 	"context"
+	"fmt"
+	"math/big"
 	"os"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/BurntSushi/toml"
 	"github.com/georgewfraser/calvinist/meta"
@@ -63,13 +66,10 @@ func TestInterpreter(t *testing.T) {
 			tuple = make([]interface{}, len(query.OutputColumnList))
 			for i, c := range query.OutputColumnList {
 				slot := Slot(*c.Column.ColumnId)
-				if frame.IsNull(slot) {
-					tuple[i] = "<nil>"
-				} else {
-					tuple[i] = frame.Get(slot)
-				}
+				tuple[i] = frame.Get(slot)
 			}
 		})
+		tuple = normalizeTypes(tuple)
 		if !reflect.DeepEqual(tt.Expect, tuple) {
 			t.Log(tt.Query)
 			t.Error(tuple)
@@ -84,4 +84,40 @@ func TestInterpreter(t *testing.T) {
 	encoder := toml.NewEncoder(out)
 	encoder.Indent = ""
 	encoder.Encode(actual)
+}
+
+func TestNormalizeTypes(t *testing.T) {
+	expect := []interface{}{int64(1), float64(1.0), time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), "666f6f"}
+	actual := []interface{}{uint32(1), big.NewFloat(1.0), time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), []byte("foo")}
+	actual = normalizeTypes(actual)
+	if !reflect.DeepEqual(expect, actual) {
+		t.Error("\n", expect, "\n", actual)
+	}
+}
+
+func normalizeTypes(tuple []interface{}) []interface{} {
+	for i, value := range tuple {
+		if value == nil {
+			tuple[i] = "<nil>"
+		}
+		switch value := value.(type) {
+		case uint32:
+			tuple[i] = int64(value)
+		case uint64:
+			tuple[i] = int64(value)
+		case int32:
+			tuple[i] = int64(value)
+		case int64:
+			tuple[i] = int64(value)
+		case float32:
+			tuple[i] = float64(value)
+		case float64:
+			tuple[i] = float64(value)
+		case *big.Float:
+			tuple[i], _ = value.Float64()
+		case []byte:
+			tuple[i] = fmt.Sprintf("%x", value)
+		}
+	}
+	return tuple
 }

@@ -14,7 +14,9 @@ import (
 )
 
 func DefaultAnalyzerOptions() *zetasql.AnalyzerOptionsProto {
+	defaultTimeZone := "UTC"
 	return &zetasql.AnalyzerOptionsProto{
+		DefaultTimezone: &defaultTimeZone,
 		LanguageOptions: &zetasql.LanguageOptionsProto{
 			EnabledLanguageFeatures: allFeatures(),
 		},

@@ -53,7 +53,7 @@ func (t Type) Reflect() reflect.Type {
 	case BYTES:
 		return reflect.TypeOf([]byte(""))
 	case DATE:
-		panic("TODO")
+		return reflect.TypeOf(time.Unix(0, 0))
 	case TIMESTAMP:
 		return reflect.TypeOf(time.Unix(0, 0))
 	case ENUM:

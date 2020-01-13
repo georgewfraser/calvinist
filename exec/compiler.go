@@ -213,7 +213,7 @@ func (comp *compiler) compileNode(e opt.ScalarExpr) Node {
 		}
 		return call
 	case opt.Cast:
-		return Cast{comp.compileNode(e.Value), e.Type}
+		return Cast{comp.compileNode(e.Value), e.From, e.To}
 	default:
 		panic(e)
 	}

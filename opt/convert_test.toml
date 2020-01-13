@@ -248,14 +248,14 @@ LogicalSetOperation Union All
 [[test]]
 query = 'select cast(customer_id as string) from customer'
 expect = '''
-LogicalProject (Cast customer.customer_id string):$query.$col1
+LogicalProject (Cast customer.customer_id STRING):$query.$col1
 	LogicalGet customer
 '''
 
 [[test]]
-query = 'select cast(0 as numeric) as bignum'
+query = 'select cast(1 as numeric) as bignum'
 expect = '''
-LogicalProject 0:$query.bignum
+LogicalProject 1:$query.bignum
 	LogicalGet
 '''
 
@@ -394,43 +394,43 @@ LogicalDML CreateDatabase foo
 [[test]]
 query = 'create table foo (id int64 primary key, attr string)'
 expect = '''
-LogicalDML CreateTable foo (id int64) (attr string) (PrimaryKey 0)
+LogicalDML CreateTable foo (id INT64) (attr STRING) (PrimaryKey 0)
 '''
 
 [[test]]
 query = 'create or replace table foo (id int64 primary key, attr string)'
 expect = '''
-LogicalDML CreateTable foo (id int64) (attr string) (PrimaryKey 0) OrReplace
+LogicalDML CreateTable foo (id INT64) (attr STRING) (PrimaryKey 0) OrReplace
 '''
 
 [[test]]
 query = 'create table foo (not_null int64 not null)'
 expect = '''
-LogicalDML CreateTable foo (not_null int64 NotNull)
+LogicalDML CreateTable foo (not_null INT64 NotNull)
 '''
 
 [[test]]
 query = 'create table foo (not_null int64 as (0))'
 expect = '''
-LogicalDML CreateTable foo (not_null int64 (Default 0))
+LogicalDML CreateTable foo (not_null INT64 (Default 0))
 '''
 
 [[test]]
 query = 'create table foo (foo_customer int64 references customer (person_id))'
 expect = '''
-LogicalDML CreateTable foo (foo_customer int64) (ForeignKey [0] customer [1]))
+LogicalDML CreateTable foo (foo_customer INT64) (ForeignKey [0] customer [1]))
 '''
 
 [[test]]
 query = 'create table foo (id int64, data string) partition by (id) cluster by (id)'
 expect = '''
-LogicalDML CreateTable foo (id int64) (data string) (PartitionBy 0) (ClusterBy 0)
+LogicalDML CreateTable foo (id INT64) (data STRING) (PartitionBy 0) (ClusterBy 0)
 '''
 
 [[test]]
 query = 'create table foo (person_id uint64 primary key, store_id uint64) as select person_id, store_id from customer'
 expect = '''
-LogicalDML CreateTable foo (person_id uint64) (store_id uint64) (PrimaryKey 0)
+LogicalDML CreateTable foo (person_id UINT64) (store_id UINT64) (PrimaryKey 0)
 	LogicalProject customer.person_id:foo.person_id customer.store_id:foo.store_id
 		LogicalGet customer
 '''
@@ -456,13 +456,13 @@ LogicalDML CreateIndex first_name_index (first_name) Unique
 [[test]]
 query = 'alter table customer add column foo string'
 expect = '''
-LogicalDML AlterTable customer (AddColumn foo string)
+LogicalDML AlterTable customer (AddColumn foo STRING)
 '''
 
 [[test]]
 query = 'alter table if exists customer add column foo string'
 expect = '''
-LogicalDML AlterTable customer IfExists (AddColumn foo string)
+LogicalDML AlterTable customer IfExists (AddColumn foo STRING)
 '''
 
 [[test]]
@@ -488,3 +488,4 @@ query = 'drop table person'
 expect = '''
 LogicalDML Drop person
 '''
+

@@ -728,7 +728,7 @@ func inline(e ScalarExpr, subst map[int64]ScalarExpr) ScalarExpr {
 		}
 		return Call{e.Fn, args, e.Types, e.Returns}
 	case Cast:
-		return Cast{inline(e.Value, subst), e.Type}
+		return Cast{inline(e.Value, subst), e.From, e.To}
 	default:
 		panic(e)
 	}

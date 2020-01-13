@@ -1,7 +1,7 @@
 package exec
 
 import (
-	"math/big"
+	"strconv"
 	"time"
 
 	"github.com/georgewfraser/calvinist/opt"
@@ -33,8 +33,8 @@ type (
 	}
 
 	Cast struct {
-		Value Node
-		Type  opt.Type
+		Value    Node
+		From, To opt.Type
 	}
 )
 
@@ -46,40 +46,66 @@ func (node Get) Execute(frame Frame) interface{} {
 	return frame.Get(node.Slot)
 }
 
-func (node Cast) Execute(frame Frame) interface{} {
-	value := node.Value.Execute(frame)
-	switch node.Type {
-	case opt.INT32:
-		return value.(int32)
-	case opt.INT64:
-		return value.(int64)
-	case opt.UINT32:
-		return value.(uint32)
-	case opt.UINT64:
-		return value.(uint64)
-	case opt.BOOL:
-		return value.(bool)
-	case opt.FLOAT:
-		return value.(float32)
-	case opt.DOUBLE:
-		return value.(float64)
-	case opt.STRING:
-		return value.(string)
-	case opt.BYTES:
-		return value.([]byte)
-	case opt.DATE:
-	case opt.TIMESTAMP:
-		return value.(time.Time)
-	case opt.ENUM:
-		return value.(int)
-	case opt.ARRAY:
-	case opt.STRUCT:
-	case opt.PROTO:
-	case opt.TIME:
-	case opt.DATETIME:
-	case opt.GEOGRAPHY:
-	case opt.NUMERIC:
-		return value.(big.Float)
+func (node Call) FN_IS_NULL(frame Frame) interface{} {
+	input := node.Args[0].Execute(frame)
+	return input == nil
+}
+
+func parseInt(s string) int64 {
+	i, err := strconv.ParseInt(s, 10, 0)
+	if err != nil {
+		panic(err)
 	}
-	panic(node.Type)
+	return i
+}
+
+func parseUint(s string) uint64 {
+	i, err := strconv.ParseUint(s, 10, 0)
+	if err != nil {
+		panic(err)
+	}
+	return i
+}
+
+func parseFloat(s string) float64 {
+	i, err := strconv.ParseFloat(s, 0)
+	if err != nil {
+		panic(err)
+	}
+	return i
+}
+
+func parseBool(s string) bool {
+	i, err := strconv.ParseBool(s)
+	if err != nil {
+		panic(err)
+	}
+	return i
+}
+
+func boolToInt(b bool) int32 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func dateToTime(d time.Time) time.Time {
+	return d
+}
+
+func timeToDate(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+func parseTime(s string) time.Time {
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		panic(err)
+	}
+	return t.UTC()
+}
+
+func formatTime(t time.Time) string {
+	return t.Format(time.RFC3339)
 }
