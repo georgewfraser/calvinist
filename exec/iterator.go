@@ -16,6 +16,8 @@ type Iterator interface {
 type Frame interface {
 	Get(Slot) interface{}
 	Set(Slot, interface{})
+	IsNull(Slot) bool
+	SetNull(Slot)
 }
 
 type Store interface {

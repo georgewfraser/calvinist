@@ -105,6 +105,9 @@ var unaryFunctions = []operator{
 const unaryTemplate = `
 func (node Call) {{.Function}}(frame Frame) interface{} {
 	input := node.Args[0].Execute(frame)
+	if input == nil {
+		return nil
+	}
 	switch node.Types[0] {
 	{{range $index, $type := .Types}}
 	case opt.{{$type}}: 
@@ -113,6 +116,12 @@ func (node Call) {{.Function}}(frame Frame) interface{} {
 	default:
 		panic(node.Types[0])
 	}
+}`
+
+const isNullTemplate = `
+func (node Call) FN_IS_NULL(frame Frame) interface{} {
+	input := node.Args[0].Execute(frame)
+	return input == nil
 }`
 
 var binaryFunctions = []operator{
@@ -138,6 +147,9 @@ var binaryFunctions = []operator{
 const binaryTemplate = `
 func (node Call) {{.Function}}(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 	{{range $index, $type := .Types}}
 	case opt.{{$type}}: 
@@ -151,6 +163,9 @@ func (node Call) {{.Function}}(frame Frame) interface{} {
 const betweenTemplate = `
 func (node Call) {{.Function}}(frame Frame) interface{} {
 	test, lower, upper := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if test == nil || lower == nil || upper == nil {
+		return nil
+	}
 	switch node.Types[0] {
 	{{range $index, $type := .Types}}
 	case opt.{{$type}}: 
@@ -192,6 +207,8 @@ func writeUnaryOperators(out *os.File) {
 		unaryTemplate := template.Must(template.New("unary").Parse(unaryTemplate))
 		unaryTemplate.Execute(out, unaryData)
 	}
+	out.WriteString("\n")
+	out.WriteString(isNullTemplate)
 }
 
 func writeBinaryOperators(out *os.File) {
@@ -224,6 +241,7 @@ func writeCall(out *os.File) {
 		callData.Functions = append(callData.Functions, function{op.Function})
 	}
 	callData.Functions = append(callData.Functions, function{opt.FN_BETWEEN})
+	callData.Functions = append(callData.Functions, function{opt.FN_IS_NULL})
 	callTemplate := template.Must(template.New("call").Parse(callTemplate))
 	callTemplate.Execute(out, callData)
 }

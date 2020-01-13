@@ -21,6 +21,12 @@ func (frame MockFrame) Get(i Slot) interface{} {
 func (frame MockFrame) Set(i Slot, v interface{}) {
 	frame[i] = v
 }
+func (frame MockFrame) IsNull(i Slot) bool {
+	return frame[i] == nil
+}
+func (frame MockFrame) SetNull(i Slot) {
+	frame[i] = nil
+}
 
 type MockStore []struct{ key, value []byte }
 
@@ -56,7 +62,12 @@ func TestInterpreter(t *testing.T) {
 		interpreter.Execute(frame, store, func(frame Frame) {
 			tuple = make([]interface{}, len(query.OutputColumnList))
 			for i, c := range query.OutputColumnList {
-				tuple[i] = frame.Get(Slot(*c.Column.ColumnId))
+				slot := Slot(*c.Column.ColumnId)
+				if frame.IsNull(slot) {
+					tuple[i] = "<nil>"
+				} else {
+					tuple[i] = frame.Get(slot)
+				}
 			}
 		})
 		if !reflect.DeepEqual(tt.Expect, tuple) {

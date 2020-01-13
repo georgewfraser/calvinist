@@ -5,6 +5,9 @@ import "github.com/georgewfraser/calvinist/opt"
 
 func (node Call) FN_NOT(frame Frame) interface{} {
 	input := node.Args[0].Execute(frame)
+	if input == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.BOOL:
@@ -17,6 +20,9 @@ func (node Call) FN_NOT(frame Frame) interface{} {
 
 func (node Call) FN_UNARY_MINUS(frame Frame) interface{} {
 	input := node.Args[0].Execute(frame)
+	if input == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -42,8 +48,16 @@ func (node Call) FN_UNARY_MINUS(frame Frame) interface{} {
 	}
 }
 
+func (node Call) FN_IS_NULL(frame Frame) interface{} {
+	input := node.Args[0].Execute(frame)
+	return input == nil
+}
+
 func (node Call) FN_MULTIPLY(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -71,6 +85,9 @@ func (node Call) FN_MULTIPLY(frame Frame) interface{} {
 
 func (node Call) FN_DIVIDE(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -98,6 +115,9 @@ func (node Call) FN_DIVIDE(frame Frame) interface{} {
 
 func (node Call) FN_ADD(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -125,6 +145,9 @@ func (node Call) FN_ADD(frame Frame) interface{} {
 
 func (node Call) FN_SUBTRACT(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -152,6 +175,9 @@ func (node Call) FN_SUBTRACT(frame Frame) interface{} {
 
 func (node Call) FN_BITWISE_LEFT_SHIFT(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -173,6 +199,9 @@ func (node Call) FN_BITWISE_LEFT_SHIFT(frame Frame) interface{} {
 
 func (node Call) FN_BITWISE_RIGHT_SHIFT(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -194,6 +223,9 @@ func (node Call) FN_BITWISE_RIGHT_SHIFT(frame Frame) interface{} {
 
 func (node Call) FN_BITWISE_AND(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -215,6 +247,9 @@ func (node Call) FN_BITWISE_AND(frame Frame) interface{} {
 
 func (node Call) FN_BITWISE_XOR(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -236,6 +271,9 @@ func (node Call) FN_BITWISE_XOR(frame Frame) interface{} {
 
 func (node Call) FN_BITWISE_OR(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -257,6 +295,9 @@ func (node Call) FN_BITWISE_OR(frame Frame) interface{} {
 
 func (node Call) FN_EQUAL(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -293,6 +334,9 @@ func (node Call) FN_EQUAL(frame Frame) interface{} {
 
 func (node Call) FN_LESS(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -326,6 +370,9 @@ func (node Call) FN_LESS(frame Frame) interface{} {
 
 func (node Call) FN_GREATER(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -359,6 +406,9 @@ func (node Call) FN_GREATER(frame Frame) interface{} {
 
 func (node Call) FN_LESS_OR_EQUAL(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -392,6 +442,9 @@ func (node Call) FN_LESS_OR_EQUAL(frame Frame) interface{} {
 
 func (node Call) FN_GREATER_OR_EQUAL(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -425,6 +478,9 @@ func (node Call) FN_GREATER_OR_EQUAL(frame Frame) interface{} {
 
 func (node Call) FN_NOT_EQUAL(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -458,6 +514,9 @@ func (node Call) FN_NOT_EQUAL(frame Frame) interface{} {
 
 func (node Call) FN_AND(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.BOOL:
@@ -470,6 +529,9 @@ func (node Call) FN_AND(frame Frame) interface{} {
 
 func (node Call) FN_OR(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if left == nil || right == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.BOOL:
@@ -482,6 +544,9 @@ func (node Call) FN_OR(frame Frame) interface{} {
 
 func (node Call) FN_BETWEEN(frame Frame) interface{} {
 	test, lower, upper := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if test == nil || lower == nil || upper == nil {
+		return nil
+	}
 	switch node.Types[0] {
 
 	case opt.INT32:
@@ -575,6 +640,9 @@ func (node Call) Execute(frame Frame) interface{} {
 
 	case opt.FN_BETWEEN:
 		return node.FN_BETWEEN(frame)
+
+	case opt.FN_IS_NULL:
+		return node.FN_IS_NULL(frame)
 
 	default:
 		panic(node.Fn)

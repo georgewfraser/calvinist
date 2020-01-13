@@ -95,6 +95,14 @@ Query = "select -1"
 Expect = [-1]
 
 [[Test]]
+Query = "select cast(null as int64) + 1"
+Expect = ["<nil>"]
+
+[[Test]]
+Query = "select 1 is null"
+Expect = [false]
+
+[[Test]]
 Query = "select 1 as foo"
 Expect = [1]
 
