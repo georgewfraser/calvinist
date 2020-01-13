@@ -75,6 +75,26 @@ Query = "select 11 between 1 and 10"
 Expect = [false]
 
 [[Test]]
+Query = "select true and false"
+Expect = [false]
+
+[[Test]]
+Query = "select true and true"
+Expect = [true]
+
+[[Test]]
+Query = "select true or false"
+Expect = [true]
+
+[[Test]]
+Query = "select not true"
+Expect = [false]
+
+[[Test]]
+Query = "select -1"
+Expect = [-1]
+
+[[Test]]
 Query = "select 1 as foo"
 Expect = [1]
 

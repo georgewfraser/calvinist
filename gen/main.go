@@ -13,6 +13,28 @@ package exec
 import "github.com/georgewfraser/calvinist/opt"
 `
 
+var allTypes = []opt.Type{
+	opt.INT32,
+	opt.INT64,
+	opt.UINT32,
+	opt.UINT64,
+	opt.BOOL,
+	opt.FLOAT,
+	opt.DOUBLE,
+	opt.STRING,
+	// opt.BYTES,
+	// opt.DATE,
+	// opt.TIMESTAMP,
+	opt.ENUM,
+	// opt.ARRAY,
+	// opt.STRUCT,
+	// opt.PROTO,
+	// opt.TIME,
+	// opt.DATETIME,
+	// opt.GEOGRAPHY,
+	// opt.NUMERIC,
+}
+
 var numericTypes = []opt.Type{
 	opt.INT32,
 	opt.INT64,
@@ -65,11 +87,33 @@ var comparableTypes = []opt.Type{
 	// opt.NUMERIC,
 }
 
+var booleanOnly = []opt.Type{
+	opt.BOOL,
+}
+
 type operator struct {
 	Function opt.Function
 	Operator string
 	Types    []opt.Type
 }
+
+var unaryFunctions = []operator{
+	{opt.FN_NOT, "!", booleanOnly},
+	{opt.FN_UNARY_MINUS, "-", numericTypes},
+}
+
+const unaryTemplate = `
+func (node Call) {{.Function}}(frame Frame) interface{} {
+	input := node.Args[0].Execute(frame)
+	switch node.Types[0] {
+	{{range $index, $type := .Types}}
+	case opt.{{$type}}: 
+		return {{$.Operator}} input.({{$type.Name}})
+	{{end}} 
+	default:
+		panic(node.Types[0])
+	}
+}`
 
 var binaryFunctions = []operator{
 	{opt.FN_MULTIPLY, "*", numericTypes},
@@ -87,6 +131,8 @@ var binaryFunctions = []operator{
 	{opt.FN_LESS_OR_EQUAL, "<=", comparableTypes},
 	{opt.FN_GREATER_OR_EQUAL, ">=", comparableTypes},
 	{opt.FN_NOT_EQUAL, "!=", comparableTypes},
+	{opt.FN_AND, "&&", booleanOnly},
+	{opt.FN_OR, "||", booleanOnly},
 }
 
 const binaryTemplate = `
@@ -134,9 +180,18 @@ func main() {
 	}
 	defer out.Close()
 	out.WriteString(header)
+	writeUnaryOperators(out)
 	writeBinaryOperators(out)
 	writeBetween(out)
 	writeCall(out)
+}
+
+func writeUnaryOperators(out *os.File) {
+	for _, unaryData := range unaryFunctions {
+		out.WriteString("\n")
+		unaryTemplate := template.Must(template.New("unary").Parse(unaryTemplate))
+		unaryTemplate.Execute(out, unaryData)
+	}
 }
 
 func writeBinaryOperators(out *os.File) {
@@ -161,6 +216,9 @@ func writeCall(out *os.File) {
 	}
 	var callData struct {
 		Functions []function
+	}
+	for _, op := range unaryFunctions {
+		callData.Functions = append(callData.Functions, function{op.Function})
 	}
 	for _, op := range binaryFunctions {
 		callData.Functions = append(callData.Functions, function{op.Function})

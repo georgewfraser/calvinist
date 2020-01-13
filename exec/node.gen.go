@@ -3,6 +3,45 @@ package exec
 
 import "github.com/georgewfraser/calvinist/opt"
 
+func (node Call) FN_NOT(frame Frame) interface{} {
+	input := node.Args[0].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.BOOL:
+		return !input.(bool)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_UNARY_MINUS(frame Frame) interface{} {
+	input := node.Args[0].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.INT32:
+		return -input.(int32)
+
+	case opt.INT64:
+		return -input.(int64)
+
+	case opt.UINT32:
+		return -input.(uint32)
+
+	case opt.UINT64:
+		return -input.(uint64)
+
+	case opt.FLOAT:
+		return -input.(float32)
+
+	case opt.DOUBLE:
+		return -input.(float64)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
 func (node Call) FN_MULTIPLY(frame Frame) interface{} {
 	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
 	switch node.Types[0] {
@@ -417,6 +456,30 @@ func (node Call) FN_NOT_EQUAL(frame Frame) interface{} {
 	}
 }
 
+func (node Call) FN_AND(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.BOOL:
+		return left.(bool) && right.(bool)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_OR(frame Frame) interface{} {
+	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	switch node.Types[0] {
+
+	case opt.BOOL:
+		return left.(bool) || right.(bool)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
 func (node Call) FN_BETWEEN(frame Frame) interface{} {
 	test, lower, upper := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
 	switch node.Types[0] {
@@ -452,6 +515,12 @@ func (node Call) FN_BETWEEN(frame Frame) interface{} {
 
 func (node Call) Execute(frame Frame) interface{} {
 	switch node.Fn {
+
+	case opt.FN_NOT:
+		return node.FN_NOT(frame)
+
+	case opt.FN_UNARY_MINUS:
+		return node.FN_UNARY_MINUS(frame)
 
 	case opt.FN_MULTIPLY:
 		return node.FN_MULTIPLY(frame)
@@ -497,6 +566,12 @@ func (node Call) Execute(frame Frame) interface{} {
 
 	case opt.FN_NOT_EQUAL:
 		return node.FN_NOT_EQUAL(frame)
+
+	case opt.FN_AND:
+		return node.FN_AND(frame)
+
+	case opt.FN_OR:
+		return node.FN_OR(frame)
 
 	case opt.FN_BETWEEN:
 		return node.FN_BETWEEN(frame)
