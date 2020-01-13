@@ -51,7 +51,9 @@ func TestInterpreter(t *testing.T) {
 		req.SimpleCatalog = schema
 		resp, err := sql.Analyze(context.Background(), &req)
 		if err != nil {
-			panic(err)
+			t.Log(tt.Query)
+			t.Error(err)
+			continue
 		}
 		statement := resp.GetResolvedStatement()
 		query := statement.Node.(*zetasql.AnyResolvedStatementProto_ResolvedQueryStmtNode).ResolvedQueryStmtNode
@@ -88,7 +90,7 @@ func TestInterpreter(t *testing.T) {
 
 func TestNormalizeTypes(t *testing.T) {
 	expect := []interface{}{int64(1), float64(1.0), time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), "666f6f"}
-	actual := []interface{}{uint32(1), big.NewFloat(1.0), time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), []byte("foo")}
+	actual := []interface{}{uint32(1), 1.0, time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), []byte("foo")}
 	actual = normalizeTypes(actual)
 	if !reflect.DeepEqual(expect, actual) {
 		t.Error("\n", expect, "\n", actual)
@@ -113,8 +115,8 @@ func normalizeTypes(tuple []interface{}) []interface{} {
 			tuple[i] = float64(value)
 		case float64:
 			tuple[i] = float64(value)
-		case *big.Float:
-			tuple[i], _ = value.Float64()
+		case *big.Int:
+			tuple[i] = float64(value.Int64()) / 1e9
 		case []byte:
 			tuple[i] = fmt.Sprintf("%x", value)
 		}

@@ -99,6 +99,7 @@ func timeToDate(t time.Time) time.Time {
 }
 
 func parseTime(s string) time.Time {
+	// TODO make this match the C++ reference implementation
 	t, err := time.Parse(time.RFC3339, s)
 	if err != nil {
 		panic(err)
@@ -107,5 +108,6 @@ func parseTime(s string) time.Time {
 }
 
 func formatTime(t time.Time) string {
+	// TODO make this match the C++ reference implementation
 	return t.Format(time.RFC3339)
 }

@@ -445,15 +445,29 @@ func goValue(e *zetasql.ValueProto) interface{} {
 	case *zetasql.ValueProto_TimeValue:
 	case *zetasql.ValueProto_GeographyValue:
 	case *zetasql.ValueProto_NumericValue:
-		// TODO actually decode the value
-		// NUMERIC values are written as integers in two's complement form. The
-		// original numeric value is scaled by 10^9 to get the integer. The scaled
-		// integer is written in little endian mode with the repeating most
-		// significant bytes suppressed. The most significant bit of the most
-		// significant byte in the written sequence of bytes represents the sign.
-		return big.NewFloat(1)
+		return decodeDecimal(node.NumericValue)
 	}
 	panic(e.Value)
+}
+
+// NUMERIC values are written as integers in two's complement form. The
+// original numeric value is scaled by 10^9 to get the integer. The scaled
+// integer is written in little endian mode with the repeating most
+// significant bytes suppressed. The most significant bit of the most
+// significant byte in the written sequence of bytes represents the sign.
+func decodeDecimal(bigEndian []byte) *big.Int {
+	littleEndian := make([]byte, len(bigEndian))
+	for i, b := range bigEndian {
+		littleEndian[len(littleEndian)-1-i] = b
+	}
+	n := new(big.Int).SetBytes(littleEndian)
+	if (littleEndian[0] & 0b10000000) != 0 {
+		twoPowN := make([]byte, len(bigEndian)+1)
+		twoPowN[0] = 0b00000001
+		n.Sub(new(big.Int).SetBytes(twoPowN), n)
+		n.Neg(n)
+	}
+	return n
 }
 
 func (conv *converter) convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBaseProto, outer *OperatorExpr) ScalarExpr {

@@ -279,35 +279,35 @@ Query = "select cast(cast(1 as UINT64) as NUMERIC)"
 Expect = [1.0]
 
 [[Test]]
-Query = "select cast(cast(1 as NUMERIC) as INT32)"
+Query = "select cast(NUMERIC '1.0' as INT32)"
 Expect = [1]
 
 [[Test]]
-Query = "select cast(cast(1 as NUMERIC) as INT64)"
+Query = "select cast(NUMERIC '1.0' as INT64)"
 Expect = [1]
 
 [[Test]]
-Query = "select cast(cast(1 as NUMERIC) as UINT32)"
+Query = "select cast(NUMERIC '1.0' as UINT32)"
 Expect = [1]
 
 [[Test]]
-Query = "select cast(cast(1 as NUMERIC) as UINT64)"
+Query = "select cast(NUMERIC '1.0' as UINT64)"
 Expect = [1]
 
 [[Test]]
-Query = "select cast(cast(1 as NUMERIC) as FLOAT)"
+Query = "select cast(NUMERIC '1.0' as FLOAT)"
 Expect = [1.0]
 
 [[Test]]
-Query = "select cast(cast(1 as NUMERIC) as DOUBLE)"
+Query = "select cast(NUMERIC '1.0' as DOUBLE)"
 Expect = [1.0]
 
 [[Test]]
-Query = "select cast(cast(1 as NUMERIC) as NUMERIC)"
+Query = "select cast(NUMERIC '1.0' as NUMERIC)"
 Expect = [1.0]
 
 [[Test]]
-Query = "select cast(cast(1 as NUMERIC) as STRING)"
+Query = "select cast(NUMERIC '1.0' as STRING)"
 Expect = ["1"]
 
 [[Test]]

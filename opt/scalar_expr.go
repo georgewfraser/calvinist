@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"hash"
+	"math/big"
 	"reflect"
 	"strings"
 
@@ -141,7 +142,17 @@ func (e Cast) equal(that ScalarExpr) bool {
 	return false
 }
 
-func (e Literal) String() string { return fmt.Sprintf("%#v", e.Value) }
+func (e Literal) String() string {
+	switch e.AsType {
+	case NUMERIC:
+		i := e.Value.(*big.Int)
+		f := new(big.Float).SetInt(i)
+		f.Quo(f, big.NewFloat(1e9))
+		return f.String()
+	default:
+		return fmt.Sprintf("%#v", e.Value)
+	}
+}
 func (e Column) String() string {
 	if verboseTables {
 		return fmt.Sprintf("%s.%s~%d", *e.Column.TableName, *e.Column.Name, *e.Column.ColumnId)

@@ -71,7 +71,7 @@ func (t Type) Reflect() reflect.Type {
 	case GEOGRAPHY:
 		panic("TODO")
 	case NUMERIC:
-		return reflect.TypeOf(big.NewFloat(0))
+		return reflect.TypeOf(new(big.Int))
 	default:
 		panic(t)
 	}

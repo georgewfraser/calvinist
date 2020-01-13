@@ -489,3 +489,38 @@ expect = '''
 LogicalDML Drop person
 '''
 
+[[test]]
+query = 'select cast(0 as numeric)'
+expect = '''
+LogicalProject 0:$query.$col1
+	LogicalGet
+'''
+
+[[test]]
+query = 'select cast(-1 as numeric)'
+expect = '''
+LogicalProject -1:$query.$col1
+	LogicalGet
+'''
+
+[[test]]
+query = 'select cast(1 as numeric)'
+expect = '''
+LogicalProject 1:$query.$col1
+	LogicalGet
+'''
+
+[[test]]
+query = 'select cast(99999999999999999999999999999.999999999 as numeric)'
+expect = '''
+LogicalProject 1e+29:$query.$col1
+	LogicalGet
+'''
+
+[[test]]
+query = 'select cast(-99999999999999999999999999999.999999999 as numeric)'
+expect = '''
+LogicalProject -1e+29:$query.$col1
+	LogicalGet
+'''
+
