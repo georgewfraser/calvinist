@@ -7,6 +7,9 @@ import (
 	"github.com/georgewfraser/calvinist/opt"
 )
 
+//go:generate go run ../gen
+//go:generate go fmt node.gen.go
+
 type Slot int
 
 type Node interface {
@@ -46,23 +49,9 @@ func (node Get) Execute(frame Frame) interface{} {
 func (node Call) Execute(frame Frame) interface{} {
 	switch node.Fn {
 	case opt.FN_ADD:
-		switch node.Returns {
-		case opt.INT32:
-			return node.Args[0].Execute(frame).(int32) + node.Args[1].Execute(frame).(int32)
-		case opt.INT64:
-			return node.Args[0].Execute(frame).(int64) + node.Args[1].Execute(frame).(int64)
-		default:
-			panic(node.Returns)
-		}
+		return FN_ADD(node, frame)
 	case opt.FN_EQUAL:
-		switch node.Types[0] {
-		case opt.INT32:
-			return node.Args[0].Execute(frame).(int32) == node.Args[1].Execute(frame).(int32)
-		case opt.INT64:
-			return node.Args[0].Execute(frame).(int64) == node.Args[1].Execute(frame).(int64)
-		default:
-			panic(node.Types[0])
-		}
+		return FN_EQUAL(node, frame)
 	default:
 		panic(node.Fn)
 	}

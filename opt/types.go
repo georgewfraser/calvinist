@@ -78,6 +78,51 @@ func (t Type) Reflect() reflect.Type {
 }
 
 func (t Type) String() string {
+	switch t {
+	case INT32:
+		return "INT32"
+	case INT64:
+		return "INT64"
+	case UINT32:
+		return "UINT32"
+	case UINT64:
+		return "UINT64"
+	case BOOL:
+		return "BOOL"
+	case FLOAT:
+		return "FLOAT"
+	case DOUBLE:
+		return "DOUBLE"
+	case STRING:
+		return "STRING"
+	case BYTES:
+		return "BYTES"
+	case DATE:
+		return "DATE"
+	case TIMESTAMP:
+		return "TIMESTAMP"
+	case ENUM:
+		return "ENUM"
+	case ARRAY:
+		return "ARRAY"
+	case STRUCT:
+		return "STRUCT"
+	case PROTO:
+		return "PROTO"
+	case TIME:
+		return "TIME"
+	case DATETIME:
+		return "DATETIME"
+	case GEOGRAPHY:
+		return "GEOGRAPHY"
+	case NUMERIC:
+		return "NUMERIC"
+	default:
+		panic(int(t))
+	}
+}
+
+func (t Type) Name() string {
 	return t.Reflect().String()
 }
 
