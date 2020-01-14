@@ -3,6 +3,7 @@ package exec
 
 import (
 	"fmt"
+	"math/big"
 	"time"
 
 	"github.com/georgewfraser/calvinist/opt"
@@ -16,7 +17,8 @@ func (node Call) FN_NOT(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.BOOL:
-		return !input.(bool)
+		input := input.(bool)
+		return !input
 
 	default:
 		panic(node.Types[0])
@@ -31,22 +33,32 @@ func (node Call) FN_UNARY_MINUS(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return -input.(int32)
+		input := input.(int32)
+		return -input
 
 	case opt.INT64:
-		return -input.(int64)
+		input := input.(int64)
+		return -input
 
 	case opt.UINT32:
-		return -input.(uint32)
+		input := input.(uint32)
+		return -input
 
 	case opt.UINT64:
-		return -input.(uint64)
+		input := input.(uint64)
+		return -input
 
 	case opt.FLOAT:
-		return -input.(float32)
+		input := input.(float32)
+		return -input
 
 	case opt.DOUBLE:
-		return -input.(float64)
+		input := input.(float64)
+		return -input
+
+	case opt.NUMERIC:
+		input := input.(*big.Int)
+		return FN_UNARY_MINUS_NUMERIC(input)
 
 	default:
 		panic(node.Types[0])
@@ -61,22 +73,32 @@ func (node Call) FN_MULTIPLY(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) * right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left * right
 
 	case opt.INT64:
-		return left.(int64) * right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left * right
 
 	case opt.UINT32:
-		return left.(uint32) * right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left * right
 
 	case opt.UINT64:
-		return left.(uint64) * right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left * right
 
 	case opt.FLOAT:
-		return left.(float32) * right.(float32)
+		left, right := left.(float32), right.(float32)
+		return left * right
 
 	case opt.DOUBLE:
-		return left.(float64) * right.(float64)
+		left, right := left.(float64), right.(float64)
+		return left * right
+
+	case opt.NUMERIC:
+		left, right := left.(*big.Int), right.(*big.Int)
+		return FN_MULTIPLY_NUMERIC(left, right)
 
 	default:
 		panic(node.Types[0])
@@ -91,22 +113,32 @@ func (node Call) FN_DIVIDE(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) / right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left / right
 
 	case opt.INT64:
-		return left.(int64) / right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left / right
 
 	case opt.UINT32:
-		return left.(uint32) / right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left / right
 
 	case opt.UINT64:
-		return left.(uint64) / right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left / right
 
 	case opt.FLOAT:
-		return left.(float32) / right.(float32)
+		left, right := left.(float32), right.(float32)
+		return left / right
 
 	case opt.DOUBLE:
-		return left.(float64) / right.(float64)
+		left, right := left.(float64), right.(float64)
+		return left / right
+
+	case opt.NUMERIC:
+		left, right := left.(*big.Int), right.(*big.Int)
+		return FN_DIVIDE_NUMERIC(left, right)
 
 	default:
 		panic(node.Types[0])
@@ -121,22 +153,32 @@ func (node Call) FN_ADD(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) + right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left + right
 
 	case opt.INT64:
-		return left.(int64) + right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left + right
 
 	case opt.UINT32:
-		return left.(uint32) + right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left + right
 
 	case opt.UINT64:
-		return left.(uint64) + right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left + right
 
 	case opt.FLOAT:
-		return left.(float32) + right.(float32)
+		left, right := left.(float32), right.(float32)
+		return left + right
 
 	case opt.DOUBLE:
-		return left.(float64) + right.(float64)
+		left, right := left.(float64), right.(float64)
+		return left + right
+
+	case opt.NUMERIC:
+		left, right := left.(*big.Int), right.(*big.Int)
+		return FN_ADD_NUMERIC(left, right)
 
 	default:
 		panic(node.Types[0])
@@ -151,22 +193,32 @@ func (node Call) FN_SUBTRACT(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) - right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left - right
 
 	case opt.INT64:
-		return left.(int64) - right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left - right
 
 	case opt.UINT32:
-		return left.(uint32) - right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left - right
 
 	case opt.UINT64:
-		return left.(uint64) - right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left - right
 
 	case opt.FLOAT:
-		return left.(float32) - right.(float32)
+		left, right := left.(float32), right.(float32)
+		return left - right
 
 	case opt.DOUBLE:
-		return left.(float64) - right.(float64)
+		left, right := left.(float64), right.(float64)
+		return left - right
+
+	case opt.NUMERIC:
+		left, right := left.(*big.Int), right.(*big.Int)
+		return FN_SUBTRACT_NUMERIC(left, right)
 
 	default:
 		panic(node.Types[0])
@@ -181,16 +233,20 @@ func (node Call) FN_BITWISE_LEFT_SHIFT(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) << right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left << right
 
 	case opt.INT64:
-		return left.(int64) << right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left << right
 
 	case opt.UINT32:
-		return left.(uint32) << right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left << right
 
 	case opt.UINT64:
-		return left.(uint64) << right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left << right
 
 	default:
 		panic(node.Types[0])
@@ -205,16 +261,20 @@ func (node Call) FN_BITWISE_RIGHT_SHIFT(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) >> right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left >> right
 
 	case opt.INT64:
-		return left.(int64) >> right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left >> right
 
 	case opt.UINT32:
-		return left.(uint32) >> right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left >> right
 
 	case opt.UINT64:
-		return left.(uint64) >> right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left >> right
 
 	default:
 		panic(node.Types[0])
@@ -229,16 +289,20 @@ func (node Call) FN_BITWISE_AND(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) & right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left & right
 
 	case opt.INT64:
-		return left.(int64) & right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left & right
 
 	case opt.UINT32:
-		return left.(uint32) & right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left & right
 
 	case opt.UINT64:
-		return left.(uint64) & right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left & right
 
 	default:
 		panic(node.Types[0])
@@ -253,16 +317,20 @@ func (node Call) FN_BITWISE_XOR(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) ^ right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left ^ right
 
 	case opt.INT64:
-		return left.(int64) ^ right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left ^ right
 
 	case opt.UINT32:
-		return left.(uint32) ^ right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left ^ right
 
 	case opt.UINT64:
-		return left.(uint64) ^ right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left ^ right
 
 	default:
 		panic(node.Types[0])
@@ -277,16 +345,20 @@ func (node Call) FN_BITWISE_OR(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) | right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left | right
 
 	case opt.INT64:
-		return left.(int64) | right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left | right
 
 	case opt.UINT32:
-		return left.(uint32) | right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left | right
 
 	case opt.UINT64:
-		return left.(uint64) | right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left | right
 
 	default:
 		panic(node.Types[0])
@@ -301,31 +373,40 @@ func (node Call) FN_EQUAL(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) == right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left == right
 
 	case opt.INT64:
-		return left.(int64) == right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left == right
 
 	case opt.UINT32:
-		return left.(uint32) == right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left == right
 
 	case opt.UINT64:
-		return left.(uint64) == right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left == right
 
 	case opt.BOOL:
-		return left.(bool) == right.(bool)
+		left, right := left.(bool), right.(bool)
+		return left == right
 
 	case opt.FLOAT:
-		return left.(float32) == right.(float32)
+		left, right := left.(float32), right.(float32)
+		return left == right
 
 	case opt.DOUBLE:
-		return left.(float64) == right.(float64)
+		left, right := left.(float64), right.(float64)
+		return left == right
 
 	case opt.STRING:
-		return left.(string) == right.(string)
+		left, right := left.(string), right.(string)
+		return left == right
 
 	case opt.ENUM:
-		return left.(int32) == right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left == right
 
 	default:
 		panic(node.Types[0])
@@ -340,28 +421,36 @@ func (node Call) FN_LESS(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) < right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left < right
 
 	case opt.INT64:
-		return left.(int64) < right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left < right
 
 	case opt.UINT32:
-		return left.(uint32) < right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left < right
 
 	case opt.UINT64:
-		return left.(uint64) < right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left < right
 
 	case opt.FLOAT:
-		return left.(float32) < right.(float32)
+		left, right := left.(float32), right.(float32)
+		return left < right
 
 	case opt.DOUBLE:
-		return left.(float64) < right.(float64)
+		left, right := left.(float64), right.(float64)
+		return left < right
 
 	case opt.STRING:
-		return left.(string) < right.(string)
+		left, right := left.(string), right.(string)
+		return left < right
 
 	case opt.ENUM:
-		return left.(int32) < right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left < right
 
 	default:
 		panic(node.Types[0])
@@ -376,28 +465,36 @@ func (node Call) FN_GREATER(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) > right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left > right
 
 	case opt.INT64:
-		return left.(int64) > right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left > right
 
 	case opt.UINT32:
-		return left.(uint32) > right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left > right
 
 	case opt.UINT64:
-		return left.(uint64) > right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left > right
 
 	case opt.FLOAT:
-		return left.(float32) > right.(float32)
+		left, right := left.(float32), right.(float32)
+		return left > right
 
 	case opt.DOUBLE:
-		return left.(float64) > right.(float64)
+		left, right := left.(float64), right.(float64)
+		return left > right
 
 	case opt.STRING:
-		return left.(string) > right.(string)
+		left, right := left.(string), right.(string)
+		return left > right
 
 	case opt.ENUM:
-		return left.(int32) > right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left > right
 
 	default:
 		panic(node.Types[0])
@@ -412,28 +509,36 @@ func (node Call) FN_LESS_OR_EQUAL(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) <= right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left <= right
 
 	case opt.INT64:
-		return left.(int64) <= right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left <= right
 
 	case opt.UINT32:
-		return left.(uint32) <= right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left <= right
 
 	case opt.UINT64:
-		return left.(uint64) <= right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left <= right
 
 	case opt.FLOAT:
-		return left.(float32) <= right.(float32)
+		left, right := left.(float32), right.(float32)
+		return left <= right
 
 	case opt.DOUBLE:
-		return left.(float64) <= right.(float64)
+		left, right := left.(float64), right.(float64)
+		return left <= right
 
 	case opt.STRING:
-		return left.(string) <= right.(string)
+		left, right := left.(string), right.(string)
+		return left <= right
 
 	case opt.ENUM:
-		return left.(int32) <= right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left <= right
 
 	default:
 		panic(node.Types[0])
@@ -448,28 +553,36 @@ func (node Call) FN_GREATER_OR_EQUAL(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) >= right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left >= right
 
 	case opt.INT64:
-		return left.(int64) >= right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left >= right
 
 	case opt.UINT32:
-		return left.(uint32) >= right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left >= right
 
 	case opt.UINT64:
-		return left.(uint64) >= right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left >= right
 
 	case opt.FLOAT:
-		return left.(float32) >= right.(float32)
+		left, right := left.(float32), right.(float32)
+		return left >= right
 
 	case opt.DOUBLE:
-		return left.(float64) >= right.(float64)
+		left, right := left.(float64), right.(float64)
+		return left >= right
 
 	case opt.STRING:
-		return left.(string) >= right.(string)
+		left, right := left.(string), right.(string)
+		return left >= right
 
 	case opt.ENUM:
-		return left.(int32) >= right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left >= right
 
 	default:
 		panic(node.Types[0])
@@ -484,28 +597,36 @@ func (node Call) FN_NOT_EQUAL(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.INT32:
-		return left.(int32) != right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left != right
 
 	case opt.INT64:
-		return left.(int64) != right.(int64)
+		left, right := left.(int64), right.(int64)
+		return left != right
 
 	case opt.UINT32:
-		return left.(uint32) != right.(uint32)
+		left, right := left.(uint32), right.(uint32)
+		return left != right
 
 	case opt.UINT64:
-		return left.(uint64) != right.(uint64)
+		left, right := left.(uint64), right.(uint64)
+		return left != right
 
 	case opt.FLOAT:
-		return left.(float32) != right.(float32)
+		left, right := left.(float32), right.(float32)
+		return left != right
 
 	case opt.DOUBLE:
-		return left.(float64) != right.(float64)
+		left, right := left.(float64), right.(float64)
+		return left != right
 
 	case opt.STRING:
-		return left.(string) != right.(string)
+		left, right := left.(string), right.(string)
+		return left != right
 
 	case opt.ENUM:
-		return left.(int32) != right.(int32)
+		left, right := left.(int32), right.(int32)
+		return left != right
 
 	default:
 		panic(node.Types[0])
@@ -520,7 +641,8 @@ func (node Call) FN_AND(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.BOOL:
-		return left.(bool) && right.(bool)
+		left, right := left.(bool), right.(bool)
+		return left && right
 
 	default:
 		panic(node.Types[0])
@@ -535,7 +657,8 @@ func (node Call) FN_OR(frame Frame) interface{} {
 	switch node.Types[0] {
 
 	case opt.BOOL:
-		return left.(bool) || right.(bool)
+		left, right := left.(bool), right.(bool)
+		return left || right
 
 	default:
 		panic(node.Types[0])

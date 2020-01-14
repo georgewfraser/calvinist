@@ -19,6 +19,26 @@ Query = "select 10 - 1"
 Expect = [9]
 
 [[Test]]
+Query = "select NUMERIC '1.0' + NUMERIC '2.0'"
+Expect = [3.0]
+
+[[Test]]
+Query = "select NUMERIC '1.0' - NUMERIC '2.0'"
+Expect = [-1.0]
+
+[[Test]]
+Query = "select NUMERIC '1.0' * NUMERIC '2.0'"
+Expect = [2.0]
+
+[[Test]]
+Query = "select NUMERIC '1.0' / NUMERIC '2.0'"
+Expect = [0.5]
+
+[[Test]]
+Query = "select - NUMERIC '1.0'"
+Expect = [-1.0]
+
+[[Test]]
 Query = "select 1 << 10"
 Expect = [1024]
 

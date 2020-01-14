@@ -1,6 +1,7 @@
 package exec
 
 import (
+	"math/big"
 	"strconv"
 	"time"
 
@@ -110,4 +111,28 @@ func parseTime(s string) time.Time {
 func formatTime(t time.Time) string {
 	// TODO make this match the C++ reference implementation
 	return t.Format(time.RFC3339)
+}
+
+func FN_UNARY_MINUS_NUMERIC(value *big.Int) *big.Int {
+	return new(big.Int).Neg(value)
+}
+func FN_MULTIPLY_NUMERIC(left, right *big.Int) *big.Int {
+	// (left * 1e9 ) * (right * 1e9 ) = left * right * 1e18
+	prod := new(big.Int)
+	prod.Mul(left, right)
+	prod.Div(prod, big.NewInt(1e9))
+	return prod
+}
+func FN_DIVIDE_NUMERIC(left, right *big.Int) *big.Int {
+	// (left * 1e9 ) / (right * 1e9 ) = left / right
+	quot := big.NewInt(1e9)
+	quot.Mul(quot, left)
+	quot.Div(quot, right)
+	return quot
+}
+func FN_ADD_NUMERIC(left, right *big.Int) *big.Int {
+	return new(big.Int).Add(left, right)
+}
+func FN_SUBTRACT_NUMERIC(left, right *big.Int) *big.Int {
+	return new(big.Int).Sub(left, right)
 }

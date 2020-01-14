@@ -13,6 +13,7 @@ package exec
 
 import (
 	"fmt"
+	"math/big"
 	"time"
 
 	"github.com/georgewfraser/calvinist/opt"
@@ -48,7 +49,7 @@ var numericTypes = []opt.Type{
 	opt.UINT64,
 	opt.FLOAT,
 	opt.DOUBLE,
-	// opt.NUMERIC,
+	opt.NUMERIC,
 }
 
 func isNumeric(t opt.Type) bool {
@@ -112,34 +113,55 @@ var booleanOnly = []opt.Type{
 	opt.BOOL,
 }
 
-type operator struct {
+type unaryOperator struct {
 	Function opt.Function
-	Operator string
+	Op       string
 	Types    []opt.Type
 }
 
-var unaryFunctions = []operator{
+func (op unaryOperator) Expr(t opt.Type) string {
+	if t == opt.NUMERIC {
+		return fmt.Sprintf("%s_%s(value)", op.Function.String(), t.String())
+	}
+	return fmt.Sprintf("%s value", op.Op)
+}
+
+var unaryFunctions = []unaryOperator{
 	{opt.FN_NOT, "!", booleanOnly},
 	{opt.FN_UNARY_MINUS, "-", numericTypes},
 }
 
 const unaryTemplate = `
 func (node Call) {{.Function}}(frame Frame) interface{} {
-	input := node.Args[0].Execute(frame)
-	if input == nil {
+	value := node.Args[0].Execute(frame)
+	if value == nil {
 		return nil
 	}
 	switch node.Types[0] {
 	{{range $index, $type := .Types}}
 	case opt.{{$type}}: 
-		return {{$.Operator}} input.({{$type.Name}})
+		value := value.({{$type.Name}})
+		return {{$.Expr $type}}
 	{{end}} 
 	default:
 		panic(node.Types[0])
 	}
 }`
 
-var binaryFunctions = []operator{
+type binaryOperator struct {
+	Function opt.Function
+	Op       string
+	Types    []opt.Type
+}
+
+func (op binaryOperator) Expr(t opt.Type) string {
+	if t == opt.NUMERIC {
+		return fmt.Sprintf("%s_%s(left, right)", op.Function.String(), t.String())
+	}
+	return fmt.Sprintf("left %s right", op.Op)
+}
+
+var binaryFunctions = []binaryOperator{
 	{opt.FN_MULTIPLY, "*", numericTypes},
 	{opt.FN_DIVIDE, "/", numericTypes},
 	{opt.FN_ADD, "+", numericTypes},
@@ -168,7 +190,8 @@ func (node Call) {{.Function}}(frame Frame) interface{} {
 	switch node.Types[0] {
 	{{range $index, $type := .Types}}
 	case opt.{{$type}}: 
-		return left.({{$type.Name}}) {{$.Operator}} right.({{$type.Name}})
+		left, right := left.({{$type.Name}}), right.({{$type.Name}})
+		return {{$.Expr $type}}
 	{{end}} 
 	default:
 		panic(node.Types[0])
@@ -221,7 +244,10 @@ func writeUnaryOperators(out *os.File) {
 	for _, unaryData := range unaryFunctions {
 		out.WriteString("\n")
 		unaryTemplate := template.Must(template.New("unary").Parse(unaryTemplate))
-		unaryTemplate.Execute(out, unaryData)
+		err := unaryTemplate.Execute(out, unaryData)
+		if err != nil {
+			panic(err)
+		}
 	}
 }
 
@@ -229,15 +255,21 @@ func writeBinaryOperators(out *os.File) {
 	for _, binaryData := range binaryFunctions {
 		out.WriteString("\n")
 		binaryTemplate := template.Must(template.New("binary").Parse(binaryTemplate))
-		binaryTemplate.Execute(out, binaryData)
+		err := binaryTemplate.Execute(out, binaryData)
+		if err != nil {
+			panic(err)
+		}
 	}
 }
 
 func writeBetween(out *os.File) {
 	out.WriteString("\n")
-	betweenData := operator{opt.FN_BETWEEN, "", comparableTypes}
+	betweenData := binaryOperator{opt.FN_BETWEEN, "", comparableTypes}
 	betweenTemplate := template.Must(template.New("between").Parse(betweenTemplate))
-	betweenTemplate.Execute(out, betweenData)
+	err := betweenTemplate.Execute(out, betweenData)
+	if err != nil {
+		panic(err)
+	}
 }
 
 func writeCall(out *os.File) {
@@ -257,7 +289,10 @@ func writeCall(out *os.File) {
 	callData.Functions = append(callData.Functions, function{opt.FN_BETWEEN})
 	callData.Functions = append(callData.Functions, function{opt.FN_IS_NULL})
 	callTemplate := template.Must(template.New("call").Parse(callTemplate))
-	callTemplate.Execute(out, callData)
+	err := callTemplate.Execute(out, callData)
+	if err != nil {
+		panic(err)
+	}
 }
 
 const castTemplate = `
@@ -304,7 +339,10 @@ func writeCast(out *os.File) {
 	}
 	out.WriteString("\n")
 	castTemplate := template.Must(template.New("call").Parse(castTemplate))
-	castTemplate.Execute(out, castData)
+	err := castTemplate.Execute(out, castData)
+	if err != nil {
+		panic(err)
+	}
 }
 
 func (cast allowCast) CastExpr() string {
