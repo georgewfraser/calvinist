@@ -424,7 +424,7 @@ Expect = ["1"]
 
 [[Test]]
 Query = "select cast('foo' as BYTES)"
-Expect = ["666f6f"]
+Expect = ["Zm9v"]
 
 [[Test]]
 Query = "select cast('2020-01-01' as DATE)"
@@ -444,11 +444,11 @@ Expect = [1.0]
 
 [[Test]]
 Query = "select cast(cast('foo' as BYTES) as BYTES)"
-Expect = ["666f6f"]
+Expect = ["Zm9v"]
 
 [[Test]]
-Query = "select cast(cast('1' as BYTES) as STRING)"
-Expect = ["1"]
+Query = "select cast(cast('foo' as BYTES) as STRING)"
+Expect = ["foo"]
 
 [[Test]]
 Query = "select cast(DATE '2020-01-01' as DATE)"

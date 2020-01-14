@@ -10,15 +10,15 @@ import (
 )
 
 func (node Call) FN_NOT(frame Frame) interface{} {
-	input := node.Args[0].Execute(frame)
-	if input == nil {
+	value := node.Args[0].Execute(frame)
+	if value == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
 	case opt.BOOL:
-		input := input.(bool)
-		return !input
+		value := value.(bool)
+		return !value
 
 	default:
 		panic(node.Types[0])
@@ -26,39 +26,39 @@ func (node Call) FN_NOT(frame Frame) interface{} {
 }
 
 func (node Call) FN_UNARY_MINUS(frame Frame) interface{} {
-	input := node.Args[0].Execute(frame)
-	if input == nil {
+	value := node.Args[0].Execute(frame)
+	if value == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
 	case opt.INT32:
-		input := input.(int32)
-		return -input
+		value := value.(int32)
+		return -value
 
 	case opt.INT64:
-		input := input.(int64)
-		return -input
+		value := value.(int64)
+		return -value
 
 	case opt.UINT32:
-		input := input.(uint32)
-		return -input
+		value := value.(uint32)
+		return -value
 
 	case opt.UINT64:
-		input := input.(uint64)
-		return -input
+		value := value.(uint64)
+		return -value
 
 	case opt.FLOAT:
-		input := input.(float32)
-		return -input
+		value := value.(float32)
+		return -value
 
 	case opt.DOUBLE:
-		input := input.(float64)
-		return -input
+		value := value.(float64)
+		return -value
 
 	case opt.NUMERIC:
-		input := input.(*big.Int)
-		return FN_UNARY_MINUS_NUMERIC(input)
+		value := value.(*big.Int)
+		return FN_UNARY_MINUS_NUMERIC(value)
 
 	default:
 		panic(node.Types[0])
@@ -788,7 +788,7 @@ func (node Cast) Execute(frame Frame) interface{} {
 
 		case opt.INT32:
 			coerce := value.(int32)
-			return int32(coerce)
+			return coerce
 
 		case opt.INT64:
 			coerce := value.(int32)
@@ -835,7 +835,7 @@ func (node Cast) Execute(frame Frame) interface{} {
 
 		case opt.INT64:
 			coerce := value.(int64)
-			return int64(coerce)
+			return coerce
 
 		case opt.UINT32:
 			coerce := value.(int64)
@@ -882,7 +882,7 @@ func (node Cast) Execute(frame Frame) interface{} {
 
 		case opt.UINT32:
 			coerce := value.(uint32)
-			return uint32(coerce)
+			return coerce
 
 		case opt.UINT64:
 			coerce := value.(uint32)
@@ -929,7 +929,7 @@ func (node Cast) Execute(frame Frame) interface{} {
 
 		case opt.UINT64:
 			coerce := value.(uint64)
-			return uint64(coerce)
+			return coerce
 
 		case opt.FLOAT:
 			coerce := value.(uint64)
@@ -956,7 +956,7 @@ func (node Cast) Execute(frame Frame) interface{} {
 
 		case opt.BOOL:
 			coerce := value.(bool)
-			return bool(coerce)
+			return coerce
 
 		case opt.INT32:
 			coerce := value.(bool)
@@ -1003,7 +1003,7 @@ func (node Cast) Execute(frame Frame) interface{} {
 
 		case opt.FLOAT:
 			coerce := value.(float32)
-			return float32(coerce)
+			return coerce
 
 		case opt.DOUBLE:
 			coerce := value.(float32)
@@ -1042,7 +1042,7 @@ func (node Cast) Execute(frame Frame) interface{} {
 
 		case opt.DOUBLE:
 			coerce := value.(float64)
-			return float64(coerce)
+			return coerce
 
 		case opt.STRING:
 			coerce := value.(float64)
@@ -1081,7 +1081,7 @@ func (node Cast) Execute(frame Frame) interface{} {
 
 		case opt.STRING:
 			coerce := value.(string)
-			return string(coerce)
+			return coerce
 
 		case opt.BYTES:
 			coerce := value.(string)
@@ -1112,11 +1112,11 @@ func (node Cast) Execute(frame Frame) interface{} {
 
 		case opt.BYTES:
 			coerce := value.([]uint8)
-			return []uint8(coerce)
+			return coerce
 
 		case opt.STRING:
 			coerce := value.([]uint8)
-			return fmt.Sprintf("%v", coerce)
+			return string(coerce)
 
 		default:
 			panic(node.To)
@@ -1127,7 +1127,7 @@ func (node Cast) Execute(frame Frame) interface{} {
 
 		case opt.DATE:
 			coerce := value.(time.Time)
-			return time.Time(coerce)
+			return coerce
 
 		case opt.TIMESTAMP:
 			coerce := value.(time.Time)
@@ -1150,7 +1150,7 @@ func (node Cast) Execute(frame Frame) interface{} {
 
 		case opt.TIMESTAMP:
 			coerce := value.(time.Time)
-			return time.Time(coerce)
+			return coerce
 
 		case opt.STRING:
 			coerce := value.(time.Time)
@@ -1185,7 +1185,7 @@ func (node Cast) Execute(frame Frame) interface{} {
 
 		case opt.ENUM:
 			coerce := value.(int32)
-			return int32(coerce)
+			return coerce
 
 		default:
 			panic(node.To)

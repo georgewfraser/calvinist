@@ -2,10 +2,11 @@ package exec
 
 import (
 	"context"
-	"fmt"
+	"encoding/base64"
 	"math/big"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,7 +90,7 @@ func TestInterpreter(t *testing.T) {
 }
 
 func TestNormalizeTypes(t *testing.T) {
-	expect := []interface{}{int64(1), float64(1.0), time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), "666f6f"}
+	expect := []interface{}{int64(1), float64(1.0), time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), "Zm9v"}
 	actual := []interface{}{uint32(1), 1.0, time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), []byte("foo")}
 	actual = normalizeTypes(actual)
 	if !reflect.DeepEqual(expect, actual) {
@@ -118,7 +119,11 @@ func normalizeTypes(tuple []interface{}) []interface{} {
 		case *big.Int:
 			tuple[i] = float64(value.Int64()) / 1e9
 		case []byte:
-			tuple[i] = fmt.Sprintf("%x", value)
+			var s strings.Builder
+			e := base64.NewEncoder(base64.StdEncoding, &s)
+			e.Write(value)
+			e.Close()
+			tuple[i] = s.String()
 		}
 	}
 	return tuple

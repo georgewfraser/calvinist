@@ -349,10 +349,13 @@ func (cast allowCast) CastExpr() string {
 	if cast.Cast != "" {
 		return cast.Cast
 	}
-	if cast.From != opt.STRING && cast.To == opt.STRING {
+	if cast.From == cast.To {
+		return "coerce"
+	}
+	if cast.To == opt.STRING {
 		return `fmt.Sprintf("%v", coerce)`
 	}
-	if cast.From == opt.STRING && cast.To != opt.STRING {
+	if cast.From == opt.STRING {
 		switch cast.To {
 		case opt.INT32, opt.INT64, opt.ENUM:
 			return fmt.Sprintf("%s(parseInt(coerce))", cast.To.Name())
@@ -480,7 +483,7 @@ var allowedCasts = []allowCast{
 	allowCast{opt.STRING, opt.NUMERIC, ""},
 
 	allowCast{opt.BYTES, opt.BYTES, ""},
-	allowCast{opt.BYTES, opt.STRING, ""},
+	allowCast{opt.BYTES, opt.STRING, "string(coerce)"},
 	allowCast{opt.BYTES, opt.PROTO, ""},
 
 	allowCast{opt.DATE, opt.DATE, ""},
