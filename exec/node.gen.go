@@ -3,6 +3,7 @@ package exec
 
 import (
 	"fmt"
+	"math"
 	"math/big"
 	"time"
 
@@ -10,15 +11,15 @@ import (
 )
 
 func (node Call) FN_NOT(frame Frame) interface{} {
-	value := node.Args[0].Execute(frame)
-	if value == nil {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
 	case opt.BOOL:
-		value := value.(bool)
-		return !value
+		x := x.(bool)
+		return !x
 
 	default:
 		panic(node.Types[0])
@@ -26,39 +27,419 @@ func (node Call) FN_NOT(frame Frame) interface{} {
 }
 
 func (node Call) FN_UNARY_MINUS(frame Frame) interface{} {
-	value := node.Args[0].Execute(frame)
-	if value == nil {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		value := value.(int32)
-		return -value
-
 	case opt.INT64:
-		value := value.(int64)
-		return -value
-
-	case opt.UINT32:
-		value := value.(uint32)
-		return -value
-
-	case opt.UINT64:
-		value := value.(uint64)
-		return -value
-
-	case opt.FLOAT:
-		value := value.(float32)
-		return -value
+		x := x.(int64)
+		return -x
 
 	case opt.DOUBLE:
-		value := value.(float64)
-		return -value
+		x := x.(float64)
+		return -x
 
 	case opt.NUMERIC:
-		value := value.(*big.Int)
-		return FN_UNARY_MINUS_NUMERIC(value)
+		x := x.(*big.Int)
+		return FN_UNARY_MINUS_NUMERIC(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_ABS(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.INT64:
+		x := x.(int64)
+		return FN_ABS_INT64(x)
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return FN_ABS_DOUBLE(x)
+
+	case opt.NUMERIC:
+		x := x.(*big.Int)
+		return FN_ABS_NUMERIC(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_SIGN(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.INT64:
+		x := x.(int64)
+		if x > 0 {
+			return 1
+		} else if x < 0 {
+			return -1
+		} else {
+			return 0
+		}
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		if x > 0 {
+			return 1
+		} else if x < 0 {
+			return -1
+		} else {
+			return 0
+		}
+
+	case opt.NUMERIC:
+		x := x.(*big.Int)
+		return FN_SIGN_NUMERIC(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_IS_INF(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.IsInf(x, 1) || math.IsInf(x, -1)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_IS_NAN(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.IsNaN(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_SQRT(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Sqrt(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_EXP(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Exp(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_LN(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Log(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_LOG10(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Log10(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_TRUNC(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Trunc(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_CEIL(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Ceil(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_FLOOR(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Floor(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_COS(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Cos(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_COSH(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Cosh(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_ACOS(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Acos(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_ACOSH(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Acosh(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_SIN(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Sin(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_SINH(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Sinh(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_ASIN(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Asin(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_ASINH(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Asinh(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_TAN(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Tan(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_TANH(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Tanh(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_ATAN(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Atan(x)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_ATANH(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x := x.(float64)
+		return math.Atanh(x)
 
 	default:
 		panic(node.Types[0])
@@ -66,39 +447,23 @@ func (node Call) FN_UNARY_MINUS(frame Frame) interface{} {
 }
 
 func (node Call) FN_MULTIPLY(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left * right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left * right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left * right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left * right
-
-	case opt.FLOAT:
-		left, right := left.(float32), right.(float32)
-		return left * right
+		x, y := x.(int64), y.(int64)
+		return x * y
 
 	case opt.DOUBLE:
-		left, right := left.(float64), right.(float64)
-		return left * right
+		x, y := x.(float64), y.(float64)
+		return x * y
 
 	case opt.NUMERIC:
-		left, right := left.(*big.Int), right.(*big.Int)
-		return FN_MULTIPLY_NUMERIC(left, right)
+		x, y := x.(*big.Int), y.(*big.Int)
+		return FN_MULTIPLY_NUMERIC(x, y)
 
 	default:
 		panic(node.Types[0])
@@ -106,39 +471,23 @@ func (node Call) FN_MULTIPLY(frame Frame) interface{} {
 }
 
 func (node Call) FN_DIVIDE(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left / right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left / right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left / right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left / right
-
-	case opt.FLOAT:
-		left, right := left.(float32), right.(float32)
-		return left / right
+		x, y := x.(int64), y.(int64)
+		return x / y
 
 	case opt.DOUBLE:
-		left, right := left.(float64), right.(float64)
-		return left / right
+		x, y := x.(float64), y.(float64)
+		return x / y
 
 	case opt.NUMERIC:
-		left, right := left.(*big.Int), right.(*big.Int)
-		return FN_DIVIDE_NUMERIC(left, right)
+		x, y := x.(*big.Int), y.(*big.Int)
+		return FN_DIVIDE_NUMERIC(x, y)
 
 	default:
 		panic(node.Types[0])
@@ -146,39 +495,23 @@ func (node Call) FN_DIVIDE(frame Frame) interface{} {
 }
 
 func (node Call) FN_ADD(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left + right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left + right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left + right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left + right
-
-	case opt.FLOAT:
-		left, right := left.(float32), right.(float32)
-		return left + right
+		x, y := x.(int64), y.(int64)
+		return x + y
 
 	case opt.DOUBLE:
-		left, right := left.(float64), right.(float64)
-		return left + right
+		x, y := x.(float64), y.(float64)
+		return x + y
 
 	case opt.NUMERIC:
-		left, right := left.(*big.Int), right.(*big.Int)
-		return FN_ADD_NUMERIC(left, right)
+		x, y := x.(*big.Int), y.(*big.Int)
+		return FN_ADD_NUMERIC(x, y)
 
 	default:
 		panic(node.Types[0])
@@ -186,39 +519,23 @@ func (node Call) FN_ADD(frame Frame) interface{} {
 }
 
 func (node Call) FN_SUBTRACT(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left - right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left - right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left - right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left - right
-
-	case opt.FLOAT:
-		left, right := left.(float32), right.(float32)
-		return left - right
+		x, y := x.(int64), y.(int64)
+		return x - y
 
 	case opt.DOUBLE:
-		left, right := left.(float64), right.(float64)
-		return left - right
+		x, y := x.(float64), y.(float64)
+		return x - y
 
 	case opt.NUMERIC:
-		left, right := left.(*big.Int), right.(*big.Int)
-		return FN_SUBTRACT_NUMERIC(left, right)
+		x, y := x.(*big.Int), y.(*big.Int)
+		return FN_SUBTRACT_NUMERIC(x, y)
 
 	default:
 		panic(node.Types[0])
@@ -226,27 +543,15 @@ func (node Call) FN_SUBTRACT(frame Frame) interface{} {
 }
 
 func (node Call) FN_BITWISE_LEFT_SHIFT(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left << right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left << right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left << right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left << right
+		x, y := x.(int64), y.(int64)
+		return x << y
 
 	default:
 		panic(node.Types[0])
@@ -254,27 +559,15 @@ func (node Call) FN_BITWISE_LEFT_SHIFT(frame Frame) interface{} {
 }
 
 func (node Call) FN_BITWISE_RIGHT_SHIFT(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left >> right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left >> right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left >> right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left >> right
+		x, y := x.(int64), y.(int64)
+		return x >> y
 
 	default:
 		panic(node.Types[0])
@@ -282,27 +575,15 @@ func (node Call) FN_BITWISE_RIGHT_SHIFT(frame Frame) interface{} {
 }
 
 func (node Call) FN_BITWISE_AND(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left & right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left & right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left & right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left & right
+		x, y := x.(int64), y.(int64)
+		return x & y
 
 	default:
 		panic(node.Types[0])
@@ -310,27 +591,15 @@ func (node Call) FN_BITWISE_AND(frame Frame) interface{} {
 }
 
 func (node Call) FN_BITWISE_XOR(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left ^ right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left ^ right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left ^ right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left ^ right
+		x, y := x.(int64), y.(int64)
+		return x ^ y
 
 	default:
 		panic(node.Types[0])
@@ -338,27 +607,15 @@ func (node Call) FN_BITWISE_XOR(frame Frame) interface{} {
 }
 
 func (node Call) FN_BITWISE_OR(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left | right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left | right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left | right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left | right
+		x, y := x.(int64), y.(int64)
+		return x | y
 
 	default:
 		panic(node.Types[0])
@@ -366,47 +623,31 @@ func (node Call) FN_BITWISE_OR(frame Frame) interface{} {
 }
 
 func (node Call) FN_EQUAL(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left == right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left == right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left == right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left == right
+		x, y := x.(int64), y.(int64)
+		return x == y
 
 	case opt.BOOL:
-		left, right := left.(bool), right.(bool)
-		return left == right
-
-	case opt.FLOAT:
-		left, right := left.(float32), right.(float32)
-		return left == right
+		x, y := x.(bool), y.(bool)
+		return x == y
 
 	case opt.DOUBLE:
-		left, right := left.(float64), right.(float64)
-		return left == right
+		x, y := x.(float64), y.(float64)
+		return x == y
 
 	case opt.STRING:
-		left, right := left.(string), right.(string)
-		return left == right
+		x, y := x.(string), y.(string)
+		return x == y
 
 	case opt.ENUM:
-		left, right := left.(int32), right.(int32)
-		return left == right
+		x, y := x.(int32), y.(int32)
+		return x == y
 
 	default:
 		panic(node.Types[0])
@@ -414,43 +655,27 @@ func (node Call) FN_EQUAL(frame Frame) interface{} {
 }
 
 func (node Call) FN_LESS(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left < right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left < right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left < right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left < right
-
-	case opt.FLOAT:
-		left, right := left.(float32), right.(float32)
-		return left < right
+		x, y := x.(int64), y.(int64)
+		return x < y
 
 	case opt.DOUBLE:
-		left, right := left.(float64), right.(float64)
-		return left < right
+		x, y := x.(float64), y.(float64)
+		return x < y
 
 	case opt.STRING:
-		left, right := left.(string), right.(string)
-		return left < right
+		x, y := x.(string), y.(string)
+		return x < y
 
 	case opt.ENUM:
-		left, right := left.(int32), right.(int32)
-		return left < right
+		x, y := x.(int32), y.(int32)
+		return x < y
 
 	default:
 		panic(node.Types[0])
@@ -458,43 +683,27 @@ func (node Call) FN_LESS(frame Frame) interface{} {
 }
 
 func (node Call) FN_GREATER(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left > right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left > right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left > right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left > right
-
-	case opt.FLOAT:
-		left, right := left.(float32), right.(float32)
-		return left > right
+		x, y := x.(int64), y.(int64)
+		return x > y
 
 	case opt.DOUBLE:
-		left, right := left.(float64), right.(float64)
-		return left > right
+		x, y := x.(float64), y.(float64)
+		return x > y
 
 	case opt.STRING:
-		left, right := left.(string), right.(string)
-		return left > right
+		x, y := x.(string), y.(string)
+		return x > y
 
 	case opt.ENUM:
-		left, right := left.(int32), right.(int32)
-		return left > right
+		x, y := x.(int32), y.(int32)
+		return x > y
 
 	default:
 		panic(node.Types[0])
@@ -502,43 +711,27 @@ func (node Call) FN_GREATER(frame Frame) interface{} {
 }
 
 func (node Call) FN_LESS_OR_EQUAL(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left <= right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left <= right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left <= right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left <= right
-
-	case opt.FLOAT:
-		left, right := left.(float32), right.(float32)
-		return left <= right
+		x, y := x.(int64), y.(int64)
+		return x <= y
 
 	case opt.DOUBLE:
-		left, right := left.(float64), right.(float64)
-		return left <= right
+		x, y := x.(float64), y.(float64)
+		return x <= y
 
 	case opt.STRING:
-		left, right := left.(string), right.(string)
-		return left <= right
+		x, y := x.(string), y.(string)
+		return x <= y
 
 	case opt.ENUM:
-		left, right := left.(int32), right.(int32)
-		return left <= right
+		x, y := x.(int32), y.(int32)
+		return x <= y
 
 	default:
 		panic(node.Types[0])
@@ -546,43 +739,27 @@ func (node Call) FN_LESS_OR_EQUAL(frame Frame) interface{} {
 }
 
 func (node Call) FN_GREATER_OR_EQUAL(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left >= right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left >= right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left >= right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left >= right
-
-	case opt.FLOAT:
-		left, right := left.(float32), right.(float32)
-		return left >= right
+		x, y := x.(int64), y.(int64)
+		return x >= y
 
 	case opt.DOUBLE:
-		left, right := left.(float64), right.(float64)
-		return left >= right
+		x, y := x.(float64), y.(float64)
+		return x >= y
 
 	case opt.STRING:
-		left, right := left.(string), right.(string)
-		return left >= right
+		x, y := x.(string), y.(string)
+		return x >= y
 
 	case opt.ENUM:
-		left, right := left.(int32), right.(int32)
-		return left >= right
+		x, y := x.(int32), y.(int32)
+		return x >= y
 
 	default:
 		panic(node.Types[0])
@@ -590,43 +767,27 @@ func (node Call) FN_GREATER_OR_EQUAL(frame Frame) interface{} {
 }
 
 func (node Call) FN_NOT_EQUAL(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		left, right := left.(int32), right.(int32)
-		return left != right
-
 	case opt.INT64:
-		left, right := left.(int64), right.(int64)
-		return left != right
-
-	case opt.UINT32:
-		left, right := left.(uint32), right.(uint32)
-		return left != right
-
-	case opt.UINT64:
-		left, right := left.(uint64), right.(uint64)
-		return left != right
-
-	case opt.FLOAT:
-		left, right := left.(float32), right.(float32)
-		return left != right
+		x, y := x.(int64), y.(int64)
+		return x != y
 
 	case opt.DOUBLE:
-		left, right := left.(float64), right.(float64)
-		return left != right
+		x, y := x.(float64), y.(float64)
+		return x != y
 
 	case opt.STRING:
-		left, right := left.(string), right.(string)
-		return left != right
+		x, y := x.(string), y.(string)
+		return x != y
 
 	case opt.ENUM:
-		left, right := left.(int32), right.(int32)
-		return left != right
+		x, y := x.(int32), y.(int32)
+		return x != y
 
 	default:
 		panic(node.Types[0])
@@ -634,15 +795,15 @@ func (node Call) FN_NOT_EQUAL(frame Frame) interface{} {
 }
 
 func (node Call) FN_AND(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
 	case opt.BOOL:
-		left, right := left.(bool), right.(bool)
-		return left && right
+		x, y := x.(bool), y.(bool)
+		return x && y
 
 	default:
 		panic(node.Types[0])
@@ -650,15 +811,111 @@ func (node Call) FN_AND(frame Frame) interface{} {
 }
 
 func (node Call) FN_OR(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 
 	case opt.BOOL:
-		left, right := left.(bool), right.(bool)
-		return left || right
+		x, y := x.(bool), y.(bool)
+		return x || y
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_POW(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x, y := x.(float64), y.(float64)
+		return math.Pow(x, y)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_LOG(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x, y := x.(float64), y.(float64)
+		return math.Log2(x) / math.Log2(y)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_DIV(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.INT64:
+		x, y := x.(int64), y.(int64)
+		return x / y
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_MOD(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x, y := x.(float64), y.(float64)
+		return math.Mod(x, y)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_ROUND(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x, y := x.(float64), y.(float64)
+		return math.Round(x*math.Pow(10, y)) / math.Pow(10, y)
+
+	default:
+		panic(node.Types[0])
+	}
+}
+
+func (node Call) FN_ATAN2(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
+		return nil
+	}
+	switch node.Types[0] {
+
+	case opt.DOUBLE:
+		x, y := x.(float64), y.(float64)
+		return math.Atan2(x, y)
 
 	default:
 		panic(node.Types[0])
@@ -672,20 +929,8 @@ func (node Call) FN_BETWEEN(frame Frame) interface{} {
 	}
 	switch node.Types[0] {
 
-	case opt.INT32:
-		return lower.(int32) <= test.(int32) && test.(int32) <= upper.(int32)
-
 	case opt.INT64:
 		return lower.(int64) <= test.(int64) && test.(int64) <= upper.(int64)
-
-	case opt.UINT32:
-		return lower.(uint32) <= test.(uint32) && test.(uint32) <= upper.(uint32)
-
-	case opt.UINT64:
-		return lower.(uint64) <= test.(uint64) && test.(uint64) <= upper.(uint64)
-
-	case opt.FLOAT:
-		return lower.(float32) <= test.(float32) && test.(float32) <= upper.(float32)
 
 	case opt.DOUBLE:
 		return lower.(float64) <= test.(float64) && test.(float64) <= upper.(float64)
@@ -709,6 +954,75 @@ func (node Call) Execute(frame Frame) interface{} {
 
 	case opt.FN_UNARY_MINUS:
 		return node.FN_UNARY_MINUS(frame)
+
+	case opt.FN_ABS:
+		return node.FN_ABS(frame)
+
+	case opt.FN_SIGN:
+		return node.FN_SIGN(frame)
+
+	case opt.FN_IS_INF:
+		return node.FN_IS_INF(frame)
+
+	case opt.FN_IS_NAN:
+		return node.FN_IS_NAN(frame)
+
+	case opt.FN_SQRT:
+		return node.FN_SQRT(frame)
+
+	case opt.FN_EXP:
+		return node.FN_EXP(frame)
+
+	case opt.FN_LN:
+		return node.FN_LN(frame)
+
+	case opt.FN_LOG10:
+		return node.FN_LOG10(frame)
+
+	case opt.FN_TRUNC:
+		return node.FN_TRUNC(frame)
+
+	case opt.FN_CEIL:
+		return node.FN_CEIL(frame)
+
+	case opt.FN_FLOOR:
+		return node.FN_FLOOR(frame)
+
+	case opt.FN_COS:
+		return node.FN_COS(frame)
+
+	case opt.FN_COSH:
+		return node.FN_COSH(frame)
+
+	case opt.FN_ACOS:
+		return node.FN_ACOS(frame)
+
+	case opt.FN_ACOSH:
+		return node.FN_ACOSH(frame)
+
+	case opt.FN_SIN:
+		return node.FN_SIN(frame)
+
+	case opt.FN_SINH:
+		return node.FN_SINH(frame)
+
+	case opt.FN_ASIN:
+		return node.FN_ASIN(frame)
+
+	case opt.FN_ASINH:
+		return node.FN_ASINH(frame)
+
+	case opt.FN_TAN:
+		return node.FN_TAN(frame)
+
+	case opt.FN_TANH:
+		return node.FN_TANH(frame)
+
+	case opt.FN_ATAN:
+		return node.FN_ATAN(frame)
+
+	case opt.FN_ATANH:
+		return node.FN_ATANH(frame)
 
 	case opt.FN_MULTIPLY:
 		return node.FN_MULTIPLY(frame)
@@ -761,6 +1075,24 @@ func (node Call) Execute(frame Frame) interface{} {
 	case opt.FN_OR:
 		return node.FN_OR(frame)
 
+	case opt.FN_POW:
+		return node.FN_POW(frame)
+
+	case opt.FN_LOG:
+		return node.FN_LOG(frame)
+
+	case opt.FN_DIV:
+		return node.FN_DIV(frame)
+
+	case opt.FN_MOD:
+		return node.FN_MOD(frame)
+
+	case opt.FN_ROUND:
+		return node.FN_ROUND(frame)
+
+	case opt.FN_ATAN2:
+		return node.FN_ATAN2(frame)
+
 	case opt.FN_BETWEEN:
 		return node.FN_BETWEEN(frame)
 
@@ -773,178 +1105,33 @@ func (node Call) Execute(frame Frame) interface{} {
 }
 
 func (node Cast) Execute(frame Frame) interface{} {
-	value := node.Value.Execute(frame)
-	if value == nil {
+	x := node.Value.Execute(frame)
+	if x == nil {
 		return nil
 	}
 	switch node.From {
-
-	case opt.INT32:
-		switch node.To {
-
-		case opt.BOOL:
-			coerce := value.(int32)
-			return coerce != 0
-
-		case opt.INT32:
-			coerce := value.(int32)
-			return coerce
-
-		case opt.INT64:
-			coerce := value.(int32)
-			return int64(coerce)
-
-		case opt.UINT32:
-			coerce := value.(int32)
-			return uint32(coerce)
-
-		case opt.UINT64:
-			coerce := value.(int32)
-			return uint64(coerce)
-
-		case opt.FLOAT:
-			coerce := value.(int32)
-			return float32(coerce)
-
-		case opt.DOUBLE:
-			coerce := value.(int32)
-			return float64(coerce)
-
-		case opt.STRING:
-			coerce := value.(int32)
-			return fmt.Sprintf("%v", coerce)
-
-		case opt.ENUM:
-			coerce := value.(int32)
-			return int32(coerce)
-
-		default:
-			panic(node.To)
-		}
 
 	case opt.INT64:
 		switch node.To {
 
 		case opt.BOOL:
-			coerce := value.(int64)
+			coerce := x.(int64)
 			return coerce != 0
 
-		case opt.INT32:
-			coerce := value.(int64)
-			return int32(coerce)
-
 		case opt.INT64:
-			coerce := value.(int64)
+			coerce := x.(int64)
 			return coerce
 
-		case opt.UINT32:
-			coerce := value.(int64)
-			return uint32(coerce)
-
-		case opt.UINT64:
-			coerce := value.(int64)
-			return uint64(coerce)
-
-		case opt.FLOAT:
-			coerce := value.(int64)
-			return float32(coerce)
-
 		case opt.DOUBLE:
-			coerce := value.(int64)
+			coerce := x.(int64)
 			return float64(coerce)
 
 		case opt.STRING:
-			coerce := value.(int64)
+			coerce := x.(int64)
 			return fmt.Sprintf("%v", coerce)
 
 		case opt.ENUM:
-			coerce := value.(int64)
-			return int32(coerce)
-
-		default:
-			panic(node.To)
-		}
-
-	case opt.UINT32:
-		switch node.To {
-
-		case opt.BOOL:
-			coerce := value.(uint32)
-			return coerce != 0
-
-		case opt.INT32:
-			coerce := value.(uint32)
-			return int32(coerce)
-
-		case opt.INT64:
-			coerce := value.(uint32)
-			return int64(coerce)
-
-		case opt.UINT32:
-			coerce := value.(uint32)
-			return coerce
-
-		case opt.UINT64:
-			coerce := value.(uint32)
-			return uint64(coerce)
-
-		case opt.FLOAT:
-			coerce := value.(uint32)
-			return float32(coerce)
-
-		case opt.DOUBLE:
-			coerce := value.(uint32)
-			return float64(coerce)
-
-		case opt.STRING:
-			coerce := value.(uint32)
-			return fmt.Sprintf("%v", coerce)
-
-		case opt.ENUM:
-			coerce := value.(uint32)
-			return int32(coerce)
-
-		default:
-			panic(node.To)
-		}
-
-	case opt.UINT64:
-		switch node.To {
-
-		case opt.BOOL:
-			coerce := value.(uint64)
-			return coerce != 0
-
-		case opt.INT32:
-			coerce := value.(uint64)
-			return int32(coerce)
-
-		case opt.INT64:
-			coerce := value.(uint64)
-			return int64(coerce)
-
-		case opt.UINT32:
-			coerce := value.(uint64)
-			return uint32(coerce)
-
-		case opt.UINT64:
-			coerce := value.(uint64)
-			return coerce
-
-		case opt.FLOAT:
-			coerce := value.(uint64)
-			return float32(coerce)
-
-		case opt.DOUBLE:
-			coerce := value.(uint64)
-			return float64(coerce)
-
-		case opt.STRING:
-			coerce := value.(uint64)
-			return fmt.Sprintf("%v", coerce)
-
-		case opt.ENUM:
-			coerce := value.(uint64)
+			coerce := x.(int64)
 			return int32(coerce)
 
 		default:
@@ -955,62 +1142,15 @@ func (node Cast) Execute(frame Frame) interface{} {
 		switch node.To {
 
 		case opt.BOOL:
-			coerce := value.(bool)
+			coerce := x.(bool)
 			return coerce
 
-		case opt.INT32:
-			coerce := value.(bool)
-			return int32(boolToInt(coerce))
-
 		case opt.INT64:
-			coerce := value.(bool)
+			coerce := x.(bool)
 			return int64(boolToInt(coerce))
 
-		case opt.UINT32:
-			coerce := value.(bool)
-			return uint32(boolToInt(coerce))
-
-		case opt.UINT64:
-			coerce := value.(bool)
-			return uint64(boolToInt(coerce))
-
 		case opt.STRING:
-			coerce := value.(bool)
-			return fmt.Sprintf("%v", coerce)
-
-		default:
-			panic(node.To)
-		}
-
-	case opt.FLOAT:
-		switch node.To {
-
-		case opt.INT32:
-			coerce := value.(float32)
-			return int32(coerce)
-
-		case opt.INT64:
-			coerce := value.(float32)
-			return int64(coerce)
-
-		case opt.UINT32:
-			coerce := value.(float32)
-			return uint32(coerce)
-
-		case opt.UINT64:
-			coerce := value.(float32)
-			return uint64(coerce)
-
-		case opt.FLOAT:
-			coerce := value.(float32)
-			return coerce
-
-		case opt.DOUBLE:
-			coerce := value.(float32)
-			return float64(coerce)
-
-		case opt.STRING:
-			coerce := value.(float32)
+			coerce := x.(bool)
 			return fmt.Sprintf("%v", coerce)
 
 		default:
@@ -1020,32 +1160,16 @@ func (node Cast) Execute(frame Frame) interface{} {
 	case opt.DOUBLE:
 		switch node.To {
 
-		case opt.INT32:
-			coerce := value.(float64)
-			return int32(coerce)
-
 		case opt.INT64:
-			coerce := value.(float64)
+			coerce := x.(float64)
 			return int64(coerce)
 
-		case opt.UINT32:
-			coerce := value.(float64)
-			return uint32(coerce)
-
-		case opt.UINT64:
-			coerce := value.(float64)
-			return uint64(coerce)
-
-		case opt.FLOAT:
-			coerce := value.(float64)
-			return float32(coerce)
-
 		case opt.DOUBLE:
-			coerce := value.(float64)
+			coerce := x.(float64)
 			return coerce
 
 		case opt.STRING:
-			coerce := value.(float64)
+			coerce := x.(float64)
 			return fmt.Sprintf("%v", coerce)
 
 		default:
@@ -1055,52 +1179,36 @@ func (node Cast) Execute(frame Frame) interface{} {
 	case opt.STRING:
 		switch node.To {
 
-		case opt.INT32:
-			coerce := value.(string)
-			return int32(parseInt(coerce))
-
 		case opt.INT64:
-			coerce := value.(string)
+			coerce := x.(string)
 			return int64(parseInt(coerce))
 
-		case opt.UINT32:
-			coerce := value.(string)
-			return uint32(parseUint(coerce))
-
-		case opt.UINT64:
-			coerce := value.(string)
-			return uint64(parseUint(coerce))
-
-		case opt.FLOAT:
-			coerce := value.(string)
-			return float32(parseFloat(coerce))
-
 		case opt.DOUBLE:
-			coerce := value.(string)
+			coerce := x.(string)
 			return float64(parseFloat(coerce))
 
 		case opt.STRING:
-			coerce := value.(string)
+			coerce := x.(string)
 			return coerce
 
 		case opt.BYTES:
-			coerce := value.(string)
+			coerce := x.(string)
 			return []uint8(coerce)
 
 		case opt.DATE:
-			coerce := value.(string)
+			coerce := x.(string)
 			return parseTime(coerce)
 
 		case opt.TIMESTAMP:
-			coerce := value.(string)
+			coerce := x.(string)
 			return parseTime(coerce)
 
 		case opt.ENUM:
-			coerce := value.(string)
+			coerce := x.(string)
 			return int32(parseInt(coerce))
 
 		case opt.BOOL:
-			coerce := value.(string)
+			coerce := x.(string)
 			return bool(parseBool(coerce))
 
 		default:
@@ -1111,11 +1219,11 @@ func (node Cast) Execute(frame Frame) interface{} {
 		switch node.To {
 
 		case opt.BYTES:
-			coerce := value.([]uint8)
+			coerce := x.([]uint8)
 			return coerce
 
 		case opt.STRING:
-			coerce := value.([]uint8)
+			coerce := x.([]uint8)
 			return string(coerce)
 
 		default:
@@ -1126,15 +1234,15 @@ func (node Cast) Execute(frame Frame) interface{} {
 		switch node.To {
 
 		case opt.DATE:
-			coerce := value.(time.Time)
+			coerce := x.(time.Time)
 			return coerce
 
 		case opt.TIMESTAMP:
-			coerce := value.(time.Time)
+			coerce := x.(time.Time)
 			return dateToTime(coerce)
 
 		case opt.STRING:
-			coerce := value.(time.Time)
+			coerce := x.(time.Time)
 			return fmt.Sprintf("%v", coerce)
 
 		default:
@@ -1145,15 +1253,15 @@ func (node Cast) Execute(frame Frame) interface{} {
 		switch node.To {
 
 		case opt.DATE:
-			coerce := value.(time.Time)
+			coerce := x.(time.Time)
 			return timeToDate(coerce)
 
 		case opt.TIMESTAMP:
-			coerce := value.(time.Time)
+			coerce := x.(time.Time)
 			return coerce
 
 		case opt.STRING:
-			coerce := value.(time.Time)
+			coerce := x.(time.Time)
 			return formatTime(coerce)
 
 		default:
@@ -1164,27 +1272,15 @@ func (node Cast) Execute(frame Frame) interface{} {
 		switch node.To {
 
 		case opt.STRING:
-			coerce := value.(int32)
+			coerce := x.(int32)
 			return fmt.Sprintf("%v", coerce)
 
-		case opt.INT32:
-			coerce := value.(int32)
-			return int32(coerce)
-
 		case opt.INT64:
-			coerce := value.(int32)
+			coerce := x.(int32)
 			return int64(coerce)
 
-		case opt.UINT32:
-			coerce := value.(int32)
-			return uint32(coerce)
-
-		case opt.UINT64:
-			coerce := value.(int32)
-			return uint64(coerce)
-
 		case opt.ENUM:
-			coerce := value.(int32)
+			coerce := x.(int32)
 			return coerce
 
 		default:

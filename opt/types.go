@@ -11,12 +11,8 @@ import (
 type Type int
 
 const (
-	INT32 Type = iota
-	INT64
-	UINT32
-	UINT64
+	INT64 Type = iota
 	BOOL
-	FLOAT
 	DOUBLE
 	STRING
 	BYTES
@@ -34,18 +30,10 @@ const (
 
 func (t Type) Reflect() reflect.Type {
 	switch Type(t) {
-	case INT32:
-		return reflect.TypeOf(int32(0))
 	case INT64:
 		return reflect.TypeOf(int64(0))
-	case UINT32:
-		return reflect.TypeOf(uint32(0))
-	case UINT64:
-		return reflect.TypeOf(uint64(0))
 	case BOOL:
 		return reflect.TypeOf(false)
-	case FLOAT:
-		return reflect.TypeOf(float32(0))
 	case DOUBLE:
 		return reflect.TypeOf(float64(0))
 	case STRING:
@@ -79,18 +67,10 @@ func (t Type) Reflect() reflect.Type {
 
 func (t Type) String() string {
 	switch t {
-	case INT32:
-		return "INT32"
 	case INT64:
 		return "INT64"
-	case UINT32:
-		return "UINT32"
-	case UINT64:
-		return "UINT64"
 	case BOOL:
 		return "BOOL"
-	case FLOAT:
-		return "FLOAT"
 	case DOUBLE:
 		return "DOUBLE"
 	case STRING:
@@ -128,18 +108,10 @@ func (t Type) Name() string {
 
 func TypeOf(t *zetasql.TypeProto) Type {
 	switch *t.TypeKind {
-	case zetasql.TypeKind_TYPE_INT32:
-		return INT32
 	case zetasql.TypeKind_TYPE_INT64:
 		return INT64
-	case zetasql.TypeKind_TYPE_UINT32:
-		return UINT32
-	case zetasql.TypeKind_TYPE_UINT64:
-		return UINT64
 	case zetasql.TypeKind_TYPE_BOOL:
 		return BOOL
-	case zetasql.TypeKind_TYPE_FLOAT:
-		return FLOAT
 	case zetasql.TypeKind_TYPE_DOUBLE:
 		return DOUBLE
 	case zetasql.TypeKind_TYPE_STRING:

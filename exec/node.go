@@ -1,6 +1,7 @@
 package exec
 
 import (
+	"math"
 	"math/big"
 	"strconv"
 	"time"
@@ -54,14 +55,6 @@ func (node Call) FN_IS_NULL(frame Frame) interface{} {
 
 func parseInt(s string) int64 {
 	i, err := strconv.ParseInt(s, 10, 0)
-	if err != nil {
-		panic(err)
-	}
-	return i
-}
-
-func parseUint(s string) uint64 {
-	i, err := strconv.ParseUint(s, 10, 0)
 	if err != nil {
 		panic(err)
 	}
@@ -135,4 +128,19 @@ func FN_ADD_NUMERIC(left, right *big.Int) *big.Int {
 }
 func FN_SUBTRACT_NUMERIC(left, right *big.Int) *big.Int {
 	return new(big.Int).Sub(left, right)
+}
+func FN_ABS_NUMERIC(value *big.Int) *big.Int {
+	return new(big.Int).Abs(value)
+}
+func FN_ABS_INT64(value int64) int64 {
+	if value < 0 {
+		return -value
+	}
+	return value
+}
+func FN_ABS_DOUBLE(value float64) float64 {
+	return math.Abs(value)
+}
+func FN_SIGN_NUMERIC(value *big.Int) int {
+	return value.Sign()
 }

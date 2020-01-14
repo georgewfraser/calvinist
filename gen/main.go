@@ -13,6 +13,7 @@ package exec
 
 import (
 	"fmt"
+	"math"
 	"math/big"
 	"time"
 
@@ -21,12 +22,8 @@ import (
 `
 
 var allTypes = []opt.Type{
-	opt.INT32,
 	opt.INT64,
-	opt.UINT32,
-	opt.UINT64,
 	opt.BOOL,
-	opt.FLOAT,
 	opt.DOUBLE,
 	opt.STRING,
 	opt.BYTES,
@@ -43,22 +40,22 @@ var allTypes = []opt.Type{
 }
 
 var numericTypes = []opt.Type{
-	opt.INT32,
 	opt.INT64,
-	opt.UINT32,
-	opt.UINT64,
-	opt.FLOAT,
 	opt.DOUBLE,
 	opt.NUMERIC,
 }
 
+var integerType = []opt.Type{
+	opt.INT64,
+}
+
+var doubleType = []opt.Type{
+	opt.DOUBLE,
+}
+
 func isNumeric(t opt.Type) bool {
 	switch t {
-	case opt.INT32,
-		opt.INT64,
-		opt.UINT32,
-		opt.UINT64,
-		opt.FLOAT,
+	case opt.INT64,
 		opt.DOUBLE,
 		opt.NUMERIC:
 		return true
@@ -68,20 +65,13 @@ func isNumeric(t opt.Type) bool {
 }
 
 var binaryTypes = []opt.Type{
-	opt.INT32,
 	opt.INT64,
-	opt.UINT32,
-	opt.UINT64,
 	// opt.BYTES,
 }
 
 var equalityTypes = []opt.Type{
-	opt.INT32,
 	opt.INT64,
-	opt.UINT32,
-	opt.UINT64,
 	opt.BOOL,
-	opt.FLOAT,
 	opt.DOUBLE,
 	opt.STRING,
 	// opt.DATE,
@@ -93,12 +83,8 @@ var equalityTypes = []opt.Type{
 }
 
 var comparableTypes = []opt.Type{
-	opt.INT32,
 	opt.INT64,
-	opt.UINT32,
-	opt.UINT64,
 	// opt.BOOL,
-	opt.FLOAT,
 	opt.DOUBLE,
 	opt.STRING,
 	// opt.DATE,
@@ -109,7 +95,7 @@ var comparableTypes = []opt.Type{
 	// opt.NUMERIC,
 }
 
-var booleanOnly = []opt.Type{
+var booleanType = []opt.Type{
 	opt.BOOL,
 }
 
@@ -119,29 +105,55 @@ type unaryOperator struct {
 	Types    []opt.Type
 }
 
-func (op unaryOperator) Expr(t opt.Type) string {
+func (op unaryOperator) Stmt(t opt.Type) string {
 	if t == opt.NUMERIC {
-		return fmt.Sprintf("%s_%s(value)", op.Function.String(), t.String())
+		return fmt.Sprintf("return %s_%s(x)", op.Function.String(), t.String())
 	}
-	return fmt.Sprintf("%s value", op.Op)
+	if op.Op != "" {
+		return op.Op
+	}
+	return fmt.Sprintf("return %s_%s(x)", op.Function.String(), t.String())
 }
 
 var unaryFunctions = []unaryOperator{
-	{opt.FN_NOT, "!", booleanOnly},
-	{opt.FN_UNARY_MINUS, "-", numericTypes},
+	{opt.FN_NOT, "return !x", booleanType},
+	{opt.FN_UNARY_MINUS, "return -x", numericTypes},
+	{opt.FN_ABS, "", numericTypes},
+	{opt.FN_SIGN, "if x > 0 { return 1 } else if x < 0 { return -1 } else { return 0 }", numericTypes},
+	{opt.FN_IS_INF, "return math.IsInf(x, 1) || math.IsInf(x, -1)", doubleType},
+	{opt.FN_IS_NAN, "return math.IsNaN(x)", doubleType},
+	{opt.FN_SQRT, "return math.Sqrt(x)", doubleType},
+	{opt.FN_EXP, "return math.Exp(x)", doubleType},
+	{opt.FN_LN, "return math.Log(x)", doubleType},
+	{opt.FN_LOG10, "return math.Log10(x)", doubleType},
+	{opt.FN_TRUNC, "return math.Trunc(x)", doubleType},
+	{opt.FN_CEIL, "return math.Ceil(x)", doubleType},
+	{opt.FN_FLOOR, "return math.Floor(x)", doubleType},
+	{opt.FN_COS, "return math.Cos(x)", doubleType},
+	{opt.FN_COSH, "return math.Cosh(x)", doubleType},
+	{opt.FN_ACOS, "return math.Acos(x)", doubleType},
+	{opt.FN_ACOSH, "return math.Acosh(x)", doubleType},
+	{opt.FN_SIN, "return math.Sin(x)", doubleType},
+	{opt.FN_SINH, "return math.Sinh(x)", doubleType},
+	{opt.FN_ASIN, "return math.Asin(x)", doubleType},
+	{opt.FN_ASINH, "return math.Asinh(x)", doubleType},
+	{opt.FN_TAN, "return math.Tan(x)", doubleType},
+	{opt.FN_TANH, "return math.Tanh(x)", doubleType},
+	{opt.FN_ATAN, "return math.Atan(x)", doubleType},
+	{opt.FN_ATANH, "return math.Atanh(x)", doubleType},
 }
 
 const unaryTemplate = `
 func (node Call) {{.Function}}(frame Frame) interface{} {
-	value := node.Args[0].Execute(frame)
-	if value == nil {
+	x := node.Args[0].Execute(frame)
+	if x == nil {
 		return nil
 	}
 	switch node.Types[0] {
 	{{range $index, $type := .Types}}
 	case opt.{{$type}}: 
-		value := value.({{$type.Name}})
-		return {{$.Expr $type}}
+		x := x.({{$type.Name}})
+		{{$.Stmt $type}}
 	{{end}} 
 	default:
 		panic(node.Types[0])
@@ -156,47 +168,62 @@ type binaryOperator struct {
 
 func (op binaryOperator) Expr(t opt.Type) string {
 	if t == opt.NUMERIC {
-		return fmt.Sprintf("%s_%s(left, right)", op.Function.String(), t.String())
+		return fmt.Sprintf("%s_%s(x, y)", op.Function.String(), t.String())
 	}
-	return fmt.Sprintf("left %s right", op.Op)
+	return op.Op
 }
 
 var binaryFunctions = []binaryOperator{
-	{opt.FN_MULTIPLY, "*", numericTypes},
-	{opt.FN_DIVIDE, "/", numericTypes},
-	{opt.FN_ADD, "+", numericTypes},
-	{opt.FN_SUBTRACT, "-", numericTypes},
-	{opt.FN_BITWISE_LEFT_SHIFT, "<<", binaryTypes},
-	{opt.FN_BITWISE_RIGHT_SHIFT, ">>", binaryTypes},
-	{opt.FN_BITWISE_AND, "&", binaryTypes},
-	{opt.FN_BITWISE_XOR, "^", binaryTypes},
-	{opt.FN_BITWISE_OR, "|", binaryTypes},
-	{opt.FN_EQUAL, "==", equalityTypes},
-	{opt.FN_LESS, "<", comparableTypes},
-	{opt.FN_GREATER, ">", comparableTypes},
-	{opt.FN_LESS_OR_EQUAL, "<=", comparableTypes},
-	{opt.FN_GREATER_OR_EQUAL, ">=", comparableTypes},
-	{opt.FN_NOT_EQUAL, "!=", comparableTypes},
-	{opt.FN_AND, "&&", booleanOnly},
-	{opt.FN_OR, "||", booleanOnly},
+	{opt.FN_MULTIPLY, "x * y", numericTypes},
+	{opt.FN_DIVIDE, "x / y", numericTypes},
+	{opt.FN_ADD, "x + y", numericTypes},
+	{opt.FN_SUBTRACT, "x - y", numericTypes},
+	{opt.FN_BITWISE_LEFT_SHIFT, "x << y", binaryTypes},
+	{opt.FN_BITWISE_RIGHT_SHIFT, "x >> y", binaryTypes},
+	{opt.FN_BITWISE_AND, "x & y", binaryTypes},
+	{opt.FN_BITWISE_XOR, "x ^ y", binaryTypes},
+	{opt.FN_BITWISE_OR, "x | y", binaryTypes},
+	{opt.FN_EQUAL, "x == y", equalityTypes},
+	{opt.FN_LESS, "x < y", comparableTypes},
+	{opt.FN_GREATER, "x > y", comparableTypes},
+	{opt.FN_LESS_OR_EQUAL, "x <= y", comparableTypes},
+	{opt.FN_GREATER_OR_EQUAL, "x >= y", comparableTypes},
+	{opt.FN_NOT_EQUAL, "x != y", comparableTypes},
+	{opt.FN_AND, "x && y", booleanType},
+	{opt.FN_OR, "x || y", booleanType},
+
+	{opt.FN_POW, "math.Pow(x, y)", doubleType},
+	{opt.FN_LOG, "math.Log2(x)/math.Log2(y)", doubleType},
+	{opt.FN_DIV, "x / y", integerType},
+	{opt.FN_MOD, "math.Mod(x, y)", doubleType},
+	{opt.FN_ROUND, "math.Round(x * math.Pow(10, y)) / math.Pow(10, y)", doubleType},
+	{opt.FN_ATAN2, "math.Atan2(x, y)", doubleType},
 }
 
 const binaryTemplate = `
 func (node Call) {{.Function}}(frame Frame) interface{} {
-	left, right := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if left == nil || right == nil {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x == nil || y == nil {
 		return nil
 	}
 	switch node.Types[0] {
 	{{range $index, $type := .Types}}
 	case opt.{{$type}}: 
-		left, right := left.({{$type.Name}}), right.({{$type.Name}})
+		x, y := x.({{$type.Name}}), y.({{$type.Name}})
 		return {{$.Expr $type}}
 	{{end}} 
 	default:
 		panic(node.Types[0])
 	}
 }`
+
+// TODO
+const varargTemplate = ``
+
+var varargFunctions = []unaryOperator{
+	{opt.FN_GREATEST, "", numericTypes},
+	{opt.FN_LEAST, "", numericTypes},
+}
 
 const betweenTemplate = `
 func (node Call) {{.Function}}(frame Frame) interface{} {
@@ -297,8 +324,8 @@ func writeCall(out *os.File) {
 
 const castTemplate = `
 func (node Cast) Execute(frame Frame) interface{} {
-	value := node.Value.Execute(frame)
-	if value == nil {
+	x := node.Value.Execute(frame)
+	if x == nil {
 		return nil
 	}
 	switch node.From {
@@ -307,7 +334,7 @@ func (node Cast) Execute(frame Frame) interface{} {
 		switch node.To {
 		{{range $index, $to := $from.To}}
 		case opt.{{$to.To}}:
-			coerce := value.({{$from.From.Name}})
+			coerce := x.({{$from.From.Name}})
 			return {{$to.CastExpr}}
 		{{end}}
 		default:
@@ -357,11 +384,9 @@ func (cast allowCast) CastExpr() string {
 	}
 	if cast.From == opt.STRING {
 		switch cast.To {
-		case opt.INT32, opt.INT64, opt.ENUM:
+		case opt.INT64, opt.ENUM:
 			return fmt.Sprintf("%s(parseInt(coerce))", cast.To.Name())
-		case opt.UINT32, opt.UINT64:
-			return fmt.Sprintf("%s(parseUint(coerce))", cast.To.Name())
-		case opt.FLOAT, opt.DOUBLE:
+		case opt.DOUBLE:
 			return fmt.Sprintf("%s(parseFloat(coerce))", cast.To.Name())
 		case opt.BOOL:
 			return fmt.Sprintf("%s(parseBool(coerce))", cast.To.Name())
@@ -388,88 +413,23 @@ type allowCast struct {
 
 var allowedCasts = []allowCast{
 	allowCast{opt.BOOL, opt.BOOL, ""},
-	allowCast{opt.BOOL, opt.INT32, ""},
 	allowCast{opt.BOOL, opt.INT64, ""},
-	allowCast{opt.BOOL, opt.UINT32, ""},
-	allowCast{opt.BOOL, opt.UINT64, ""},
 	allowCast{opt.BOOL, opt.STRING, ""},
-
-	allowCast{opt.INT32, opt.BOOL, ""},
-	allowCast{opt.INT32, opt.INT32, ""},
-	allowCast{opt.INT32, opt.INT64, ""},
-	allowCast{opt.INT32, opt.UINT32, ""},
-	allowCast{opt.INT32, opt.UINT64, ""},
-	allowCast{opt.INT32, opt.FLOAT, ""},
-	allowCast{opt.INT32, opt.DOUBLE, ""},
-	allowCast{opt.INT32, opt.STRING, ""},
-	allowCast{opt.INT32, opt.ENUM, ""},
-	allowCast{opt.INT32, opt.NUMERIC, ""},
-
 	allowCast{opt.INT64, opt.BOOL, ""},
-	allowCast{opt.INT64, opt.INT32, ""},
 	allowCast{opt.INT64, opt.INT64, ""},
-	allowCast{opt.INT64, opt.UINT32, ""},
-	allowCast{opt.INT64, opt.UINT64, ""},
-	allowCast{opt.INT64, opt.FLOAT, ""},
 	allowCast{opt.INT64, opt.DOUBLE, ""},
 	allowCast{opt.INT64, opt.STRING, ""},
 	allowCast{opt.INT64, opt.ENUM, ""},
 	allowCast{opt.INT64, opt.NUMERIC, ""},
-
-	allowCast{opt.UINT32, opt.BOOL, ""},
-	allowCast{opt.UINT32, opt.INT32, ""},
-	allowCast{opt.UINT32, opt.INT64, ""},
-	allowCast{opt.UINT32, opt.UINT32, ""},
-	allowCast{opt.UINT32, opt.UINT64, ""},
-	allowCast{opt.UINT32, opt.FLOAT, ""},
-	allowCast{opt.UINT32, opt.DOUBLE, ""},
-	allowCast{opt.UINT32, opt.STRING, ""},
-	allowCast{opt.UINT32, opt.ENUM, ""},
-	allowCast{opt.UINT32, opt.NUMERIC, ""},
-
-	allowCast{opt.UINT64, opt.BOOL, ""},
-	allowCast{opt.UINT64, opt.INT32, ""},
-	allowCast{opt.UINT64, opt.INT64, ""},
-	allowCast{opt.UINT64, opt.UINT32, ""},
-	allowCast{opt.UINT64, opt.UINT64, ""},
-	allowCast{opt.UINT64, opt.FLOAT, ""},
-	allowCast{opt.UINT64, opt.DOUBLE, ""},
-	allowCast{opt.UINT64, opt.STRING, ""},
-	allowCast{opt.UINT64, opt.ENUM, ""},
-	allowCast{opt.UINT64, opt.NUMERIC, ""},
-
-	allowCast{opt.NUMERIC, opt.INT32, ""},
 	allowCast{opt.NUMERIC, opt.INT64, ""},
-	allowCast{opt.NUMERIC, opt.UINT32, ""},
-	allowCast{opt.NUMERIC, opt.UINT64, ""},
-	allowCast{opt.NUMERIC, opt.FLOAT, ""},
 	allowCast{opt.NUMERIC, opt.DOUBLE, ""},
 	allowCast{opt.NUMERIC, opt.NUMERIC, ""},
 	allowCast{opt.NUMERIC, opt.STRING, ""},
-
-	allowCast{opt.FLOAT, opt.INT32, ""},
-	allowCast{opt.FLOAT, opt.INT64, ""},
-	allowCast{opt.FLOAT, opt.UINT32, ""},
-	allowCast{opt.FLOAT, opt.UINT64, ""},
-	allowCast{opt.FLOAT, opt.FLOAT, ""},
-	allowCast{opt.FLOAT, opt.DOUBLE, ""},
-	allowCast{opt.FLOAT, opt.STRING, ""},
-	allowCast{opt.FLOAT, opt.NUMERIC, ""},
-
-	allowCast{opt.DOUBLE, opt.INT32, ""},
 	allowCast{opt.DOUBLE, opt.INT64, ""},
-	allowCast{opt.DOUBLE, opt.UINT32, ""},
-	allowCast{opt.DOUBLE, opt.UINT64, ""},
-	allowCast{opt.DOUBLE, opt.FLOAT, ""},
 	allowCast{opt.DOUBLE, opt.DOUBLE, ""},
 	allowCast{opt.DOUBLE, opt.STRING, ""},
 	allowCast{opt.DOUBLE, opt.NUMERIC, ""},
-
-	allowCast{opt.STRING, opt.INT32, ""},
 	allowCast{opt.STRING, opt.INT64, ""},
-	allowCast{opt.STRING, opt.UINT32, ""},
-	allowCast{opt.STRING, opt.UINT64, ""},
-	allowCast{opt.STRING, opt.FLOAT, ""},
 	allowCast{opt.STRING, opt.DOUBLE, ""},
 	allowCast{opt.STRING, opt.STRING, ""},
 	allowCast{opt.STRING, opt.BYTES, ""},
@@ -481,43 +441,30 @@ var allowedCasts = []allowCast{
 	allowCast{opt.STRING, opt.PROTO, ""},
 	allowCast{opt.STRING, opt.BOOL, ""},
 	allowCast{opt.STRING, opt.NUMERIC, ""},
-
 	allowCast{opt.BYTES, opt.BYTES, ""},
 	allowCast{opt.BYTES, opt.STRING, "string(coerce)"},
 	allowCast{opt.BYTES, opt.PROTO, ""},
-
 	allowCast{opt.DATE, opt.DATE, ""},
 	allowCast{opt.DATE, opt.DATETIME, ""},
 	allowCast{opt.DATE, opt.TIMESTAMP, "dateToTime(coerce)"},
 	allowCast{opt.DATE, opt.STRING, ""},
-
 	allowCast{opt.TIMESTAMP, opt.DATE, "timeToDate(coerce)"},
 	allowCast{opt.TIMESTAMP, opt.DATETIME, ""},
 	allowCast{opt.TIMESTAMP, opt.TIME, ""},
 	allowCast{opt.TIMESTAMP, opt.TIMESTAMP, ""},
 	allowCast{opt.TIMESTAMP, opt.STRING, "formatTime(coerce)"},
-
 	allowCast{opt.TIME, opt.TIME, ""},
 	allowCast{opt.TIME, opt.STRING, ""},
-
 	allowCast{opt.DATETIME, opt.DATE, ""},
 	allowCast{opt.DATETIME, opt.DATETIME, ""},
 	allowCast{opt.DATETIME, opt.STRING, ""},
 	allowCast{opt.DATETIME, opt.TIME, ""},
 	allowCast{opt.DATETIME, opt.TIMESTAMP, ""},
-
 	allowCast{opt.GEOGRAPHY, opt.GEOGRAPHY, ""},
-
 	allowCast{opt.ENUM, opt.STRING, ""},
-
-	allowCast{opt.ENUM, opt.INT32, ""},
 	allowCast{opt.ENUM, opt.INT64, ""},
-	allowCast{opt.ENUM, opt.UINT32, ""},
-	allowCast{opt.ENUM, opt.UINT64, ""},
-
 	allowCast{opt.PROTO, opt.STRING, ""},
 	allowCast{opt.PROTO, opt.BYTES, ""},
-
 	allowCast{opt.ENUM, opt.ENUM, ""},
 	allowCast{opt.PROTO, opt.PROTO, ""},
 	allowCast{opt.ARRAY, opt.ARRAY, ""},
