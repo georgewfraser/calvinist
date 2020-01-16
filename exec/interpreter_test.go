@@ -3,12 +3,12 @@ package exec
 import (
 	"context"
 	"encoding/base64"
+	"fmt"
 	"math/big"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/BurntSushi/toml"
 	"github.com/georgewfraser/calvinist/meta"
@@ -75,7 +75,7 @@ func TestInterpreter(t *testing.T) {
 		tuple = normalizeTypes(tuple)
 		if !reflect.DeepEqual(tt.Expect, tuple) {
 			t.Log(tt.Query)
-			t.Error(tuple)
+			t.Error(fmt.Sprintf("\n%#v\n%#v", tt.Expect, tuple))
 		}
 		actual.Test = append(actual.Test, testCase{tt.Query, tuple})
 	}
@@ -90,11 +90,11 @@ func TestInterpreter(t *testing.T) {
 }
 
 func TestNormalizeTypes(t *testing.T) {
-	expect := []interface{}{int64(1), float64(1.0), time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), "Zm9v"}
-	actual := []interface{}{uint32(1), 1.0, time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), []byte("foo")}
+	expect := []interface{}{"Zm9v"}
+	actual := []interface{}{[]byte("foo")}
 	actual = normalizeTypes(actual)
 	if !reflect.DeepEqual(expect, actual) {
-		t.Error("\n", expect, "\n", actual)
+		t.Error(fmt.Sprintf("\n%#v\n%#v", expect, actual))
 	}
 }
 
@@ -104,18 +104,6 @@ func normalizeTypes(tuple []interface{}) []interface{} {
 			tuple[i] = "<nil>"
 		}
 		switch value := value.(type) {
-		case uint32:
-			tuple[i] = int64(value)
-		case uint64:
-			tuple[i] = int64(value)
-		case int32:
-			tuple[i] = int64(value)
-		case int64:
-			tuple[i] = int64(value)
-		case float32:
-			tuple[i] = float64(value)
-		case float64:
-			tuple[i] = float64(value)
 		case *big.Int:
 			tuple[i] = float64(value.Int64()) / 1e9
 		case []byte:

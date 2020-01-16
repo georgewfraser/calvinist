@@ -31,10 +31,10 @@ type Column struct {
 }
 
 type Call struct {
-	Fn      Function
-	Args    []ScalarExpr
-	Types   []Type
-	Returns Type
+	Function Function
+	Args     []ScalarExpr
+	Types    []Type
+	Returns  Type
 }
 
 type Cast struct {
@@ -96,7 +96,7 @@ func (e Column) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, *e.Column.ColumnId)
 }
 func (e Call) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, e.Fn)
+	binary.Write(h, binary.LittleEndian, e.Function)
 	for _, a := range e.Args {
 		a.hash(h)
 	}
@@ -120,7 +120,7 @@ func (e Column) equal(that ScalarExpr) bool {
 }
 func (e Call) equal(that ScalarExpr) bool {
 	if that, ok := that.(Call); ok {
-		if e.Fn != that.Fn {
+		if e.Function != that.Function {
 			return false
 		}
 		if len(e.Args) != len(that.Args) {
@@ -162,7 +162,7 @@ func (e Column) String() string {
 func (e Call) String() string {
 	var s strings.Builder
 	s.WriteRune('(')
-	s.WriteString(e.Fn.Name())
+	s.WriteString(e.Function.Name())
 	for _, a := range e.Args {
 		s.WriteRune(' ')
 		s.WriteString(a.String())

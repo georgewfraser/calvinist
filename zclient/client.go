@@ -123,7 +123,9 @@ func dockerClient() *client.Client {
 }
 
 func createZetaSqlServer(docker *client.Client) string {
-	removeExistingContainer(docker)
+	if id := alreadyRunning(docker); id != "" {
+		return id
+	}
 	log.Print("create test-zetasql-server container")
 	exposedPorts, portMap, err := nat.ParsePortSpecs([]string{"127.0.0.1:50051:50051/tcp"})
 	if err != nil {
@@ -146,6 +148,19 @@ func createZetaSqlServer(docker *client.Client) string {
 		panic(err)
 	}
 	return container.ID
+}
+
+func alreadyRunning(docker *client.Client) string {
+	filterName := filters.NewArgs()
+	filterName.Add("name", "test-zetasql-server")
+	existing, err := docker.ContainerList(context.Background(), types.ContainerListOptions{Filters: filterName, All: true})
+	if err != nil {
+		panic(err)
+	}
+	for _, container := range existing {
+		return container.ID
+	}
+	return ""
 }
 
 func removeExistingContainer(docker *client.Client) {

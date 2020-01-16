@@ -2,1292 +2,1440 @@
 package exec
 
 import (
-	"fmt"
-	"math"
+	"bytes"
 	"math/big"
+	"math/bits"
 	"time"
 
 	"github.com/georgewfraser/calvinist/opt"
 )
 
-func (node Call) FN_NOT(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+// Unary operators
+
+func (node Call) FN_BIT_COUNT_INT64(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.BOOL:
-		x := x.(bool)
-		return !x
-
-	default:
-		panic(node.Types[0])
-	}
+	x := xOrNil.(int64)
+	return int64(bits.OnesCount64(uint64(x)))
 }
 
-func (node Call) FN_UNARY_MINUS(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+func (node Call) FN_BITWISE_NOT_INT64(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x := x.(int64)
-		return -x
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return -x
-
-	case opt.NUMERIC:
-		x := x.(*big.Int)
-		return FN_UNARY_MINUS_NUMERIC(x)
-
-	default:
-		panic(node.Types[0])
-	}
+	x := xOrNil.(int64)
+	return ^x
 }
 
-func (node Call) FN_ABS(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+func (node Call) FN_EXTRACT_DATE_TIMESTAMP(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x := x.(int64)
-		return FN_ABS_INT64(x)
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return FN_ABS_DOUBLE(x)
-
-	case opt.NUMERIC:
-		x := x.(*big.Int)
-		return FN_ABS_NUMERIC(x)
-
-	default:
-		panic(node.Types[0])
-	}
+	x := xOrNil.(time.Time)
+	return extractDate(x)
 }
 
-func (node Call) FN_SIGN(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+func (node Call) FN_NOT_BOOL(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
 		return nil
 	}
-	switch node.Types[0] {
+	x := xOrNil.(bool)
+	return !x
+}
 
-	case opt.INT64:
-		x := x.(int64)
-		if x > 0 {
-			return 1
-		} else if x < 0 {
-			return -1
+func (node Call) FN_UNARY_MINUS_INT64(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(int64)
+	return -x
+}
+
+func (node Call) FN_UNARY_MINUS_DOUBLE(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(float64)
+	return -x
+}
+
+func (node Call) FN_UNARY_MINUS_NUMERIC(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(*big.Int)
+	return new(big.Int).Neg(x)
+}
+
+// Binary operators
+
+func (node Call) FN_ADD_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x + y
+}
+
+func (node Call) FN_ADD_DOUBLE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(float64), yOrNil.(float64)
+	return x + y
+}
+
+func (node Call) FN_ADD_NUMERIC(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
+	return new(big.Int).Add(x, y)
+}
+
+func (node Call) FN_BITWISE_AND_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x & y
+}
+
+func (node Call) FN_BITWISE_OR_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x | y
+}
+
+func (node Call) FN_BITWISE_XOR_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x ^ y
+}
+
+func (node Call) FN_DIVIDE_DOUBLE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(float64), yOrNil.(float64)
+	return x / y
+}
+
+func (node Call) FN_DIVIDE_NUMERIC(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
+	one := big.NewInt(1e9)
+	one.Mul(one, x)
+	one.Div(one, y)
+	return one
+}
+
+func (node Call) FN_EQUAL_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x == y
+}
+
+func (node Call) FN_EQUAL_BOOL(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(bool), yOrNil.(bool)
+	return x == y
+}
+
+func (node Call) FN_EQUAL_DOUBLE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(float64), yOrNil.(float64)
+	return x == y
+}
+
+func (node Call) FN_EQUAL_STRING(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(string), yOrNil.(string)
+	return x == y
+}
+
+func (node Call) FN_EQUAL_BYTES(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.([]uint8), yOrNil.([]uint8)
+	return bytes.Equal(x, y)
+}
+
+func (node Call) FN_EQUAL_DATE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(time.Time)
+	return x.Equal(y)
+}
+
+func (node Call) FN_EQUAL_TIMESTAMP(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(time.Time)
+	return x.Equal(y)
+}
+
+func (node Call) FN_EQUAL_ENUM(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int32), yOrNil.(int32)
+	return x == y
+}
+
+func (node Call) FN_EQUAL_NUMERIC(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
+	return x.Cmp(y) == 0
+}
+
+func (node Call) FN_GREATER_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x > y
+}
+
+func (node Call) FN_GREATER_BOOL(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(bool), yOrNil.(bool)
+	return x && !y
+}
+
+func (node Call) FN_GREATER_DOUBLE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(float64), yOrNil.(float64)
+	return x > y
+}
+
+func (node Call) FN_GREATER_STRING(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(string), yOrNil.(string)
+	return x > y
+}
+
+func (node Call) FN_GREATER_BYTES(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.([]uint8), yOrNil.([]uint8)
+	return bytes.Compare(x, y) > 0
+}
+
+func (node Call) FN_GREATER_DATE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(time.Time)
+	return x.After(y)
+}
+
+func (node Call) FN_GREATER_TIMESTAMP(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(time.Time)
+	return x.After(y)
+}
+
+func (node Call) FN_GREATER_ENUM(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int32), yOrNil.(int32)
+	return x > y
+}
+
+func (node Call) FN_GREATER_NUMERIC(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
+	return x.Cmp(y) > 0
+}
+
+func (node Call) FN_GREATER_OR_EQUAL_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x >= y
+}
+
+func (node Call) FN_GREATER_OR_EQUAL_BOOL(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(bool), yOrNil.(bool)
+	return x || !y
+}
+
+func (node Call) FN_GREATER_OR_EQUAL_DOUBLE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(float64), yOrNil.(float64)
+	return x >= y
+}
+
+func (node Call) FN_GREATER_OR_EQUAL_STRING(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(string), yOrNil.(string)
+	return x >= y
+}
+
+func (node Call) FN_GREATER_OR_EQUAL_BYTES(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.([]uint8), yOrNil.([]uint8)
+	return bytes.Compare(x, y) >= 0
+}
+
+func (node Call) FN_GREATER_OR_EQUAL_DATE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(time.Time)
+	return x.After(y) || x.Equal(y)
+}
+
+func (node Call) FN_GREATER_OR_EQUAL_TIMESTAMP(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(time.Time)
+	return x.After(y) || x.Equal(y)
+}
+
+func (node Call) FN_GREATER_OR_EQUAL_ENUM(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int32), yOrNil.(int32)
+	return x >= y
+}
+
+func (node Call) FN_GREATER_OR_EQUAL_NUMERIC(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
+	return x.Cmp(y) >= 0
+}
+
+func (node Call) FN_LESS_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x < y
+}
+
+func (node Call) FN_LESS_BOOL(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(bool), yOrNil.(bool)
+	return !x && y
+}
+
+func (node Call) FN_LESS_DOUBLE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(float64), yOrNil.(float64)
+	return x < y
+}
+
+func (node Call) FN_LESS_STRING(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(string), yOrNil.(string)
+	return x < y
+}
+
+func (node Call) FN_LESS_BYTES(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.([]uint8), yOrNil.([]uint8)
+	return bytes.Compare(x, y) < 0
+}
+
+func (node Call) FN_LESS_DATE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(time.Time)
+	return x.Before(y)
+}
+
+func (node Call) FN_LESS_TIMESTAMP(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(time.Time)
+	return x.Before(y)
+}
+
+func (node Call) FN_LESS_ENUM(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int32), yOrNil.(int32)
+	return x < y
+}
+
+func (node Call) FN_LESS_NUMERIC(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
+	return x.Cmp(y) < 0
+}
+
+func (node Call) FN_LESS_OR_EQUAL_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x <= y
+}
+
+func (node Call) FN_LESS_OR_EQUAL_BOOL(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(bool), yOrNil.(bool)
+	return !x || y
+}
+
+func (node Call) FN_LESS_OR_EQUAL_DOUBLE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(float64), yOrNil.(float64)
+	return x <= y
+}
+
+func (node Call) FN_LESS_OR_EQUAL_STRING(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(string), yOrNil.(string)
+	return x <= y
+}
+
+func (node Call) FN_LESS_OR_EQUAL_BYTES(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.([]uint8), yOrNil.([]uint8)
+	return bytes.Compare(x, y) <= 0
+}
+
+func (node Call) FN_LESS_OR_EQUAL_DATE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(time.Time)
+	return x.Before(y) || x.Equal(y)
+}
+
+func (node Call) FN_LESS_OR_EQUAL_TIMESTAMP(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(time.Time)
+	return x.Before(y) || x.Equal(y)
+}
+
+func (node Call) FN_LESS_OR_EQUAL_ENUM(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int32), yOrNil.(int32)
+	return x <= y
+}
+
+func (node Call) FN_LESS_OR_EQUAL_NUMERIC(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
+	return x.Cmp(y) <= 0
+}
+
+func (node Call) FN_MULTIPLY_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x * y
+}
+
+func (node Call) FN_MULTIPLY_DOUBLE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(float64), yOrNil.(float64)
+	return x * y
+}
+
+func (node Call) FN_MULTIPLY_NUMERIC(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
+	prod := new(big.Int)
+	prod.Mul(x, y)
+	prod.Div(prod, big.NewInt(1e9))
+	return prod
+}
+
+func (node Call) FN_NOT_EQUAL_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x != y
+}
+
+func (node Call) FN_NOT_EQUAL_BOOL(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(bool), yOrNil.(bool)
+	return x != y
+}
+
+func (node Call) FN_NOT_EQUAL_DOUBLE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(float64), yOrNil.(float64)
+	return x != y
+}
+
+func (node Call) FN_NOT_EQUAL_STRING(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(string), yOrNil.(string)
+	return x != y
+}
+
+func (node Call) FN_NOT_EQUAL_BYTES(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.([]uint8), yOrNil.([]uint8)
+	return !bytes.Equal(x, y)
+}
+
+func (node Call) FN_NOT_EQUAL_DATE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(time.Time)
+	return !x.Equal(y)
+}
+
+func (node Call) FN_NOT_EQUAL_TIMESTAMP(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(time.Time)
+	return !x.Equal(y)
+}
+
+func (node Call) FN_NOT_EQUAL_ENUM(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int32), yOrNil.(int32)
+	return x != y
+}
+
+func (node Call) FN_NOT_EQUAL_NUMERIC(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
+	return x.Cmp(y) != 0
+}
+
+func (node Call) FN_SUBTRACT_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x - y
+}
+
+func (node Call) FN_SUBTRACT_DOUBLE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(float64), yOrNil.(float64)
+	return x - y
+}
+
+func (node Call) FN_SUBTRACT_NUMERIC(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
+	return new(big.Int).Sub(x, y)
+}
+
+// Two-argument functions
+
+func (node Call) FN_BITWISE_LEFT_SHIFT_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x << y
+}
+
+func (node Call) FN_BITWISE_RIGHT_SHIFT_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x >> y
+}
+
+func (node Call) FN_EXTRACT_DATE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(int32)
+	return extractDatePart(x, y)
+}
+
+func (node Call) FN_EXTRACT_TIMESTAMP(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(int32)
+	return extractDatePart(x, y)
+}
+
+func (node Call) FN_LIKE_STRING(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(string), yOrNil.(string)
+	return like(x, y)
+}
+
+// Three-argument functions
+
+func (node Call) FN_BETWEEN_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(int64), yOrNil.(int64), zOrNil.(int64)
+	return y <= x && x <= z
+}
+
+func (node Call) FN_BETWEEN_BOOL(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(bool), yOrNil.(bool), zOrNil.(bool)
+	return y == x || x == z
+}
+
+func (node Call) FN_BETWEEN_DOUBLE(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(float64), yOrNil.(float64), zOrNil.(float64)
+	return y <= x && x <= z
+}
+
+func (node Call) FN_BETWEEN_STRING(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(string), yOrNil.(string), zOrNil.(string)
+	return y <= x && x <= z
+}
+
+func (node Call) FN_BETWEEN_BYTES(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.([]uint8), yOrNil.([]uint8), zOrNil.([]uint8)
+	return bytes.Compare(y, x) <= 0 && bytes.Compare(x, z) <= 0
+}
+
+func (node Call) FN_BETWEEN_DATE(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(time.Time), yOrNil.(time.Time), zOrNil.(time.Time)
+	return (y.Before(x) || y.Equal(x)) && (x.Before(z) || x.Equal(z))
+}
+
+func (node Call) FN_BETWEEN_TIMESTAMP(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(time.Time), yOrNil.(time.Time), zOrNil.(time.Time)
+	return (y.Before(x) || y.Equal(x)) && (x.Before(z) || x.Equal(z))
+}
+
+func (node Call) FN_BETWEEN_ENUM(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(int32), yOrNil.(int32), zOrNil.(int32)
+	return y <= x && x <= z
+}
+
+func (node Call) FN_BETWEEN_NUMERIC(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(*big.Int), yOrNil.(*big.Int), zOrNil.(*big.Int)
+	return y.Cmp(x) <= 0 && x.Cmp(z) <= 0
+}
+
+// N-argument functions
+
+func (node Call) FN_AND_BOOL(frame Frame) interface{} {
+	args := make([]bool, len(node.Args))
+	returnNil := false
+	for i, node := range node.Args {
+		eval := node.Execute(frame)
+		if eval == nil {
+			returnNil = true
 		} else {
-			return 0
+			args[i] = eval.(bool)
 		}
+	}
+	if returnNil {
+		return nil
+	}
+	for _, x := range args {
+		if !x {
+			return false
+		}
+	}
+	return true
+}
 
-	case opt.DOUBLE:
-		x := x.(float64)
-		if x > 0 {
-			return 1
-		} else if x < 0 {
-			return -1
+func (node Call) FN_IN_INT64(frame Frame) interface{} {
+	args := make([]int64, len(node.Args))
+	returnNil := false
+	for i, node := range node.Args {
+		eval := node.Execute(frame)
+		if eval == nil {
+			returnNil = true
 		} else {
-			return 0
+			args[i] = eval.(int64)
 		}
-
-	case opt.NUMERIC:
-		x := x.(*big.Int)
-		return FN_SIGN_NUMERIC(x)
-
-	default:
-		panic(node.Types[0])
 	}
-}
-
-func (node Call) FN_IS_INF(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+	if returnNil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.IsInf(x, 1) || math.IsInf(x, -1)
-
-	default:
-		panic(node.Types[0])
+	for i := 1; i < len(args); i++ {
+		if args[0] == args[i] {
+			return true
+		}
 	}
+	return false
 }
 
-func (node Call) FN_IS_NAN(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+func (node Call) FN_IN_BOOL(frame Frame) interface{} {
+	args := make([]bool, len(node.Args))
+	returnNil := false
+	for i, node := range node.Args {
+		eval := node.Execute(frame)
+		if eval == nil {
+			returnNil = true
+		} else {
+			args[i] = eval.(bool)
+		}
+	}
+	if returnNil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.IsNaN(x)
-
-	default:
-		panic(node.Types[0])
+	for i := 1; i < len(args); i++ {
+		if args[0] == args[i] {
+			return true
+		}
 	}
+	return false
 }
 
-func (node Call) FN_SQRT(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+func (node Call) FN_IN_DOUBLE(frame Frame) interface{} {
+	args := make([]float64, len(node.Args))
+	returnNil := false
+	for i, node := range node.Args {
+		eval := node.Execute(frame)
+		if eval == nil {
+			returnNil = true
+		} else {
+			args[i] = eval.(float64)
+		}
+	}
+	if returnNil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Sqrt(x)
-
-	default:
-		panic(node.Types[0])
+	for i := 1; i < len(args); i++ {
+		if args[0] == args[i] {
+			return true
+		}
 	}
+	return false
 }
 
-func (node Call) FN_EXP(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+func (node Call) FN_IN_STRING(frame Frame) interface{} {
+	args := make([]string, len(node.Args))
+	returnNil := false
+	for i, node := range node.Args {
+		eval := node.Execute(frame)
+		if eval == nil {
+			returnNil = true
+		} else {
+			args[i] = eval.(string)
+		}
+	}
+	if returnNil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Exp(x)
-
-	default:
-		panic(node.Types[0])
+	for i := 1; i < len(args); i++ {
+		if args[0] == args[i] {
+			return true
+		}
 	}
+	return false
 }
 
-func (node Call) FN_LN(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+func (node Call) FN_IN_BYTES(frame Frame) interface{} {
+	args := make([][]uint8, len(node.Args))
+	returnNil := false
+	for i, node := range node.Args {
+		eval := node.Execute(frame)
+		if eval == nil {
+			returnNil = true
+		} else {
+			args[i] = eval.([]uint8)
+		}
+	}
+	if returnNil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Log(x)
-
-	default:
-		panic(node.Types[0])
+	for i := 1; i < len(args); i++ {
+		if bytes.Equal(args[0], args[i]) {
+			return true
+		}
 	}
+	return false
 }
 
-func (node Call) FN_LOG10(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+func (node Call) FN_IN_DATE(frame Frame) interface{} {
+	args := make([]time.Time, len(node.Args))
+	returnNil := false
+	for i, node := range node.Args {
+		eval := node.Execute(frame)
+		if eval == nil {
+			returnNil = true
+		} else {
+			args[i] = eval.(time.Time)
+		}
+	}
+	if returnNil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Log10(x)
-
-	default:
-		panic(node.Types[0])
+	for i := 1; i < len(args); i++ {
+		if args[0].Equal(args[i]) {
+			return true
+		}
 	}
+	return false
 }
 
-func (node Call) FN_TRUNC(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+func (node Call) FN_IN_TIMESTAMP(frame Frame) interface{} {
+	args := make([]time.Time, len(node.Args))
+	returnNil := false
+	for i, node := range node.Args {
+		eval := node.Execute(frame)
+		if eval == nil {
+			returnNil = true
+		} else {
+			args[i] = eval.(time.Time)
+		}
+	}
+	if returnNil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Trunc(x)
-
-	default:
-		panic(node.Types[0])
+	for i := 1; i < len(args); i++ {
+		if args[0].Equal(args[i]) {
+			return true
+		}
 	}
+	return false
 }
 
-func (node Call) FN_CEIL(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+func (node Call) FN_IN_ENUM(frame Frame) interface{} {
+	args := make([]int32, len(node.Args))
+	returnNil := false
+	for i, node := range node.Args {
+		eval := node.Execute(frame)
+		if eval == nil {
+			returnNil = true
+		} else {
+			args[i] = eval.(int32)
+		}
+	}
+	if returnNil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Ceil(x)
-
-	default:
-		panic(node.Types[0])
+	for i := 1; i < len(args); i++ {
+		if args[0] == args[i] {
+			return true
+		}
 	}
+	return false
 }
 
-func (node Call) FN_FLOOR(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+func (node Call) FN_IN_NUMERIC(frame Frame) interface{} {
+	args := make([]*big.Int, len(node.Args))
+	returnNil := false
+	for i, node := range node.Args {
+		eval := node.Execute(frame)
+		if eval == nil {
+			returnNil = true
+		} else {
+			args[i] = eval.(*big.Int)
+		}
+	}
+	if returnNil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Floor(x)
-
-	default:
-		panic(node.Types[0])
+	for i := 1; i < len(args); i++ {
+		if args[0].Cmp(args[i]) == 0 {
+			return true
+		}
 	}
+	return false
 }
 
-func (node Call) FN_COS(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
+func (node Call) FN_OR_BOOL(frame Frame) interface{} {
+	args := make([]bool, len(node.Args))
+	returnNil := false
+	for i, node := range node.Args {
+		eval := node.Execute(frame)
+		if eval == nil {
+			returnNil = true
+		} else {
+			args[i] = eval.(bool)
+		}
+	}
+	if returnNil {
 		return nil
 	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Cos(x)
-
-	default:
-		panic(node.Types[0])
+	for _, x := range args {
+		if x {
+			return true
+		}
 	}
+	return false
 }
 
-func (node Call) FN_COSH(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Cosh(x)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_ACOS(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Acos(x)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_ACOSH(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Acosh(x)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_SIN(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Sin(x)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_SINH(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Sinh(x)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_ASIN(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Asin(x)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_ASINH(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Asinh(x)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_TAN(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Tan(x)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_TANH(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Tanh(x)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_ATAN(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Atan(x)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_ATANH(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	if x == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x := x.(float64)
-		return math.Atanh(x)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_MULTIPLY(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x * y
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return x * y
-
-	case opt.NUMERIC:
-		x, y := x.(*big.Int), y.(*big.Int)
-		return FN_MULTIPLY_NUMERIC(x, y)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_DIVIDE(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x / y
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return x / y
-
-	case opt.NUMERIC:
-		x, y := x.(*big.Int), y.(*big.Int)
-		return FN_DIVIDE_NUMERIC(x, y)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_ADD(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x + y
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return x + y
-
-	case opt.NUMERIC:
-		x, y := x.(*big.Int), y.(*big.Int)
-		return FN_ADD_NUMERIC(x, y)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_SUBTRACT(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x - y
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return x - y
-
-	case opt.NUMERIC:
-		x, y := x.(*big.Int), y.(*big.Int)
-		return FN_SUBTRACT_NUMERIC(x, y)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_BITWISE_LEFT_SHIFT(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x << y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_BITWISE_RIGHT_SHIFT(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x >> y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_BITWISE_AND(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x & y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_BITWISE_XOR(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x ^ y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_BITWISE_OR(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x | y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_EQUAL(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x == y
-
-	case opt.BOOL:
-		x, y := x.(bool), y.(bool)
-		return x == y
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return x == y
-
-	case opt.STRING:
-		x, y := x.(string), y.(string)
-		return x == y
-
-	case opt.ENUM:
-		x, y := x.(int32), y.(int32)
-		return x == y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_LESS(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x < y
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return x < y
-
-	case opt.STRING:
-		x, y := x.(string), y.(string)
-		return x < y
-
-	case opt.ENUM:
-		x, y := x.(int32), y.(int32)
-		return x < y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_GREATER(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x > y
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return x > y
-
-	case opt.STRING:
-		x, y := x.(string), y.(string)
-		return x > y
-
-	case opt.ENUM:
-		x, y := x.(int32), y.(int32)
-		return x > y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_LESS_OR_EQUAL(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x <= y
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return x <= y
-
-	case opt.STRING:
-		x, y := x.(string), y.(string)
-		return x <= y
-
-	case opt.ENUM:
-		x, y := x.(int32), y.(int32)
-		return x <= y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_GREATER_OR_EQUAL(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x >= y
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return x >= y
-
-	case opt.STRING:
-		x, y := x.(string), y.(string)
-		return x >= y
-
-	case opt.ENUM:
-		x, y := x.(int32), y.(int32)
-		return x >= y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_NOT_EQUAL(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x != y
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return x != y
-
-	case opt.STRING:
-		x, y := x.(string), y.(string)
-		return x != y
-
-	case opt.ENUM:
-		x, y := x.(int32), y.(int32)
-		return x != y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_AND(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.BOOL:
-		x, y := x.(bool), y.(bool)
-		return x && y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_OR(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.BOOL:
-		x, y := x.(bool), y.(bool)
-		return x || y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_POW(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return math.Pow(x, y)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_LOG(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return math.Log2(x) / math.Log2(y)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_DIV(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		x, y := x.(int64), y.(int64)
-		return x / y
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_MOD(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return math.Mod(x, y)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_ROUND(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return math.Round(x*math.Pow(10, y)) / math.Pow(10, y)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_ATAN2(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x == nil || y == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.DOUBLE:
-		x, y := x.(float64), y.(float64)
-		return math.Atan2(x, y)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
-func (node Call) FN_BETWEEN(frame Frame) interface{} {
-	test, lower, upper := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
-	if test == nil || lower == nil || upper == nil {
-		return nil
-	}
-	switch node.Types[0] {
-
-	case opt.INT64:
-		return lower.(int64) <= test.(int64) && test.(int64) <= upper.(int64)
-
-	case opt.DOUBLE:
-		return lower.(float64) <= test.(float64) && test.(float64) <= upper.(float64)
-
-	case opt.STRING:
-		return lower.(string) <= test.(string) && test.(string) <= upper.(string)
-
-	case opt.ENUM:
-		return lower.(int32) <= test.(int32) && test.(int32) <= upper.(int32)
-
-	default:
-		panic(node.Types[0])
-	}
-}
-
+// Dispatch function
 func (node Call) Execute(frame Frame) interface{} {
-	switch node.Fn {
+	switch node.Function {
 
+	// Unary operators
+
+	case opt.FN_BIT_COUNT:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_BIT_COUNT_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
+	case opt.FN_BITWISE_NOT:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_BITWISE_NOT_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
+	case opt.FN_EXTRACT_DATE:
+		switch node.Types[0] {
+		case opt.TIMESTAMP:
+			return node.FN_EXTRACT_DATE_TIMESTAMP(frame)
+		default:
+			panic(node.Types[0])
+		}
 	case opt.FN_NOT:
-		return node.FN_NOT(frame)
-
+		switch node.Types[0] {
+		case opt.BOOL:
+			return node.FN_NOT_BOOL(frame)
+		default:
+			panic(node.Types[0])
+		}
 	case opt.FN_UNARY_MINUS:
-		return node.FN_UNARY_MINUS(frame)
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_UNARY_MINUS_INT64(frame)
+		case opt.DOUBLE:
+			return node.FN_UNARY_MINUS_DOUBLE(frame)
+		case opt.NUMERIC:
+			return node.FN_UNARY_MINUS_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
 
-	case opt.FN_ABS:
-		return node.FN_ABS(frame)
-
-	case opt.FN_SIGN:
-		return node.FN_SIGN(frame)
-
-	case opt.FN_IS_INF:
-		return node.FN_IS_INF(frame)
-
-	case opt.FN_IS_NAN:
-		return node.FN_IS_NAN(frame)
-
-	case opt.FN_SQRT:
-		return node.FN_SQRT(frame)
-
-	case opt.FN_EXP:
-		return node.FN_EXP(frame)
-
-	case opt.FN_LN:
-		return node.FN_LN(frame)
-
-	case opt.FN_LOG10:
-		return node.FN_LOG10(frame)
-
-	case opt.FN_TRUNC:
-		return node.FN_TRUNC(frame)
-
-	case opt.FN_CEIL:
-		return node.FN_CEIL(frame)
-
-	case opt.FN_FLOOR:
-		return node.FN_FLOOR(frame)
-
-	case opt.FN_COS:
-		return node.FN_COS(frame)
-
-	case opt.FN_COSH:
-		return node.FN_COSH(frame)
-
-	case opt.FN_ACOS:
-		return node.FN_ACOS(frame)
-
-	case opt.FN_ACOSH:
-		return node.FN_ACOSH(frame)
-
-	case opt.FN_SIN:
-		return node.FN_SIN(frame)
-
-	case opt.FN_SINH:
-		return node.FN_SINH(frame)
-
-	case opt.FN_ASIN:
-		return node.FN_ASIN(frame)
-
-	case opt.FN_ASINH:
-		return node.FN_ASINH(frame)
-
-	case opt.FN_TAN:
-		return node.FN_TAN(frame)
-
-	case opt.FN_TANH:
-		return node.FN_TANH(frame)
-
-	case opt.FN_ATAN:
-		return node.FN_ATAN(frame)
-
-	case opt.FN_ATANH:
-		return node.FN_ATANH(frame)
-
-	case opt.FN_MULTIPLY:
-		return node.FN_MULTIPLY(frame)
-
-	case opt.FN_DIVIDE:
-		return node.FN_DIVIDE(frame)
+	// Binary operators
 
 	case opt.FN_ADD:
-		return node.FN_ADD(frame)
-
-	case opt.FN_SUBTRACT:
-		return node.FN_SUBTRACT(frame)
-
-	case opt.FN_BITWISE_LEFT_SHIFT:
-		return node.FN_BITWISE_LEFT_SHIFT(frame)
-
-	case opt.FN_BITWISE_RIGHT_SHIFT:
-		return node.FN_BITWISE_RIGHT_SHIFT(frame)
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_ADD_INT64(frame)
+		case opt.DOUBLE:
+			return node.FN_ADD_DOUBLE(frame)
+		case opt.NUMERIC:
+			return node.FN_ADD_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
 
 	case opt.FN_BITWISE_AND:
-		return node.FN_BITWISE_AND(frame)
-
-	case opt.FN_BITWISE_XOR:
-		return node.FN_BITWISE_XOR(frame)
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_BITWISE_AND_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
 
 	case opt.FN_BITWISE_OR:
-		return node.FN_BITWISE_OR(frame)
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_BITWISE_OR_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
+
+	case opt.FN_BITWISE_XOR:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_BITWISE_XOR_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
+
+	case opt.FN_DIVIDE:
+		switch node.Types[0] {
+		case opt.DOUBLE:
+			return node.FN_DIVIDE_DOUBLE(frame)
+		case opt.NUMERIC:
+			return node.FN_DIVIDE_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
 
 	case opt.FN_EQUAL:
-		return node.FN_EQUAL(frame)
-
-	case opt.FN_LESS:
-		return node.FN_LESS(frame)
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_EQUAL_INT64(frame)
+		case opt.BOOL:
+			return node.FN_EQUAL_BOOL(frame)
+		case opt.DOUBLE:
+			return node.FN_EQUAL_DOUBLE(frame)
+		case opt.STRING:
+			return node.FN_EQUAL_STRING(frame)
+		case opt.BYTES:
+			return node.FN_EQUAL_BYTES(frame)
+		case opt.DATE:
+			return node.FN_EQUAL_DATE(frame)
+		case opt.TIMESTAMP:
+			return node.FN_EQUAL_TIMESTAMP(frame)
+		case opt.ENUM:
+			return node.FN_EQUAL_ENUM(frame)
+		case opt.NUMERIC:
+			return node.FN_EQUAL_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
 
 	case opt.FN_GREATER:
-		return node.FN_GREATER(frame)
-
-	case opt.FN_LESS_OR_EQUAL:
-		return node.FN_LESS_OR_EQUAL(frame)
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_GREATER_INT64(frame)
+		case opt.BOOL:
+			return node.FN_GREATER_BOOL(frame)
+		case opt.DOUBLE:
+			return node.FN_GREATER_DOUBLE(frame)
+		case opt.STRING:
+			return node.FN_GREATER_STRING(frame)
+		case opt.BYTES:
+			return node.FN_GREATER_BYTES(frame)
+		case opt.DATE:
+			return node.FN_GREATER_DATE(frame)
+		case opt.TIMESTAMP:
+			return node.FN_GREATER_TIMESTAMP(frame)
+		case opt.ENUM:
+			return node.FN_GREATER_ENUM(frame)
+		case opt.NUMERIC:
+			return node.FN_GREATER_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
 
 	case opt.FN_GREATER_OR_EQUAL:
-		return node.FN_GREATER_OR_EQUAL(frame)
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_GREATER_OR_EQUAL_INT64(frame)
+		case opt.BOOL:
+			return node.FN_GREATER_OR_EQUAL_BOOL(frame)
+		case opt.DOUBLE:
+			return node.FN_GREATER_OR_EQUAL_DOUBLE(frame)
+		case opt.STRING:
+			return node.FN_GREATER_OR_EQUAL_STRING(frame)
+		case opt.BYTES:
+			return node.FN_GREATER_OR_EQUAL_BYTES(frame)
+		case opt.DATE:
+			return node.FN_GREATER_OR_EQUAL_DATE(frame)
+		case opt.TIMESTAMP:
+			return node.FN_GREATER_OR_EQUAL_TIMESTAMP(frame)
+		case opt.ENUM:
+			return node.FN_GREATER_OR_EQUAL_ENUM(frame)
+		case opt.NUMERIC:
+			return node.FN_GREATER_OR_EQUAL_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
+
+	case opt.FN_LESS:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_LESS_INT64(frame)
+		case opt.BOOL:
+			return node.FN_LESS_BOOL(frame)
+		case opt.DOUBLE:
+			return node.FN_LESS_DOUBLE(frame)
+		case opt.STRING:
+			return node.FN_LESS_STRING(frame)
+		case opt.BYTES:
+			return node.FN_LESS_BYTES(frame)
+		case opt.DATE:
+			return node.FN_LESS_DATE(frame)
+		case opt.TIMESTAMP:
+			return node.FN_LESS_TIMESTAMP(frame)
+		case opt.ENUM:
+			return node.FN_LESS_ENUM(frame)
+		case opt.NUMERIC:
+			return node.FN_LESS_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
+
+	case opt.FN_LESS_OR_EQUAL:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_LESS_OR_EQUAL_INT64(frame)
+		case opt.BOOL:
+			return node.FN_LESS_OR_EQUAL_BOOL(frame)
+		case opt.DOUBLE:
+			return node.FN_LESS_OR_EQUAL_DOUBLE(frame)
+		case opt.STRING:
+			return node.FN_LESS_OR_EQUAL_STRING(frame)
+		case opt.BYTES:
+			return node.FN_LESS_OR_EQUAL_BYTES(frame)
+		case opt.DATE:
+			return node.FN_LESS_OR_EQUAL_DATE(frame)
+		case opt.TIMESTAMP:
+			return node.FN_LESS_OR_EQUAL_TIMESTAMP(frame)
+		case opt.ENUM:
+			return node.FN_LESS_OR_EQUAL_ENUM(frame)
+		case opt.NUMERIC:
+			return node.FN_LESS_OR_EQUAL_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
+
+	case opt.FN_MULTIPLY:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_MULTIPLY_INT64(frame)
+		case opt.DOUBLE:
+			return node.FN_MULTIPLY_DOUBLE(frame)
+		case opt.NUMERIC:
+			return node.FN_MULTIPLY_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
 
 	case opt.FN_NOT_EQUAL:
-		return node.FN_NOT_EQUAL(frame)
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_NOT_EQUAL_INT64(frame)
+		case opt.BOOL:
+			return node.FN_NOT_EQUAL_BOOL(frame)
+		case opt.DOUBLE:
+			return node.FN_NOT_EQUAL_DOUBLE(frame)
+		case opt.STRING:
+			return node.FN_NOT_EQUAL_STRING(frame)
+		case opt.BYTES:
+			return node.FN_NOT_EQUAL_BYTES(frame)
+		case opt.DATE:
+			return node.FN_NOT_EQUAL_DATE(frame)
+		case opt.TIMESTAMP:
+			return node.FN_NOT_EQUAL_TIMESTAMP(frame)
+		case opt.ENUM:
+			return node.FN_NOT_EQUAL_ENUM(frame)
+		case opt.NUMERIC:
+			return node.FN_NOT_EQUAL_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
 
-	case opt.FN_AND:
-		return node.FN_AND(frame)
+	case opt.FN_SUBTRACT:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_SUBTRACT_INT64(frame)
+		case opt.DOUBLE:
+			return node.FN_SUBTRACT_DOUBLE(frame)
+		case opt.NUMERIC:
+			return node.FN_SUBTRACT_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
 
-	case opt.FN_OR:
-		return node.FN_OR(frame)
+	// 2-argument functions
 
-	case opt.FN_POW:
-		return node.FN_POW(frame)
+	case opt.FN_BITWISE_LEFT_SHIFT:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_BITWISE_LEFT_SHIFT_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
 
-	case opt.FN_LOG:
-		return node.FN_LOG(frame)
+	case opt.FN_BITWISE_RIGHT_SHIFT:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_BITWISE_RIGHT_SHIFT_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
 
-	case opt.FN_DIV:
-		return node.FN_DIV(frame)
+	case opt.FN_EXTRACT:
+		switch node.Types[0] {
+		case opt.DATE:
+			return node.FN_EXTRACT_DATE(frame)
+		case opt.TIMESTAMP:
+			return node.FN_EXTRACT_TIMESTAMP(frame)
+		default:
+			panic(node.Types[0])
+		}
 
-	case opt.FN_MOD:
-		return node.FN_MOD(frame)
+	case opt.FN_LIKE:
+		switch node.Types[0] {
+		case opt.STRING:
+			return node.FN_LIKE_STRING(frame)
+		default:
+			panic(node.Types[0])
+		}
 
-	case opt.FN_ROUND:
-		return node.FN_ROUND(frame)
-
-	case opt.FN_ATAN2:
-		return node.FN_ATAN2(frame)
+	// 3-argument functions
 
 	case opt.FN_BETWEEN:
-		return node.FN_BETWEEN(frame)
-
-	case opt.FN_IS_NULL:
-		return node.FN_IS_NULL(frame)
-
-	default:
-		panic(node.Fn)
-	}
-}
-
-func (node Cast) Execute(frame Frame) interface{} {
-	x := node.Value.Execute(frame)
-	if x == nil {
-		return nil
-	}
-	switch node.From {
-
-	case opt.INT64:
-		switch node.To {
-
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_BETWEEN_INT64(frame)
 		case opt.BOOL:
-			coerce := x.(int64)
-			return coerce != 0
-
-		case opt.INT64:
-			coerce := x.(int64)
-			return coerce
-
+			return node.FN_BETWEEN_BOOL(frame)
 		case opt.DOUBLE:
-			coerce := x.(int64)
-			return float64(coerce)
-
+			return node.FN_BETWEEN_DOUBLE(frame)
 		case opt.STRING:
-			coerce := x.(int64)
-			return fmt.Sprintf("%v", coerce)
-
-		case opt.ENUM:
-			coerce := x.(int64)
-			return int32(coerce)
-
-		default:
-			panic(node.To)
-		}
-
-	case opt.BOOL:
-		switch node.To {
-
-		case opt.BOOL:
-			coerce := x.(bool)
-			return coerce
-
-		case opt.INT64:
-			coerce := x.(bool)
-			return int64(boolToInt(coerce))
-
-		case opt.STRING:
-			coerce := x.(bool)
-			return fmt.Sprintf("%v", coerce)
-
-		default:
-			panic(node.To)
-		}
-
-	case opt.DOUBLE:
-		switch node.To {
-
-		case opt.INT64:
-			coerce := x.(float64)
-			return int64(coerce)
-
-		case opt.DOUBLE:
-			coerce := x.(float64)
-			return coerce
-
-		case opt.STRING:
-			coerce := x.(float64)
-			return fmt.Sprintf("%v", coerce)
-
-		default:
-			panic(node.To)
-		}
-
-	case opt.STRING:
-		switch node.To {
-
-		case opt.INT64:
-			coerce := x.(string)
-			return int64(parseInt(coerce))
-
-		case opt.DOUBLE:
-			coerce := x.(string)
-			return float64(parseFloat(coerce))
-
-		case opt.STRING:
-			coerce := x.(string)
-			return coerce
-
+			return node.FN_BETWEEN_STRING(frame)
 		case opt.BYTES:
-			coerce := x.(string)
-			return []uint8(coerce)
-
+			return node.FN_BETWEEN_BYTES(frame)
 		case opt.DATE:
-			coerce := x.(string)
-			return parseTime(coerce)
-
+			return node.FN_BETWEEN_DATE(frame)
 		case opt.TIMESTAMP:
-			coerce := x.(string)
-			return parseTime(coerce)
-
+			return node.FN_BETWEEN_TIMESTAMP(frame)
 		case opt.ENUM:
-			coerce := x.(string)
-			return int32(parseInt(coerce))
+			return node.FN_BETWEEN_ENUM(frame)
+		case opt.NUMERIC:
+			return node.FN_BETWEEN_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
 
+	// N-argument functions
+
+	case opt.FN_AND:
+		switch node.Types[0] {
 		case opt.BOOL:
-			coerce := x.(string)
-			return bool(parseBool(coerce))
-
+			return node.FN_AND_BOOL(frame)
 		default:
-			panic(node.To)
+			panic(node.Types[0])
 		}
 
-	case opt.BYTES:
-		switch node.To {
-
-		case opt.BYTES:
-			coerce := x.([]uint8)
-			return coerce
-
-		case opt.STRING:
-			coerce := x.([]uint8)
-			return string(coerce)
-
-		default:
-			panic(node.To)
-		}
-
-	case opt.DATE:
-		switch node.To {
-
-		case opt.DATE:
-			coerce := x.(time.Time)
-			return coerce
-
-		case opt.TIMESTAMP:
-			coerce := x.(time.Time)
-			return dateToTime(coerce)
-
-		case opt.STRING:
-			coerce := x.(time.Time)
-			return fmt.Sprintf("%v", coerce)
-
-		default:
-			panic(node.To)
-		}
-
-	case opt.TIMESTAMP:
-		switch node.To {
-
-		case opt.DATE:
-			coerce := x.(time.Time)
-			return timeToDate(coerce)
-
-		case opt.TIMESTAMP:
-			coerce := x.(time.Time)
-			return coerce
-
-		case opt.STRING:
-			coerce := x.(time.Time)
-			return formatTime(coerce)
-
-		default:
-			panic(node.To)
-		}
-
-	case opt.ENUM:
-		switch node.To {
-
-		case opt.STRING:
-			coerce := x.(int32)
-			return fmt.Sprintf("%v", coerce)
-
+	case opt.FN_IN:
+		switch node.Types[0] {
 		case opt.INT64:
-			coerce := x.(int32)
-			return int64(coerce)
-
+			return node.FN_IN_INT64(frame)
+		case opt.BOOL:
+			return node.FN_IN_BOOL(frame)
+		case opt.DOUBLE:
+			return node.FN_IN_DOUBLE(frame)
+		case opt.STRING:
+			return node.FN_IN_STRING(frame)
+		case opt.BYTES:
+			return node.FN_IN_BYTES(frame)
+		case opt.DATE:
+			return node.FN_IN_DATE(frame)
+		case opt.TIMESTAMP:
+			return node.FN_IN_TIMESTAMP(frame)
 		case opt.ENUM:
-			coerce := x.(int32)
-			return coerce
-
+			return node.FN_IN_ENUM(frame)
+		case opt.NUMERIC:
+			return node.FN_IN_NUMERIC(frame)
 		default:
-			panic(node.To)
+			panic(node.Types[0])
+		}
+
+	case opt.FN_OR:
+		switch node.Types[0] {
+		case opt.BOOL:
+			return node.FN_OR_BOOL(frame)
+		default:
+			panic(node.Types[0])
 		}
 
 	default:
-		panic(node.From)
+		panic(node.Function)
 	}
 }

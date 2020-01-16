@@ -349,7 +349,7 @@ func canIndexScan(filter LogicalFilter, get LogicalGet) bool {
 }
 func isIndexPredicate(p ScalarExpr, table *zetasql.ResolvedTableScanProto) bool {
 	if p, ok := p.(Call); ok {
-		return p.Fn == FN_EQUAL && isIndexColumn(p.Args[0], table) || isIndexColumn(p.Args[1], table)
+		return p.Function == FN_EQUAL && isIndexColumn(p.Args[0], table) || isIndexColumn(p.Args[1], table)
 	}
 	return false
 }
@@ -503,7 +503,7 @@ func isEquiPredicate(p ScalarExpr, leftTable, rightTable Schema) (left, right Sc
 	if !isCall {
 		return
 	}
-	if call.Fn != FN_EQUAL {
+	if call.Function != FN_EQUAL {
 		return
 	}
 	leftColumn, rightColumn := call.Args[0].used(), call.Args[1].used()
@@ -604,10 +604,10 @@ func removeMarkPredicate(join LogicalJoin) []ScalarExpr {
 	return removePredicate(join.Predicates, Column{join.Mark})
 }
 func isAntiJoin(join LogicalJoin) bool {
-	return containsPredicate(join.Predicates, Call{Fn: FN_NOT, Args: []ScalarExpr{Column{join.Mark}}})
+	return containsPredicate(join.Predicates, Call{Function: FN_NOT, Args: []ScalarExpr{Column{join.Mark}}})
 }
 func removeNotMarkPredicate(join LogicalJoin) []ScalarExpr {
-	return removePredicate(join.Predicates, Call{Fn: FN_NOT, Args: []ScalarExpr{Column{join.Mark}}})
+	return removePredicate(join.Predicates, Call{Function: FN_NOT, Args: []ScalarExpr{Column{join.Mark}}})
 }
 func containsPredicate(predicates []ScalarExpr, test ScalarExpr) bool {
 	for _, p := range predicates {
@@ -726,7 +726,7 @@ func inline(e ScalarExpr, subst map[int64]ScalarExpr) ScalarExpr {
 		for i, a := range e.Args {
 			args[i] = inline(a, subst)
 		}
-		return Call{e.Fn, args, e.Types, e.Returns}
+		return Call{e.Function, args, e.Types, e.Returns}
 	case Cast:
 		return Cast{inline(e.Value, subst), e.From, e.To}
 	default:

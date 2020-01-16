@@ -204,7 +204,7 @@ func (comp *compiler) compileNode(e opt.ScalarExpr) Node {
 		return Get{comp.offset(e.Column)}
 	case opt.Call:
 		var call Call
-		call.Fn = e.Fn
+		call.Function = e.Function
 		call.Types = e.Types
 		call.Returns = e.Returns
 		call.Args = make([]Node, len(e.Args))

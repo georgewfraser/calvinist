@@ -324,7 +324,7 @@ func (ss *sspace) predicateSelectivity(e ScalarExpr, input logicalProps) float64
 		return 0.5
 	case Call:
 		// TODO more fns
-		switch e.Fn {
+		switch e.Function {
 		case FN_EQUAL:
 			left := ss.uniqueCardinality(e.Args[0], input)
 			right := ss.uniqueCardinality(e.Args[1], input)

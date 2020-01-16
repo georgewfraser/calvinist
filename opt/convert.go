@@ -432,7 +432,7 @@ func goValue(e *zetasql.ValueProto) interface{} {
 	case *zetasql.ValueProto_BytesValue:
 		return node.BytesValue
 	case *zetasql.ValueProto_DateValue:
-		return time.Date(1970, 1, int(node.DateValue), 0, 0, 0, 0, time.UTC)
+		return time.Date(1970, 1, int(node.DateValue+1), 0, 0, 0, 0, time.UTC)
 	case *zetasql.ValueProto_EnumValue:
 		return node.EnumValue
 	case *zetasql.ValueProto_ArrayValue:

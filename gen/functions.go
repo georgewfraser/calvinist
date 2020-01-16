@@ -41,9 +41,7 @@ const (
 	diff_type
 	double_type
 	double_type_between_0_and_1
-	float_type
 	has_numeric_type
-	int32_type
 	int64_type
 	int64_type_non_null_positive_non_agg
 	int64_type_optional_non_null_non_agg
@@ -53,9 +51,9 @@ const (
 	string_type_optional
 	time_type
 	timestamp_type
-	uint32_type
-	uint64_type
 )
+
+func (t builtInType) String() {}
 
 var allBuiltInFunctions = registerFunctions()
 
@@ -302,7 +300,6 @@ func registerFunctions() map[string]builtInFunction {
 	register(builtInFunction{"$add", scalar,
 		[]builtInSignature{
 			{int64_type, []builtInType{int64_type, int64_type}},
-			{uint64_type, []builtInType{uint64_type, uint64_type}},
 			{double_type, []builtInType{double_type, double_type}},
 			{numeric_type, []builtInType{numeric_type, numeric_type}},
 		},
@@ -310,7 +307,6 @@ func registerFunctions() map[string]builtInFunction {
 	register(builtInFunction{"$subtract", scalar,
 		[]builtInSignature{
 			{int64_type, []builtInType{int64_type, int64_type}},
-			{int64_type, []builtInType{uint64_type, uint64_type}},
 			{numeric_type, []builtInType{numeric_type, numeric_type}},
 			{double_type, []builtInType{double_type, double_type}},
 		},
@@ -324,79 +320,56 @@ func registerFunctions() map[string]builtInFunction {
 	register(builtInFunction{"$multiply", scalar,
 		[]builtInSignature{
 			{int64_type, []builtInType{int64_type, int64_type}},
-			{uint64_type, []builtInType{uint64_type, uint64_type}},
 			{double_type, []builtInType{double_type, double_type}},
 			{numeric_type, []builtInType{numeric_type, numeric_type}},
 		},
 	})
 	register(builtInFunction{"$unary_minus", scalar,
 		[]builtInSignature{
-			{int32_type, []builtInType{int32_type}},
 			{int64_type, []builtInType{int64_type}},
-			{float_type, []builtInType{float_type}},
 			{double_type, []builtInType{double_type}},
 			{numeric_type, []builtInType{numeric_type}},
 		},
 	})
 	register(builtInFunction{"$bitwise_not", scalar,
 		[]builtInSignature{
-			{int32_type, []builtInType{int32_type}},
 			{int64_type, []builtInType{int64_type}},
-			{uint32_type, []builtInType{uint32_type}},
-			{uint64_type, []builtInType{uint64_type}},
 			{bytes_type, []builtInType{bytes_type}},
 		},
 	})
 	register(builtInFunction{"$bitwise_or", scalar,
 		[]builtInSignature{
-			{int32_type, []builtInType{int32_type, int32_type}},
 			{int64_type, []builtInType{int64_type, int64_type}},
-			{uint32_type, []builtInType{uint32_type, uint32_type}},
-			{uint64_type, []builtInType{uint64_type, uint64_type}},
 			{bytes_type, []builtInType{bytes_type, bytes_type}},
 		},
 	})
 	register(builtInFunction{"$bitwise_xor", scalar,
 		[]builtInSignature{
-			{int32_type, []builtInType{int32_type, int32_type}},
 			{int64_type, []builtInType{int64_type, int64_type}},
-			{uint32_type, []builtInType{uint32_type, uint32_type}},
-			{uint64_type, []builtInType{uint64_type, uint64_type}},
 			{bytes_type, []builtInType{bytes_type, bytes_type}},
 		},
 	})
 	register(builtInFunction{"$bitwise_and", scalar,
 		[]builtInSignature{
-			{int32_type, []builtInType{int32_type, int32_type}},
 			{int64_type, []builtInType{int64_type, int64_type}},
-			{uint32_type, []builtInType{uint32_type, uint32_type}},
-			{uint64_type, []builtInType{uint64_type, uint64_type}},
 			{bytes_type, []builtInType{bytes_type, bytes_type}},
 		},
 	})
 	register(builtInFunction{"$bitwise_left_shift", scalar,
 		[]builtInSignature{
-			{int32_type, []builtInType{int32_type, int64_type}},
 			{int64_type, []builtInType{int64_type, int64_type}},
-			{uint32_type, []builtInType{uint32_type, int64_type}},
-			{uint64_type, []builtInType{uint64_type, int64_type}},
 			{bytes_type, []builtInType{bytes_type, int64_type}},
 		},
 	})
 	register(builtInFunction{"$bitwise_right_shift", scalar,
 		[]builtInSignature{
-			{int32_type, []builtInType{int32_type, int64_type}},
 			{int64_type, []builtInType{int64_type, int64_type}},
-			{uint32_type, []builtInType{uint32_type, int64_type}},
-			{uint64_type, []builtInType{uint64_type, int64_type}},
 			{bytes_type, []builtInType{bytes_type, int64_type}},
 		},
 	})
 	register(builtInFunction{"bit_count", scalar,
 		[]builtInSignature{
-			{int64_type, []builtInType{int32_type}},
 			{int64_type, []builtInType{int64_type}},
-			{int64_type, []builtInType{uint64_type}},
 			{int64_type, []builtInType{bytes_type}}},
 	})
 	register(builtInFunction{"any_value", aggregate,
@@ -419,37 +392,26 @@ func registerFunctions() map[string]builtInFunction {
 	register(builtInFunction{"sum", aggregate,
 		[]builtInSignature{
 			{int64_type, []builtInType{int64_type}},
-			{uint64_type, []builtInType{uint64_type}},
 			{double_type, []builtInType{double_type}},
 			{numeric_type, []builtInType{numeric_type}}},
 	})
 	register(builtInFunction{"avg", aggregate,
 		[]builtInSignature{
 			{double_type, []builtInType{int64_type}},
-			{double_type, []builtInType{uint64_type}},
 			{double_type, []builtInType{double_type}},
 			{numeric_type, []builtInType{numeric_type}}},
 	})
 	register(builtInFunction{"bit_and", aggregate,
 		[]builtInSignature{
-			{int32_type, []builtInType{int32_type}},
-			{int64_type, []builtInType{int64_type}},
-			{uint32_type, []builtInType{uint32_type}},
-			{uint64_type, []builtInType{uint64_type}}},
+			{int64_type, []builtInType{int64_type}}},
 	})
 	register(builtInFunction{"bit_or", aggregate,
 		[]builtInSignature{
-			{int32_type, []builtInType{int32_type}},
-			{int64_type, []builtInType{int64_type}},
-			{uint32_type, []builtInType{uint32_type}},
-			{uint64_type, []builtInType{uint64_type}}},
+			{int64_type, []builtInType{int64_type}}},
 	})
 	register(builtInFunction{"bit_xor", aggregate,
 		[]builtInSignature{
-			{int32_type, []builtInType{int32_type}},
-			{int64_type, []builtInType{int64_type}},
-			{uint32_type, []builtInType{uint32_type}},
-			{uint64_type, []builtInType{uint64_type}}},
+			{int64_type, []builtInType{int64_type}}},
 	})
 	register(builtInFunction{"logical_and", aggregate,
 		[]builtInSignature{
@@ -506,7 +468,6 @@ func registerFunctions() map[string]builtInFunction {
 				int64_type_non_null_positive_non_agg},
 			},
 			{any_type, []builtInType{any_type_supports_grouping,
-				uint64_type,
 				int64_type_non_null_positive_non_agg},
 			},
 			{any_type, []builtInType{any_type_supports_grouping,
@@ -651,43 +612,31 @@ func registerFunctions() map[string]builtInFunction {
 	register(builtInFunction{"$equal", scalar,
 		[]builtInSignature{
 			{bool_type, []builtInType{any_type, any_type}},
-			{bool_type, []builtInType{int64_type, uint64_type}},
-			{bool_type, []builtInType{uint64_type, int64_type}},
 		},
 	})
 	register(builtInFunction{"$not_equal", scalar,
 		[]builtInSignature{
 			{bool_type, []builtInType{any_type, any_type}},
-			{bool_type, []builtInType{int64_type, uint64_type}},
-			{bool_type, []builtInType{uint64_type, int64_type}},
 		},
 	})
 	register(builtInFunction{"$less", scalar,
 		[]builtInSignature{
 			{bool_type, []builtInType{any_type, any_type}},
-			{bool_type, []builtInType{int64_type, uint64_type}},
-			{bool_type, []builtInType{uint64_type, int64_type}},
 		},
 	})
 	register(builtInFunction{"$less_or_equal", scalar,
 		[]builtInSignature{
 			{bool_type, []builtInType{any_type, any_type}},
-			{bool_type, []builtInType{int64_type, uint64_type}},
-			{bool_type, []builtInType{uint64_type, int64_type}},
 		},
 	})
 	register(builtInFunction{"$greater_or_equal", scalar,
 		[]builtInSignature{
 			{bool_type, []builtInType{any_type, any_type}},
-			{bool_type, []builtInType{int64_type, uint64_type}},
-			{bool_type, []builtInType{uint64_type, int64_type}},
 		},
 	})
 	register(builtInFunction{"$greater", scalar,
 		[]builtInSignature{
 			{bool_type, []builtInType{any_type, any_type}},
-			{bool_type, []builtInType{int64_type, uint64_type}},
-			{bool_type, []builtInType{uint64_type, int64_type}},
 		},
 	})
 	register(builtInFunction{"$between", scalar,
@@ -697,12 +646,6 @@ func registerFunctions() map[string]builtInFunction {
 	})
 	register(builtInFunction{"$between", scalar,
 		[]builtInSignature{
-			{bool_type, []builtInType{int64_type, uint64_type, uint64_type}},
-			{bool_type, []builtInType{uint64_type, int64_type, uint64_type}},
-			{bool_type, []builtInType{uint64_type, uint64_type, int64_type}},
-			{bool_type, []builtInType{uint64_type, int64_type, int64_type}},
-			{bool_type, []builtInType{int64_type, uint64_type, int64_type}},
-			{bool_type, []builtInType{int64_type, int64_type, uint64_type}},
 			{bool_type, []builtInType{any_type, any_type, any_type}},
 		},
 	})
