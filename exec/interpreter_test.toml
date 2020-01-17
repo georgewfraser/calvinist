@@ -173,3 +173,51 @@ Expect = [false, false, false, false, false, false, false]
 [[Test]]
 Query = "select true and true and false, false or false or true"
 Expect = [false, true]
+
+[[Test]]
+Query = "select date_from_unix_date(18262), timestamp_from_unix_seconds(1577836800), timestamp_from_unix_millis(1577836800000), timestamp_from_unix_micros(1577836800000000), timestamp_seconds(1577836800), timestamp_millis(1577836800000), timestamp_micros(1577836800000000)"
+Expect = [2020-01-01T00:00:00Z, 2020-01-01T00:00:00Z, 2020-01-01T00:00:00Z, 2020-01-01T00:00:00Z, 2020-01-01T00:00:00Z, 2020-01-01T00:00:00Z, 2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select unix_date(date '2020-01-01'), unix_seconds(timestamp '2020-01-01'), unix_millis(timestamp '2020-01-01'), unix_micros(timestamp '2020-01-01')"
+Expect = [18262, 1577836800, 1577836800000, 1577836800000000]
+
+[[Test]]
+Query = "select date_trunc(date '2020-01-01', day), date_trunc(date '2020-01-01', week), date_trunc(date '2020-01-01', week(sunday)), date_trunc(date '2020-01-01', week(monday)), date_trunc(date '2020-01-01', week(tuesday)), date_trunc(date '2020-01-01', week(wednesday)), date_trunc(date '2020-01-01', week(thursday)), date_trunc(date '2020-01-01', week(friday)), date_trunc(date '2020-01-01', week(saturday)), date_trunc(date '2020-01-01', isoweek), date_trunc(date '2020-01-01', month), date_trunc(date '2020-01-01', quarter), date_trunc(date '2020-01-01', year), date_trunc(date '2020-01-01', isoyear)"
+Expect = [2020-01-01T00:00:00Z, 2019-12-29T00:00:00Z, 2019-12-29T00:00:00Z, 2019-12-30T00:00:00Z, 2019-12-31T00:00:00Z, 2020-01-01T00:00:00Z, 2019-12-26T00:00:00Z, 2019-12-27T00:00:00Z, 2019-12-28T00:00:00Z, 2019-12-30T00:00:00Z, 2020-01-01T00:00:00Z, 2020-01-01T00:00:00Z, 2020-01-01T00:00:00Z, 2019-12-30T00:00:00Z]
+
+[[Test]]
+Query = "select unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', microsecond)), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', millisecond)), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', second)), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', minute)), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', hour)), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', day))"
+Expect = [1577926923004005, 1577926923004000, 1577926923000000, 1577926920000000, 1577926800000000, 1577923200000000]
+
+[[Test]]
+Query = "select unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', week)), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', week(monday))), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', week(tuesday))), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', week(wednesday))), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', week(thursday))), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', week(friday))), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', week(saturday))), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', isoweek))"
+Expect = [1577577600000000, 1577664000000000, 1577750400000000, 1577836800000000, 1577923200000000, 1577404800000000, 1577491200000000, 1577664000000000]
+
+[[Test]]
+Query = "select unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', month)), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', quarter)), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', year)), unix_micros(timestamp_trunc(timestamp '2020-01-02 01:02:03.004005', isoyear))"
+Expect = [1577836800000000, 1577836800000000, 1577836800000000, 1577664000000000]
+
+[[Test]]
+Query = "select date_add(date '2020-01-01', interval 1 day), date_add(date '2020-01-01', interval 1 week), date_add(date '2020-01-01', interval 1 month), date_add(date '2020-01-01', interval 1 quarter), date_add(date '2020-01-01', interval 1 year)"
+Expect = [2020-01-02T00:00:00Z, 2020-01-08T00:00:00Z, 2020-02-01T00:00:00Z, 2020-04-01T00:00:00Z, 2021-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select unix_micros(timestamp_add(timestamp '2020-01-02 01:02:03.004005', interval 1 microsecond)), unix_micros(timestamp_add(timestamp '2020-01-02 01:02:03.004005', interval 1 millisecond)), unix_micros(timestamp_add(timestamp '2020-01-02 01:02:03.004005', interval 1 second)), unix_micros(timestamp_add(timestamp '2020-01-02 01:02:03.004005', interval 1 minute)), unix_micros(timestamp_add(timestamp '2020-01-02 01:02:03.004005', interval 1 hour)), unix_micros(timestamp_add(timestamp '2020-01-02 01:02:03.004005', interval 1 day))"
+Expect = [1577926923004006, 1577926923005005, 1577926924004005, 1577926983004005, 1577930523004005, 1578013323004005]
+
+[[Test]]
+Query = "select date_sub(date '2020-01-01', interval 1 day), date_sub(date '2020-01-01', interval 1 week), date_sub(date '2020-01-01', interval 1 month), date_sub(date '2020-01-01', interval 1 quarter), date_sub(date '2020-01-01', interval 1 year)"
+Expect = [2019-12-31T00:00:00Z, 2019-12-25T00:00:00Z, 2019-12-01T00:00:00Z, 2019-10-01T00:00:00Z, 2019-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select unix_micros(timestamp_sub(timestamp '2020-01-02 01:02:03.004005', interval 1 microsecond)), unix_micros(timestamp_sub(timestamp '2020-01-02 01:02:03.004005', interval 1 millisecond)), unix_micros(timestamp_sub(timestamp '2020-01-02 01:02:03.004005', interval 1 second)), unix_micros(timestamp_sub(timestamp '2020-01-02 01:02:03.004005', interval 1 minute)), unix_micros(timestamp_sub(timestamp '2020-01-02 01:02:03.004005', interval 1 hour)), unix_micros(timestamp_sub(timestamp '2020-01-02 01:02:03.004005', interval 1 day))"
+Expect = [1577926923004004, 1577926923003005, 1577926922004005, 1577926863004005, 1577923323004005, 1577840523004005]
+
+[[Test]]
+Query = "select date_diff(date '2020-01-01', date '2001-01-01', year), date_diff(date '2020-01-01', date '2001-01-01', month), date_diff(date '2020-01-01', date '2001-01-01', day), date_diff(date '2020-01-01', date '2001-01-01', quarter), date_diff(date '2020-01-01', date '2001-01-01', week), date_diff(date '2020-01-01', date '2001-01-01', isoyear), date_diff(date '2020-01-01', date '2001-01-01', isoweek), date_diff(date '2020-01-01', date '2001-01-01', week(monday)), date_diff(date '2020-01-01', date '2001-01-01', week(tuesday)), date_diff(date '2020-01-01', date '2001-01-01', week(wednesday)), date_diff(date '2020-01-01', date '2001-01-01', week(thursday)), date_diff(date '2020-01-01', date '2001-01-01', week(friday)), date_diff(date '2020-01-01', date '2001-01-01', week(saturday))"
+Expect = [19, 228, 6939, 76, 991, 19, 991, 991, 992, 992, 991, 991, 991]
+
+[[Test]]
+Query = "select timestamp_diff(timestamp '2020-01-01', timestamp '2001-01-01', hour), timestamp_diff(timestamp '2020-01-01', timestamp '2001-01-01', minute), timestamp_diff(timestamp '2020-01-01', timestamp '2001-01-01', second), timestamp_diff(timestamp '2020-01-01', timestamp '2001-01-01', millisecond), timestamp_diff(timestamp '2020-01-01', timestamp '2001-01-01', microsecond)"
+Expect = [166536, 9992160, 599529600, 599529600000, 599529600000000]

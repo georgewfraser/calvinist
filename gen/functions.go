@@ -99,24 +99,15 @@ func registerFunctions() map[string]builtInFunction {
 	})
 	register(builtInFunction{"timestamp_from_unix_seconds", scalar,
 		[]builtInSignature{
-			{timestamp_type, []builtInType{int64_type}},
-			{timestamp_type, []builtInType{timestamp_type}}},
+			{timestamp_type, []builtInType{int64_type}}},
 	})
 	register(builtInFunction{"timestamp_from_unix_millis", scalar,
 		[]builtInSignature{
-			{timestamp_type, []builtInType{int64_type}},
-			{timestamp_type, []builtInType{timestamp_type}}},
+			{timestamp_type, []builtInType{int64_type}}},
 	})
 	register(builtInFunction{"timestamp_from_unix_micros", scalar,
 		[]builtInSignature{
-			{timestamp_type, []builtInType{int64_type}},
-			{timestamp_type, []builtInType{timestamp_type}}},
-	})
-	register(builtInFunction{"timestamp", scalar,
-		[]builtInSignature{
-			{timestamp_type, []builtInType{string_type, string_type_optional}},
-			{timestamp_type, []builtInType{date_type, string_type_optional}},
-			{timestamp_type, []builtInType{datetime_type, string_type_optional}}},
+			{timestamp_type, []builtInType{int64_type}}},
 	})
 	register(builtInFunction{"timestamp_seconds", scalar,
 		[]builtInSignature{
@@ -146,54 +137,9 @@ func registerFunctions() map[string]builtInFunction {
 		[]builtInSignature{
 			{int64_type, []builtInType{timestamp_type}}},
 	})
-	register(builtInFunction{"time", scalar,
-		[]builtInSignature{
-			{time_type, []builtInType{int64_type, int64_type, int64_type}},
-			{time_type, []builtInType{timestamp_type, string_type_optional}},
-			{time_type, []builtInType{datetime_type}},
-		},
-	})
-	register(builtInFunction{"datetime", scalar,
-		[]builtInSignature{
-			{datetime_type, []builtInType{int64_type, int64_type, int64_type, int64_type, int64_type, int64_type}},
-			{datetime_type, []builtInType{date_type, time_type}},
-			{datetime_type, []builtInType{timestamp_type, string_type_optional}},
-			{datetime_type, []builtInType{date_type}},
-		},
-	})
-	register(builtInFunction{"current_date", scalar,
-		[]builtInSignature{
-			{date_type, []builtInType{string_type_optional}},
-		},
-	})
-	register(builtInFunction{"current_timestamp", scalar,
-		[]builtInSignature{
-			{timestamp_type, []builtInType{}},
-		},
-	})
-	register(builtInFunction{"current_datetime", scalar,
-		[]builtInSignature{
-			{datetime_type, []builtInType{string_type_optional}},
-		},
-	})
-	register(builtInFunction{"current_time", scalar,
-		[]builtInSignature{
-			{time_type, []builtInType{string_type_optional}},
-		},
-	})
 	register(builtInFunction{"date_add", scalar,
 		[]builtInSignature{
 			{date_type, []builtInType{date_type, int64_type, datepart_type}},
-		},
-	})
-	register(builtInFunction{"datetime_add", scalar,
-		[]builtInSignature{
-			{datetime_type, []builtInType{datetime_type, int64_type, datepart_type}},
-		},
-	})
-	register(builtInFunction{"time_add", scalar,
-		[]builtInSignature{
-			{time_type, []builtInType{time_type, int64_type, datepart_type}},
 		},
 	})
 	register(builtInFunction{"timestamp_add", scalar,
@@ -206,16 +152,6 @@ func registerFunctions() map[string]builtInFunction {
 			{date_type, []builtInType{date_type, int64_type, datepart_type}},
 		},
 	})
-	register(builtInFunction{"datetime_sub", scalar,
-		[]builtInSignature{
-			{datetime_type, []builtInType{datetime_type, int64_type, datepart_type}},
-		},
-	})
-	register(builtInFunction{"time_sub", scalar,
-		[]builtInSignature{
-			{time_type, []builtInType{time_type, int64_type, datepart_type}},
-		},
-	})
 	register(builtInFunction{"timestamp_sub", scalar,
 		[]builtInSignature{
 			{timestamp_type, []builtInType{timestamp_type, int64_type, datepart_type}},
@@ -224,16 +160,6 @@ func registerFunctions() map[string]builtInFunction {
 	register(builtInFunction{"date_diff", scalar,
 		[]builtInSignature{
 			{diff_type, []builtInType{date_type, date_type, datepart_type}},
-		},
-	})
-	register(builtInFunction{"datetime_diff", scalar,
-		[]builtInSignature{
-			{int64_type, []builtInType{datetime_type, datetime_type, datepart_type}},
-		},
-	})
-	register(builtInFunction{"time_diff", scalar,
-		[]builtInSignature{
-			{int64_type, []builtInType{time_type, time_type, datepart_type}},
 		},
 	})
 	register(builtInFunction{"timestamp_diff", scalar,
@@ -246,16 +172,6 @@ func registerFunctions() map[string]builtInFunction {
 			{date_type, []builtInType{date_type, datepart_type}},
 		},
 	})
-	register(builtInFunction{"datetime_trunc", scalar,
-		[]builtInSignature{
-			{datetime_type, []builtInType{datetime_type, datepart_type}},
-		},
-	})
-	register(builtInFunction{"time_trunc", scalar,
-		[]builtInSignature{
-			{time_type, []builtInType{time_type, datepart_type}},
-		},
-	})
 	register(builtInFunction{"timestamp_trunc", scalar,
 		[]builtInSignature{
 			{timestamp_type, []builtInType{timestamp_type, datepart_type, string_type_optional}},
@@ -265,16 +181,6 @@ func registerFunctions() map[string]builtInFunction {
 		[]builtInSignature{
 			{string_type, []builtInType{string_type, date_type}}},
 	})
-	register(builtInFunction{"format_datetime", scalar,
-		[]builtInSignature{
-			{string_type, []builtInType{string_type, datetime_type}},
-		},
-	})
-	register(builtInFunction{"format_time", scalar,
-		[]builtInSignature{
-			{string_type, []builtInType{string_type, time_type}},
-		},
-	})
 	register(builtInFunction{"format_timestamp", scalar,
 		[]builtInSignature{
 			{string_type, []builtInType{string_type, timestamp_type, string_type_optional}}},
@@ -282,16 +188,6 @@ func registerFunctions() map[string]builtInFunction {
 	register(builtInFunction{"parse_date", scalar,
 		[]builtInSignature{
 			{date_type, []builtInType{string_type, string_type}}},
-	})
-	register(builtInFunction{"parse_datetime", scalar,
-		[]builtInSignature{
-			{datetime_type, []builtInType{string_type, string_type}},
-		},
-	})
-	register(builtInFunction{"parse_time", scalar,
-		[]builtInSignature{
-			{time_type, []builtInType{string_type, string_type}},
-		},
 	})
 	register(builtInFunction{"parse_timestamp", scalar,
 		[]builtInSignature{

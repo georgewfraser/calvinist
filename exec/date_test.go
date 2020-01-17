@@ -45,30 +45,48 @@ var extractDatePartTests = []struct {
 	{2019, 12, 31, ISOYEAR, 2020},
 }
 
-const sampleExtractQuery = `
-select extract(DAYOFWEEK from date '2019-12-31')
-, extract(DAY from date '2019-12-31')
-, extract(DAYOFYEAR from date '2019-12-31')
-, extract(WEEK from date '2019-12-31')
-, extract(WEEK(MONDAY) from date '2019-12-31')
-, extract(WEEK(TUESDAY) from date '2019-12-31')
-, extract(WEEK(WEDNESDAY) from date '2019-12-31')
-, extract(WEEK(THURSDAY) from date '2019-12-31')
-, extract(WEEK(FRIDAY) from date '2019-12-31')
-, extract(WEEK(SATURDAY) from date '2019-12-31')
-, extract(ISOWEEK from date '2019-12-31')
-, extract(MONTH from date '2019-12-31')
-, extract(QUARTER from date '2019-12-31')
-, extract(YEAR from date '2019-12-31')
-, extract(ISOYEAR from date '2019-12-31')
-`
-
 func TestExtractDatePart(t *testing.T) {
 	for _, tt := range extractDatePartTests {
 		date := time.Date(tt.year, tt.month, tt.day, 0, 0, 0, 0, time.UTC)
-		actual := extractDatePart(date, int32(tt.part))
+		actual := extractTimestampPart(date, int32(tt.part))
 		if tt.expect != actual {
 			t.Error(date, tt.part, tt.expect, actual)
+		}
+	}
+}
+
+var dateDiffTests = []struct {
+	leftYear   int
+	leftMonth  time.Month
+	leftDay    int
+	rightYear  int
+	rightMonth time.Month
+	rightDay   int
+	part       DatePart
+	expect     int64
+}{
+	{2020, 01, 01, 2001, 01, 01, YEAR, 19},
+	{2020, 01, 01, 2001, 01, 01, MONTH, 228},
+	{2020, 01, 01, 2001, 01, 01, DAY, 6939},
+	{2020, 01, 01, 2001, 01, 01, QUARTER, 76},
+	{2020, 01, 01, 2001, 01, 01, WEEK, 991},
+	{2020, 01, 01, 2001, 01, 01, ISOYEAR, 19},
+	{2020, 01, 01, 2001, 01, 01, ISOWEEK, 991},
+	{2020, 01, 01, 2001, 01, 01, WEEK_MONDAY, 991},
+	{2020, 01, 01, 2001, 01, 01, WEEK_TUESDAY, 992},
+	{2020, 01, 01, 2001, 01, 01, WEEK_WEDNESDAY, 992},
+	{2020, 01, 01, 2001, 01, 01, WEEK_THURSDAY, 991},
+	{2020, 01, 01, 2001, 01, 01, WEEK_FRIDAY, 991},
+	{2020, 01, 01, 2001, 01, 01, WEEK_SATURDAY, 991},
+}
+
+func TestDateDiff(t *testing.T) {
+	for _, tt := range dateDiffTests {
+		left := time.Date(tt.leftYear, tt.leftMonth, tt.leftDay, 0, 0, 0, 0, time.UTC)
+		right := time.Date(tt.rightYear, tt.rightMonth, tt.rightDay, 0, 0, 0, 0, time.UTC)
+		actual := timestampDiff(left, right, int32(tt.part))
+		if actual != tt.expect {
+			t.Error(tt.part, tt.expect, actual)
 		}
 	}
 }

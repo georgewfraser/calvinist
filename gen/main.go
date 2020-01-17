@@ -69,8 +69,40 @@ var file = struct {
 			{opt.BOOL, "return !x"}},
 
 		opt.FN_EXTRACT_DATE: {
-			{opt.TIMESTAMP, "return extractDate(x)"},
-		},
+			{opt.TIMESTAMP, "return extractDate(x)"}},
+
+		opt.FN_DATE_FROM_UNIX_DATE: {
+			{opt.INT64, "return time.Date(1970, 1, int(x + 1), 0, 0, 0, 0, time.UTC)"}},
+
+		opt.FN_TIMESTAMP_FROM_UNIX_SECONDS: {
+			{opt.INT64, "return time.Unix(x, 0)"}},
+
+		opt.FN_TIMESTAMP_FROM_UNIX_MILLIS: {
+			{opt.INT64, "return time.Unix(x / 1000, x % 1000 * 1000000)"}},
+
+		opt.FN_TIMESTAMP_FROM_UNIX_MICROS: {
+			{opt.INT64, "return time.Unix(x / 1000000, x % 1000000 * 1000)"}},
+
+		opt.FN_TIMESTAMP_SECONDS: {
+			{opt.INT64, "return time.Unix(x, 0)"}},
+
+		opt.FN_TIMESTAMP_MILLIS: {
+			{opt.INT64, "return time.Unix(x / 1000, x % 1000 * 1000000)"}},
+
+		opt.FN_TIMESTAMP_MICROS: {
+			{opt.INT64, "return time.Unix(x / 1000000, x % 1000000 * 1000)"}},
+
+		opt.FN_UNIX_DATE: {
+			{opt.DATE, "return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Milliseconds() / 86400000"}},
+
+		opt.FN_UNIX_SECONDS_FROM_TIMESTAMP: {
+			{opt.TIMESTAMP, "return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Milliseconds() / 1000"}},
+
+		opt.FN_UNIX_MILLIS_FROM_TIMESTAMP: {
+			{opt.TIMESTAMP, "return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Milliseconds()"}},
+
+		opt.FN_UNIX_MICROS_FROM_TIMESTAMP: {
+			{opt.TIMESTAMP, "return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Microseconds()"}},
 	},
 	BinaryOperators: map[opt.Function][]binaryOperator{
 		opt.FN_ADD: {
@@ -178,8 +210,14 @@ var file = struct {
 			{opt.STRING, opt.STRING, "return like(x, y)"}},
 
 		opt.FN_EXTRACT: {
-			{opt.DATE, opt.ENUM, "return extractDatePart(x, y)"},
-			{opt.TIMESTAMP, opt.ENUM, "return extractDatePart(x, y)"}},
+			{opt.DATE, opt.ENUM, "return extractTimestampPart(x, y)"},
+			{opt.TIMESTAMP, opt.ENUM, "return extractTimestampPart(x, y)"}},
+
+		opt.FN_DATE_TRUNC: {
+			{opt.DATE, opt.ENUM, "return timestampTrunc(x, y)"}},
+
+		opt.FN_TIMESTAMP_TRUNC: {
+			{opt.TIMESTAMP, opt.ENUM, "return timestampTrunc(x, y)"}},
 	},
 	Function3: map[opt.Function][]function3{
 		opt.FN_BETWEEN: {
@@ -192,6 +230,24 @@ var file = struct {
 			{opt.TIMESTAMP, opt.TIMESTAMP, opt.TIMESTAMP, "return (y.Before(x) || y.Equal(x)) && (x.Before(z) || x.Equal(z))"},
 			{opt.ENUM, opt.ENUM, opt.ENUM, "return y <= x && x <= z"},
 			{opt.NUMERIC, opt.NUMERIC, opt.NUMERIC, "return y.Cmp(x) <= 0 && x.Cmp(z) <= 0"}},
+
+		opt.FN_DATE_ADD: {
+			{opt.DATE, opt.INT64, opt.ENUM, "return timestampAdd(x, y, z)"}},
+
+		opt.FN_TIMESTAMP_ADD: {
+			{opt.TIMESTAMP, opt.INT64, opt.ENUM, "return timestampAdd(x, y, z)"}},
+
+		opt.FN_DATE_SUB: {
+			{opt.DATE, opt.INT64, opt.ENUM, "return timestampAdd(x, -y, z)"}},
+
+		opt.FN_TIMESTAMP_SUB: {
+			{opt.TIMESTAMP, opt.INT64, opt.ENUM, "return timestampAdd(x, -y, z)"}},
+
+		opt.FN_DATE_DIFF: {
+			{opt.DATE, opt.DATE, opt.ENUM, "return timestampDiff(x, y, z)"}},
+
+		opt.FN_TIMESTAMP_DIFF: {
+			{opt.TIMESTAMP, opt.TIMESTAMP, opt.ENUM, "return timestampDiff(x, y, z)"}},
 	},
 	FunctionN: map[opt.Function][]functionN{
 		opt.FN_IN: {
@@ -203,14 +259,11 @@ var file = struct {
 			{opt.DATE, "for i := 1; i < len(args); i++ { if args[0].Equal(args[i]) { return true } }; return false"},
 			{opt.TIMESTAMP, "for i := 1; i < len(args); i++ { if args[0].Equal(args[i]) { return true } }; return false"},
 			{opt.ENUM, "for i := 1; i < len(args); i++ { if args[0] == args[i] { return true } }; return false"},
-			{opt.NUMERIC, "for i := 1; i < len(args); i++ { if args[0].Cmp(args[i]) == 0 { return true } }; return false"},
-		},
+			{opt.NUMERIC, "for i := 1; i < len(args); i++ { if args[0].Cmp(args[i]) == 0 { return true } }; return false"}},
 		opt.FN_AND: {
-			{opt.BOOL, "for _, x := range args { if !x { return false } }; return true"},
-		},
+			{opt.BOOL, "for _, x := range args { if !x { return false } }; return true"}},
 		opt.FN_OR: {
-			{opt.BOOL, "for _, x := range args { if x { return true } }; return false"},
-		},
+			{opt.BOOL, "for _, x := range args { if x { return true } }; return false"}},
 	},
 }
 

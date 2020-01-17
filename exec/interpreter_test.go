@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BurntSushi/toml"
 	"github.com/georgewfraser/calvinist/meta"
@@ -75,7 +76,7 @@ func TestInterpreter(t *testing.T) {
 		tuple = normalizeTypes(tuple)
 		if !reflect.DeepEqual(tt.Expect, tuple) {
 			t.Log(tt.Query)
-			t.Error(fmt.Sprintf("\n%#v\n%#v", tt.Expect, tuple))
+			t.Error(fmt.Sprintf("\n%v\n%v", tt.Expect, tuple))
 		}
 		actual.Test = append(actual.Test, testCase{tt.Query, tuple})
 	}
@@ -89,21 +90,14 @@ func TestInterpreter(t *testing.T) {
 	encoder.Encode(actual)
 }
 
-func TestNormalizeTypes(t *testing.T) {
-	expect := []interface{}{"Zm9v"}
-	actual := []interface{}{[]byte("foo")}
-	actual = normalizeTypes(actual)
-	if !reflect.DeepEqual(expect, actual) {
-		t.Error(fmt.Sprintf("\n%#v\n%#v", expect, actual))
-	}
-}
-
 func normalizeTypes(tuple []interface{}) []interface{} {
 	for i, value := range tuple {
 		if value == nil {
 			tuple[i] = "<nil>"
 		}
 		switch value := value.(type) {
+		case time.Time:
+			tuple[i] = value.UTC()
 		case *big.Int:
 			tuple[i] = float64(value.Int64()) / 1e9
 		case []byte:
@@ -115,4 +109,13 @@ func normalizeTypes(tuple []interface{}) []interface{} {
 		}
 	}
 	return tuple
+}
+
+func TestNormalizeTypes(t *testing.T) {
+	expect := []interface{}{"Zm9v"}
+	actual := []interface{}{[]byte("foo")}
+	actual = normalizeTypes(actual)
+	if !reflect.DeepEqual(expect, actual) {
+		t.Error(fmt.Sprintf("\n%v\n%v", expect, actual))
+	}
 }

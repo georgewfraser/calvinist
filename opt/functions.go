@@ -244,6 +244,9 @@ const (
 	FN_TRUNC
 	FN_UNARY_MINUS
 	FN_UNIX_DATE
+	FN_UNIX_SECONDS_FROM_TIMESTAMP
+	FN_UNIX_MILLIS_FROM_TIMESTAMP
+	FN_UNIX_MICROS_FROM_TIMESTAMP
 	FN_UPPER
 	FN_VAR_POP
 	FN_VAR_SAMP
@@ -733,6 +736,12 @@ func (f Function) Name() string {
 		return "ZetaSQL:$unary_minus"
 	case FN_UNIX_DATE:
 		return "ZetaSQL:unix_date"
+	case FN_UNIX_SECONDS_FROM_TIMESTAMP:
+		return "ZetaSQL:unix_seconds"
+	case FN_UNIX_MILLIS_FROM_TIMESTAMP:
+		return "ZetaSQL:unix_millis"
+	case FN_UNIX_MICROS_FROM_TIMESTAMP:
+		return "ZetaSQL:unix_micros"
 	case FN_UPPER:
 		return "ZetaSQL:upper"
 	case FN_VAR_POP:
@@ -1228,6 +1237,12 @@ func parseBuiltInFn(name string) Function {
 		return FN_UNARY_MINUS
 	case "ZetaSQL:unix_date":
 		return FN_UNIX_DATE
+	case "ZetaSQL:unix_seconds":
+		return FN_UNIX_SECONDS_FROM_TIMESTAMP
+	case "ZetaSQL:unix_millis":
+		return FN_UNIX_MILLIS_FROM_TIMESTAMP
+	case "ZetaSQL:unix_micros":
+		return FN_UNIX_MICROS_FROM_TIMESTAMP
 	case "ZetaSQL:upper":
 		return FN_UPPER
 	case "ZetaSQL:var_pop":
@@ -1723,6 +1738,12 @@ func (f Function) String() string {
 		return "FN_UNARY_MINUS"
 	case FN_UNIX_DATE:
 		return "FN_UNIX_DATE"
+	case FN_UNIX_SECONDS_FROM_TIMESTAMP:
+		return "FN_UNIX_SECONDS_FROM_TIMESTAMP"
+	case FN_UNIX_MILLIS_FROM_TIMESTAMP:
+		return "FN_UNIX_MILLIS_FROM_TIMESTAMP"
+	case FN_UNIX_MICROS_FROM_TIMESTAMP:
+		return "FN_UNIX_MICROS_FROM_TIMESTAMP"
 	case FN_UPPER:
 		return "FN_UPPER"
 	case FN_VAR_POP:

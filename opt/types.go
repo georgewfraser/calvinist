@@ -22,9 +22,6 @@ const (
 	ARRAY
 	STRUCT
 	PROTO
-	TIME
-	DATETIME
-	GEOGRAPHY
 	NUMERIC
 )
 
@@ -51,12 +48,6 @@ func (t Type) Reflect() reflect.Type {
 	case STRUCT:
 		panic("TODO")
 	case PROTO:
-		panic("TODO")
-	case TIME:
-		panic("TODO")
-	case DATETIME:
-		panic("TODO")
-	case GEOGRAPHY:
 		panic("TODO")
 	case NUMERIC:
 		return reflect.TypeOf(new(big.Int))
@@ -89,11 +80,6 @@ func (t Type) String() string {
 		return "STRUCT"
 	case PROTO:
 		return "PROTO"
-	case TIME:
-		return "TIME"
-	case DATETIME:
-		return "DATETIME"
-	case GEOGRAPHY:
 		return "GEOGRAPHY"
 	case NUMERIC:
 		return "NUMERIC"
@@ -125,17 +111,11 @@ func TypeOf(t *zetasql.TypeProto) Type {
 	case zetasql.TypeKind_TYPE_ENUM:
 		return ENUM
 	case zetasql.TypeKind_TYPE_ARRAY:
-		panic("TODO")
+		return ARRAY
 	case zetasql.TypeKind_TYPE_STRUCT:
-		panic("TODO")
+		return STRUCT
 	case zetasql.TypeKind_TYPE_PROTO:
-		panic("TODO")
-	case zetasql.TypeKind_TYPE_TIME:
-		return TIME
-	case zetasql.TypeKind_TYPE_DATETIME:
-		return DATETIME
-	case zetasql.TypeKind_TYPE_GEOGRAPHY:
-		panic("TODO")
+		return PROTO
 	case zetasql.TypeKind_TYPE_NUMERIC:
 		return NUMERIC
 	default:

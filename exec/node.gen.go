@@ -30,6 +30,15 @@ func (node Call) FN_BITWISE_NOT_INT64(frame Frame) interface{} {
 	return ^x
 }
 
+func (node Call) FN_DATE_FROM_UNIX_DATE_INT64(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(int64)
+	return time.Date(1970, 1, int(x+1), 0, 0, 0, 0, time.UTC)
+}
+
 func (node Call) FN_EXTRACT_DATE_TIMESTAMP(frame Frame) interface{} {
 	xOrNil := node.Args[0].Execute(frame)
 	if xOrNil == nil {
@@ -46,6 +55,60 @@ func (node Call) FN_NOT_BOOL(frame Frame) interface{} {
 	}
 	x := xOrNil.(bool)
 	return !x
+}
+
+func (node Call) FN_TIMESTAMP_FROM_UNIX_MICROS_INT64(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(int64)
+	return time.Unix(x/1000000, x%1000000*1000)
+}
+
+func (node Call) FN_TIMESTAMP_FROM_UNIX_MILLIS_INT64(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(int64)
+	return time.Unix(x/1000, x%1000*1000000)
+}
+
+func (node Call) FN_TIMESTAMP_FROM_UNIX_SECONDS_INT64(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(int64)
+	return time.Unix(x, 0)
+}
+
+func (node Call) FN_TIMESTAMP_MICROS_INT64(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(int64)
+	return time.Unix(x/1000000, x%1000000*1000)
+}
+
+func (node Call) FN_TIMESTAMP_MILLIS_INT64(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(int64)
+	return time.Unix(x/1000, x%1000*1000000)
+}
+
+func (node Call) FN_TIMESTAMP_SECONDS_INT64(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(int64)
+	return time.Unix(x, 0)
 }
 
 func (node Call) FN_UNARY_MINUS_INT64(frame Frame) interface{} {
@@ -73,6 +136,42 @@ func (node Call) FN_UNARY_MINUS_NUMERIC(frame Frame) interface{} {
 	}
 	x := xOrNil.(*big.Int)
 	return new(big.Int).Neg(x)
+}
+
+func (node Call) FN_UNIX_DATE_DATE(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(time.Time)
+	return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Milliseconds() / 86400000
+}
+
+func (node Call) FN_UNIX_SECONDS_FROM_TIMESTAMP_TIMESTAMP(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(time.Time)
+	return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Milliseconds() / 1000
+}
+
+func (node Call) FN_UNIX_MILLIS_FROM_TIMESTAMP_TIMESTAMP(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(time.Time)
+	return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Milliseconds()
+}
+
+func (node Call) FN_UNIX_MICROS_FROM_TIMESTAMP_TIMESTAMP(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.(time.Time)
+	return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Microseconds()
 }
 
 // Binary operators
@@ -715,13 +814,22 @@ func (node Call) FN_BITWISE_RIGHT_SHIFT_INT64(frame Frame) interface{} {
 	return x >> y
 }
 
+func (node Call) FN_DATE_TRUNC_DATE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(int32)
+	return timestampTrunc(x, y)
+}
+
 func (node Call) FN_EXTRACT_DATE(frame Frame) interface{} {
 	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
 	if xOrNil == nil || yOrNil == nil {
 		return nil
 	}
 	x, y := xOrNil.(time.Time), yOrNil.(int32)
-	return extractDatePart(x, y)
+	return extractTimestampPart(x, y)
 }
 
 func (node Call) FN_EXTRACT_TIMESTAMP(frame Frame) interface{} {
@@ -730,7 +838,7 @@ func (node Call) FN_EXTRACT_TIMESTAMP(frame Frame) interface{} {
 		return nil
 	}
 	x, y := xOrNil.(time.Time), yOrNil.(int32)
-	return extractDatePart(x, y)
+	return extractTimestampPart(x, y)
 }
 
 func (node Call) FN_LIKE_STRING(frame Frame) interface{} {
@@ -740,6 +848,15 @@ func (node Call) FN_LIKE_STRING(frame Frame) interface{} {
 	}
 	x, y := xOrNil.(string), yOrNil.(string)
 	return like(x, y)
+}
+
+func (node Call) FN_TIMESTAMP_TRUNC_TIMESTAMP(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(int32)
+	return timestampTrunc(x, y)
 }
 
 // Three-argument functions
@@ -823,6 +940,60 @@ func (node Call) FN_BETWEEN_NUMERIC(frame Frame) interface{} {
 	}
 	x, y, z := xOrNil.(*big.Int), yOrNil.(*big.Int), zOrNil.(*big.Int)
 	return y.Cmp(x) <= 0 && x.Cmp(z) <= 0
+}
+
+func (node Call) FN_DATE_ADD_DATE(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(time.Time), yOrNil.(int64), zOrNil.(int32)
+	return timestampAdd(x, y, z)
+}
+
+func (node Call) FN_DATE_DIFF_DATE(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(time.Time), yOrNil.(time.Time), zOrNil.(int32)
+	return timestampDiff(x, y, z)
+}
+
+func (node Call) FN_DATE_SUB_DATE(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(time.Time), yOrNil.(int64), zOrNil.(int32)
+	return timestampAdd(x, -y, z)
+}
+
+func (node Call) FN_TIMESTAMP_ADD_TIMESTAMP(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(time.Time), yOrNil.(int64), zOrNil.(int32)
+	return timestampAdd(x, y, z)
+}
+
+func (node Call) FN_TIMESTAMP_DIFF_TIMESTAMP(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(time.Time), yOrNil.(time.Time), zOrNil.(int32)
+	return timestampDiff(x, y, z)
+}
+
+func (node Call) FN_TIMESTAMP_SUB_TIMESTAMP(frame Frame) interface{} {
+	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
+	if xOrNil == nil || yOrNil == nil || zOrNil == nil {
+		return nil
+	}
+	x, y, z := xOrNil.(time.Time), yOrNil.(int64), zOrNil.(int32)
+	return timestampAdd(x, -y, z)
 }
 
 // N-argument functions
@@ -1089,6 +1260,13 @@ func (node Call) Execute(frame Frame) interface{} {
 		default:
 			panic(node.Types[0])
 		}
+	case opt.FN_DATE_FROM_UNIX_DATE:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_DATE_FROM_UNIX_DATE_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
 	case opt.FN_EXTRACT_DATE:
 		switch node.Types[0] {
 		case opt.TIMESTAMP:
@@ -1103,6 +1281,48 @@ func (node Call) Execute(frame Frame) interface{} {
 		default:
 			panic(node.Types[0])
 		}
+	case opt.FN_TIMESTAMP_FROM_UNIX_MICROS:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_TIMESTAMP_FROM_UNIX_MICROS_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
+	case opt.FN_TIMESTAMP_FROM_UNIX_MILLIS:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_TIMESTAMP_FROM_UNIX_MILLIS_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
+	case opt.FN_TIMESTAMP_FROM_UNIX_SECONDS:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_TIMESTAMP_FROM_UNIX_SECONDS_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
+	case opt.FN_TIMESTAMP_MICROS:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_TIMESTAMP_MICROS_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
+	case opt.FN_TIMESTAMP_MILLIS:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_TIMESTAMP_MILLIS_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
+	case opt.FN_TIMESTAMP_SECONDS:
+		switch node.Types[0] {
+		case opt.INT64:
+			return node.FN_TIMESTAMP_SECONDS_INT64(frame)
+		default:
+			panic(node.Types[0])
+		}
 	case opt.FN_UNARY_MINUS:
 		switch node.Types[0] {
 		case opt.INT64:
@@ -1111,6 +1331,34 @@ func (node Call) Execute(frame Frame) interface{} {
 			return node.FN_UNARY_MINUS_DOUBLE(frame)
 		case opt.NUMERIC:
 			return node.FN_UNARY_MINUS_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
+	case opt.FN_UNIX_DATE:
+		switch node.Types[0] {
+		case opt.DATE:
+			return node.FN_UNIX_DATE_DATE(frame)
+		default:
+			panic(node.Types[0])
+		}
+	case opt.FN_UNIX_SECONDS_FROM_TIMESTAMP:
+		switch node.Types[0] {
+		case opt.TIMESTAMP:
+			return node.FN_UNIX_SECONDS_FROM_TIMESTAMP_TIMESTAMP(frame)
+		default:
+			panic(node.Types[0])
+		}
+	case opt.FN_UNIX_MILLIS_FROM_TIMESTAMP:
+		switch node.Types[0] {
+		case opt.TIMESTAMP:
+			return node.FN_UNIX_MILLIS_FROM_TIMESTAMP_TIMESTAMP(frame)
+		default:
+			panic(node.Types[0])
+		}
+	case opt.FN_UNIX_MICROS_FROM_TIMESTAMP:
+		switch node.Types[0] {
+		case opt.TIMESTAMP:
+			return node.FN_UNIX_MICROS_FROM_TIMESTAMP_TIMESTAMP(frame)
 		default:
 			panic(node.Types[0])
 		}
@@ -1349,6 +1597,14 @@ func (node Call) Execute(frame Frame) interface{} {
 			panic(node.Types[0])
 		}
 
+	case opt.FN_DATE_TRUNC:
+		switch node.Types[0] {
+		case opt.DATE:
+			return node.FN_DATE_TRUNC_DATE(frame)
+		default:
+			panic(node.Types[0])
+		}
+
 	case opt.FN_EXTRACT:
 		switch node.Types[0] {
 		case opt.DATE:
@@ -1363,6 +1619,14 @@ func (node Call) Execute(frame Frame) interface{} {
 		switch node.Types[0] {
 		case opt.STRING:
 			return node.FN_LIKE_STRING(frame)
+		default:
+			panic(node.Types[0])
+		}
+
+	case opt.FN_TIMESTAMP_TRUNC:
+		switch node.Types[0] {
+		case opt.TIMESTAMP:
+			return node.FN_TIMESTAMP_TRUNC_TIMESTAMP(frame)
 		default:
 			panic(node.Types[0])
 		}
@@ -1389,6 +1653,54 @@ func (node Call) Execute(frame Frame) interface{} {
 			return node.FN_BETWEEN_ENUM(frame)
 		case opt.NUMERIC:
 			return node.FN_BETWEEN_NUMERIC(frame)
+		default:
+			panic(node.Types[0])
+		}
+
+	case opt.FN_DATE_ADD:
+		switch node.Types[0] {
+		case opt.DATE:
+			return node.FN_DATE_ADD_DATE(frame)
+		default:
+			panic(node.Types[0])
+		}
+
+	case opt.FN_DATE_DIFF:
+		switch node.Types[0] {
+		case opt.DATE:
+			return node.FN_DATE_DIFF_DATE(frame)
+		default:
+			panic(node.Types[0])
+		}
+
+	case opt.FN_DATE_SUB:
+		switch node.Types[0] {
+		case opt.DATE:
+			return node.FN_DATE_SUB_DATE(frame)
+		default:
+			panic(node.Types[0])
+		}
+
+	case opt.FN_TIMESTAMP_ADD:
+		switch node.Types[0] {
+		case opt.TIMESTAMP:
+			return node.FN_TIMESTAMP_ADD_TIMESTAMP(frame)
+		default:
+			panic(node.Types[0])
+		}
+
+	case opt.FN_TIMESTAMP_DIFF:
+		switch node.Types[0] {
+		case opt.TIMESTAMP:
+			return node.FN_TIMESTAMP_DIFF_TIMESTAMP(frame)
+		default:
+			panic(node.Types[0])
+		}
+
+	case opt.FN_TIMESTAMP_SUB:
+		switch node.Types[0] {
+		case opt.TIMESTAMP:
+			return node.FN_TIMESTAMP_SUB_TIMESTAMP(frame)
 		default:
 			panic(node.Types[0])
 		}

@@ -33,7 +33,7 @@ const (
 	WEEK_SATURDAY  = 24
 )
 
-func extractDatePart(date time.Time, part int32) int64 {
+func extractTimestampPart(date time.Time, part int32) int64 {
 	switch DatePart(part) {
 	case HOUR:
 		return int64(date.Hour())
@@ -88,7 +88,7 @@ func getFirstWeekDayOfWeek(part DatePart) time.Weekday {
 	switch part {
 	case WEEK:
 		return time.Sunday
-	case WEEK_MONDAY:
+	case WEEK_MONDAY, ISOWEEK:
 		return time.Monday
 	case WEEK_TUESDAY:
 		return time.Tuesday
@@ -105,14 +105,151 @@ func getFirstWeekDayOfWeek(part DatePart) time.Weekday {
 	}
 }
 
-// If `day` is a `weekday`, return `day`, otherwise return the next `weekday`.
-func nextWeekdayOrToday(date time.Time, weekday time.Weekday) time.Time {
-	for date.Weekday() != weekday {
-		date = time.Date(date.Year(), date.Month(), date.Day()+1, 0, 0, 0, 0, time.UTC)
-	}
-	return date
+func getFirstDayOfIsoYear(day time.Time) time.Time {
+	isoYear := getIsoYear(day)
+	// Find the first Thursday.
+	firstDay := time.Date(isoYear, 1, 1, 0, 0, 0, 0, time.UTC)
+	firstThursday := nextWeekdayOrToday(firstDay, time.Thursday)
+	// The first day of the iso year is the prior monday.
+	return prevWeekday(firstThursday, time.Monday)
 }
 
-func extractDate(date time.Time) time.Time {
-	return time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC)
+func getIsoYear(day time.Time) int {
+	// ISO year numbers diverge from Gregorian calendar year numbers at the
+	// beginnings and ends of some years. Specifically, if this date is at
+	// least 12/29 and the week that the date falls in has four or more days
+	// in the following year, then the ISO year is that of the following
+	// year. A similar principal applies for dates between 1/1 and 1/3.
+	mondayOfWeek := prevWeekdayOrToday(day, time.Monday)
+	dayDefiningYearOfWeek := nextWeekday(mondayOfWeek, time.Thursday)
+	return dayDefiningYearOfWeek.Year()
+}
+
+func nextWeekday(t time.Time, weekday time.Weekday) time.Time {
+	t = t.AddDate(0, 0, 1)
+	for t.Weekday() != weekday {
+		t = t.AddDate(0, 0, 1)
+	}
+	return t
+}
+
+func prevWeekday(t time.Time, weekday time.Weekday) time.Time {
+	t = t.AddDate(0, 0, -1)
+	for t.Weekday() != weekday {
+		t = t.AddDate(0, 0, -1)
+	}
+	return t
+}
+
+// If `day` is a `weekday`, return `day`, otherwise return the next `weekday`.
+func nextWeekdayOrToday(t time.Time, weekday time.Weekday) time.Time {
+	for t.Weekday() != weekday {
+		t = t.AddDate(0, 0, 1)
+	}
+	return t
+}
+
+// If `day` is a `weekday`, return `day`, otherwise return the previous `weekday`.
+func prevWeekdayOrToday(t time.Time, weekday time.Weekday) time.Time {
+	for t.Weekday() != weekday {
+		t = t.AddDate(0, 0, -1)
+	}
+	return t
+}
+
+func extractDate(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+func timestampTrunc(t time.Time, part int32) time.Time {
+	switch DatePart(part) {
+	case MICROSECOND:
+		return t.Truncate(time.Microsecond)
+	case MILLISECOND:
+		return t.Truncate(time.Millisecond)
+	case SECOND:
+		return t.Truncate(time.Second)
+	case MINUTE:
+		return t.Truncate(time.Minute)
+	case HOUR:
+		return t.Truncate(time.Hour)
+	case DAY:
+		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	case WEEK, WEEK_MONDAY, WEEK_TUESDAY, WEEK_WEDNESDAY, WEEK_THURSDAY, WEEK_FRIDAY, WEEK_SATURDAY, ISOWEEK:
+		t := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+		firstDayOfWeek := getFirstWeekDayOfWeek(DatePart(part))
+		return prevWeekdayOrToday(t, firstDayOfWeek)
+	case MONTH:
+		return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+	case QUARTER:
+		return time.Date(t.Year(), (t.Month()-1)/3*3+1, 1, 0, 0, 0, 0, time.UTC)
+	case YEAR:
+		return time.Date(t.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	case ISOYEAR:
+		return getFirstDayOfIsoYear(t)
+	default:
+		panic(part)
+	}
+}
+
+func timestampAdd(t time.Time, amount int64, part int32) time.Time {
+	switch DatePart(part) {
+	case DAY:
+		return t.AddDate(0, 0, int(amount))
+	case WEEK:
+		return t.AddDate(0, 0, 7*int(amount))
+	case MONTH:
+		return t.AddDate(0, int(amount), 0)
+	case QUARTER:
+		return t.AddDate(0, 3*int(amount), 0)
+	case YEAR:
+		return t.AddDate(int(amount), 0, 0)
+	case MICROSECOND:
+		return t.Add(time.Duration(amount) * time.Microsecond)
+	case MILLISECOND:
+		return t.Add(time.Duration(amount) * time.Millisecond)
+	case SECOND:
+		return t.Add(time.Duration(amount) * time.Second)
+	case MINUTE:
+		return t.Add(time.Duration(amount) * time.Minute)
+	case HOUR:
+		return t.Add(time.Duration(amount) * time.Hour)
+	default:
+		panic(part)
+	}
+}
+
+func timestampDiff(later, earlier time.Time, part int32) int64 {
+	switch DatePart(part) {
+	case YEAR:
+		return int64(later.Year() - earlier.Year())
+	case MONTH:
+		return int64(12*(later.Year()-earlier.Year()) + int(later.Month()-earlier.Month()))
+	case DAY:
+		later, earlier := timestampTrunc(later, part), timestampTrunc(earlier, part)
+		millis := later.Sub(earlier).Milliseconds()
+		return millis / 86400000
+	case QUARTER:
+		return int64(4*(later.Year()-earlier.Year()) + int(later.Month()-earlier.Month())/3)
+	case ISOYEAR:
+		laterYear, _ := later.ISOWeek()
+		earlierYear, _ := earlier.ISOWeek()
+		return int64(laterYear - earlierYear)
+	case WEEK, WEEK_MONDAY, WEEK_TUESDAY, WEEK_WEDNESDAY, WEEK_THURSDAY, WEEK_FRIDAY, WEEK_SATURDAY, ISOWEEK:
+		later, earlier := timestampTrunc(later, part), timestampTrunc(earlier, part)
+		millis := later.Sub(earlier).Milliseconds()
+		return millis / 86400000 / 7
+	case HOUR:
+		return int64(later.Sub(earlier).Hours())
+	case MINUTE:
+		return int64(later.Sub(earlier).Minutes())
+	case SECOND:
+		return int64(later.Sub(earlier).Seconds())
+	case MILLISECOND:
+		return later.Sub(earlier).Milliseconds()
+	case MICROSECOND:
+		return later.Sub(earlier).Microseconds()
+	default:
+		panic(part)
+	}
 }
