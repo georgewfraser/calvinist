@@ -131,22 +131,6 @@ Query = "select 'foo' like 'f%', 'foo' like 'f_'"
 Expect = [true, false]
 
 [[Test]]
-Query = "select extract(dayofweek from date '2020-01-01'), extract(day from date '2020-01-01'), extract(dayofyear from date '2020-01-01'), extract(week from date '2020-01-01'), extract(week(sunday) from date '2020-01-01'), extract(week(monday) from date '2020-01-01'), extract(week(tuesday) from date '2020-01-01'), extract(week(wednesday) from date '2020-01-01'), extract(week(thursday) from date '2020-01-01'), extract(week(friday) from date '2020-01-01'), extract(week(saturday) from date '2020-01-01'), extract(isoweek from date '2020-01-01'), extract(month from date '2020-01-01'), extract(quarter from date '2020-01-01'), extract(year from date '2020-01-01'), extract(isoyear from date '2020-01-01')"
-Expect = [4, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 2020, 2020]
-
-[[Test]]
-Query = "select extract(dayofweek from timestamp '2020-01-01'), extract(day from timestamp '2020-01-01'), extract(dayofyear from timestamp '2020-01-01'), extract(week from timestamp '2020-01-01'), extract(week(sunday) from timestamp '2020-01-01'), extract(week(monday) from timestamp '2020-01-01'), extract(week(tuesday) from timestamp '2020-01-01'), extract(week(wednesday) from timestamp '2020-01-01'), extract(week(thursday) from timestamp '2020-01-01'), extract(week(friday) from timestamp '2020-01-01'), extract(week(saturday) from timestamp '2020-01-01'), extract(isoweek from timestamp '2020-01-01'), extract(month from timestamp '2020-01-01'), extract(quarter from timestamp '2020-01-01'), extract(year from timestamp '2020-01-01'), extract(isoyear from timestamp '2020-01-01')"
-Expect = [4, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 2020, 2020]
-
-[[Test]]
-Query = "select extract(nanosecond from timestamp '2020-01-02 01:02:03.004005'), extract(microsecond from timestamp '2020-01-02 01:02:03.004005'), extract(millisecond from timestamp '2020-01-02 01:02:03.004005'), extract(second from timestamp '2020-01-02 01:02:03.004005'), extract(minute from timestamp '2020-01-02 01:02:03.004005'), extract(hour from timestamp '2020-01-02 01:02:03.004005'), extract(dayofweek from timestamp '2020-01-02 01:02:03.004005'), extract(day from timestamp '2020-01-02 01:02:03.004005'), extract(dayofyear from timestamp '2020-01-02 01:02:03.004005'), extract(week from timestamp '2020-01-02 01:02:03.004005'), extract(week(monday) from timestamp '2020-01-02 01:02:03.004005'), extract(week(tuesday) from timestamp '2020-01-02 01:02:03.004005'), extract(week(wednesday) from timestamp '2020-01-02 01:02:03.004005'), extract(week(thursday) from timestamp '2020-01-02 01:02:03.004005'), extract(week(friday) from timestamp '2020-01-02 01:02:03.004005'), extract(week(saturday) from timestamp '2020-01-02 01:02:03.004005'), extract(isoweek from timestamp '2020-01-02 01:02:03.004005'), extract(month from timestamp '2020-01-02 01:02:03.004005'), extract(quarter from timestamp '2020-01-02 01:02:03.004005'), extract(year from timestamp '2020-01-02 01:02:03.004005'), extract(isoyear from timestamp '2020-01-02 01:02:03.004005')"
-Expect = [4005000, 4005, 4, 3, 2, 1, 5, 2, 2, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 2020, 2020]
-
-[[Test]]
-Query = "select extract(date from timestamp '2020-01-02 01:02:03.004005')"
-Expect = [2020-01-02T00:00:00Z]
-
-[[Test]]
 Query = "select 1 between 1 and 2, false between false and true, 1.0 between 1.0 and 2.0, '1' between '1' and '2', cast('1' as bytes) between cast('1' as bytes) and cast('2' as bytes), date '2020-01-01' between date '2020-01-01' and date '2020-01-02', timestamp '2020-01-01' between timestamp '2020-01-01' and timestamp '2020-01-02', numeric '1.0' between numeric '1.0' and numeric '2.0'"
 Expect = [true, true, true, true, true, true, true, true]
 
@@ -173,6 +157,146 @@ Expect = [false, false, false, false, false, false, false]
 [[Test]]
 Query = "select true and true and false, false or false or true"
 Expect = [false, true]
+
+[[Test]]
+Query = "select date(2020, 1, 1), timestamp('2020-01-01 00:00:00'), timestamp('2020-01-01 00:00:00', 'UTC')"
+Expect = [2020-01-01T00:00:00Z, 2020-01-01T00:00:00Z, 2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select case when false then 'a' when false then 'b' when true then 'c' end"
+Expect = ["c"]
+
+[[Test]]
+Query = "select case when false then 'a' when false then 'b' when false then 'c' end"
+Expect = ["<nil>"]
+
+[[Test]]
+Query = "select case when false then 'a' when false then 'b' when true then 'c' else 'd' end"
+Expect = ["c"]
+
+[[Test]]
+Query = "select case when false then 'a' when false then 'b' when false then 'c' else 'd' end"
+Expect = ["d"]
+
+[[Test]]
+Query = "select case 1 when 3 then 'a' when 2 then 'b' when 1 then 'c' else 'd' end"
+Expect = ["c"]
+
+[[Test]]
+Query = "select case 0 when 3 then 'a' when 2 then 'b' when 1 then 'c' else 'd' end"
+Expect = ["d"]
+
+[[Test]]
+Query = "select case cast(null as string) when 'foo' then 1 else 2 end"
+Expect = [2]
+
+[[Test]]
+Query = "select case cast(null as string) when cast(null as string) then 1 else 2 end"
+Expect = [2]
+
+[[Test]]
+Query = "select case 1 when 3 then 'a' when 2 then 'b' when 1 then 'c' end"
+Expect = ["c"]
+
+[[Test]]
+Query = "select 1 is null, cast(null as int64) is null"
+Expect = [false, true]
+
+[[Test]]
+Query = "select concat('a', 'b', 'c')"
+Expect = ["abc"]
+
+[[Test]]
+Query = "select strpos('foobar', 'bar')"
+Expect = [4]
+
+[[Test]]
+Query = "select lower('FOO'), upper('foo')"
+Expect = ["foo", "FOO"]
+
+[[Test]]
+Query = "select length('foo')"
+Expect = [3]
+
+[[Test]]
+Query = "select starts_with('foobar', 'foo'), starts_with('foobar', 'bar'), ends_with('foobar', 'foo'), ends_with('foobar', 'bar')"
+Expect = [true, false, false, true]
+
+[[Test]]
+Query = "select substr('foobar', 4), substr('foobar', 1, 3)"
+Expect = ["bar", "foo"]
+
+[[Test]]
+Query = "select trim('  foo  '), trim('xxxfooyyy', 'xyz'), ltrim('  foo  '), ltrim('xxxfooyyy', 'xyz'), rtrim('  foo  '), rtrim('xxxfooyyy', 'xyz')"
+Expect = ["foo", "foo", "foo  ", "fooyyy", "  foo", "xxxfoo"]
+
+[[Test]]
+Query = "select replace('foobar', 'foo', 'bar')"
+Expect = ["barbar"]
+
+[[Test]]
+Query = "select regexp_extract('foo@example.com', r'^[a-zA-Z0-9_.+-]+')"
+Expect = ["foo"]
+
+[[Test]]
+Query = "select regexp_replace('abc', 'b(.)', 'X$1')"
+Expect = ["aXc"]
+
+[[Test]]
+Query = "select regexp_extract_all('Try `function(x)` or `function(y)`', '`(.+?)`')"
+Expect = [["function(x)", "function(y)"]]
+
+[[Test]]
+Query = "select byte_length('абвгд')"
+Expect = [10]
+
+[[Test]]
+Query = "select char_length('абвгд')"
+Expect = [5]
+
+[[Test]]
+Query = "select split('a b c d', ' ')"
+Expect = [["a", "b", "c", "d"]]
+
+[[Test]]
+Query = "select regexp_contains('foo@example.com', r'@[a-zA-Z0-9-]+\\.[a-zA-Z0-9-.]+'), regexp_contains('www.example.net', r'@[a-zA-Z0-9-]+\\.[a-zA-Z0-9-.]+')"
+Expect = [true, false]
+
+[[Test]]
+Query = "select to_base64(b'\\xde\\xad\\xbe\\xef'), to_hex(cast('foo' as bytes))"
+Expect = ["3q2+7w==", "666f6f"]
+
+[[Test]]
+Query = "select from_base64('3q2+7w=='), from_hex('666f6f')"
+Expect = ["3q2+7w==", "Zm9v"]
+
+[[Test]]
+Query = "select lpad('foo', 6), lpad('foo', 6, 'x'), lpad('foo', 6, 'xy'), lpad('foo', 1), lpad('例子', 4), rpad('foo', 6), rpad('foo', 6, 'x'), rpad('foo', 6, 'xy'), rpad('foo', 1), rpad('例子', 4)"
+Expect = ["   foo", "xxxfoo", "xyxfoo", "f", "  例子", "foo   ", "fooxxx", "fooxyx", "f", "例子  "]
+
+[[Test]]
+Query = "select repeat('foo', 0), repeat('foo', 1), repeat('foo', 2)"
+Expect = ["", "foo", "foofoo"]
+
+[[Test]]
+Query = "select reverse('foobar'), reverse('абвгд')"
+Expect = ["raboof", "дгвба"]
+
+[[Test]]
+Query = "select if(true, 1, 0)"
+Expect = [1]
+
+[[Test]]
+Query = "select coalesce(cast(null as int64), 1)"
+Expect = [1]
+
+[[Test]]
+Query = "select ifnull(cast(null as int64), 1)"
+Expect = [1]
+
+[[Test]]
+Query = "select ifnull(cast(null as int64), 1)"
+Expect = [1]
 
 [[Test]]
 Query = "select date_from_unix_date(18262), timestamp_from_unix_seconds(1577836800), timestamp_from_unix_millis(1577836800000), timestamp_from_unix_micros(1577836800000000), timestamp_seconds(1577836800), timestamp_millis(1577836800000), timestamp_micros(1577836800000000)"
@@ -221,3 +345,471 @@ Expect = [19, 228, 6939, 76, 991, 19, 991, 991, 992, 992, 991, 991, 991]
 [[Test]]
 Query = "select timestamp_diff(timestamp '2020-01-01', timestamp '2001-01-01', hour), timestamp_diff(timestamp '2020-01-01', timestamp '2001-01-01', minute), timestamp_diff(timestamp '2020-01-01', timestamp '2001-01-01', second), timestamp_diff(timestamp '2020-01-01', timestamp '2001-01-01', millisecond), timestamp_diff(timestamp '2020-01-01', timestamp '2001-01-01', microsecond)"
 Expect = [166536, 9992160, 599529600, 599529600000, 599529600000000]
+
+[[Test]]
+Query = "select extract(dayofweek from date '2020-01-01'), extract(day from date '2020-01-01'), extract(dayofyear from date '2020-01-01'), extract(week from date '2020-01-01'), extract(week(sunday) from date '2020-01-01'), extract(week(monday) from date '2020-01-01'), extract(week(tuesday) from date '2020-01-01'), extract(week(wednesday) from date '2020-01-01'), extract(week(thursday) from date '2020-01-01'), extract(week(friday) from date '2020-01-01'), extract(week(saturday) from date '2020-01-01'), extract(isoweek from date '2020-01-01'), extract(month from date '2020-01-01'), extract(quarter from date '2020-01-01'), extract(year from date '2020-01-01'), extract(isoyear from date '2020-01-01')"
+Expect = [4, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 2020, 2020]
+
+[[Test]]
+Query = "select extract(dayofweek from timestamp '2020-01-01'), extract(day from timestamp '2020-01-01'), extract(dayofyear from timestamp '2020-01-01'), extract(week from timestamp '2020-01-01'), extract(week(sunday) from timestamp '2020-01-01'), extract(week(monday) from timestamp '2020-01-01'), extract(week(tuesday) from timestamp '2020-01-01'), extract(week(wednesday) from timestamp '2020-01-01'), extract(week(thursday) from timestamp '2020-01-01'), extract(week(friday) from timestamp '2020-01-01'), extract(week(saturday) from timestamp '2020-01-01'), extract(isoweek from timestamp '2020-01-01'), extract(month from timestamp '2020-01-01'), extract(quarter from timestamp '2020-01-01'), extract(year from timestamp '2020-01-01'), extract(isoyear from timestamp '2020-01-01')"
+Expect = [4, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 2020, 2020]
+
+[[Test]]
+Query = "select extract(nanosecond from timestamp '2020-01-02 01:02:03.004005'), extract(microsecond from timestamp '2020-01-02 01:02:03.004005'), extract(millisecond from timestamp '2020-01-02 01:02:03.004005'), extract(second from timestamp '2020-01-02 01:02:03.004005'), extract(minute from timestamp '2020-01-02 01:02:03.004005'), extract(hour from timestamp '2020-01-02 01:02:03.004005')"
+Expect = [4005000, 4005, 4, 3, 2, 1]
+
+[[Test]]
+Query = "select extract(dayofweek from timestamp '2020-01-02 01:02:03.004005'), extract(day from timestamp '2020-01-02 01:02:03.004005'), extract(dayofyear from timestamp '2020-01-02 01:02:03.004005'), extract(week from timestamp '2020-01-02 01:02:03.004005'), extract(week(monday) from timestamp '2020-01-02 01:02:03.004005'), extract(week(tuesday) from timestamp '2020-01-02 01:02:03.004005'), extract(week(wednesday) from timestamp '2020-01-02 01:02:03.004005'), extract(week(thursday) from timestamp '2020-01-02 01:02:03.004005'), extract(week(friday) from timestamp '2020-01-02 01:02:03.004005'), extract(week(saturday) from timestamp '2020-01-02 01:02:03.004005'), extract(isoweek from timestamp '2020-01-02 01:02:03.004005'), extract(month from timestamp '2020-01-02 01:02:03.004005'), extract(quarter from timestamp '2020-01-02 01:02:03.004005'), extract(year from timestamp '2020-01-02 01:02:03.004005'), extract(isoyear from timestamp '2020-01-02 01:02:03.004005')"
+Expect = [5, 2, 2, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 2020, 2020]
+
+[[Test]]
+Query = "select extract(date from timestamp '2020-01-02 01:02:03.004005')"
+Expect = [2020-01-02T00:00:00Z]
+
+[[Test]]
+Query = "select abs(1), abs(0), abs(-1)"
+Expect = [1, 0, 1]
+
+[[Test]]
+Query = "select abs(cast('inf' as DOUBLE)), abs(cast('-inf' as DOUBLE)), abs(cast('nan' as DOUBLE))"
+Expect = ["inf", "inf", "nan"]
+
+[[Test]]
+Query = "select sign(1), sign(0), sign(-1)"
+Expect = [1, 0, -1]
+
+[[Test]]
+Query = "select sign(cast('inf' as DOUBLE)), sign(cast('-inf' as DOUBLE))"
+Expect = [1.0, -1.0]
+
+[[Test]]
+Query = "select sign(cast('nan' as DOUBLE))"
+Expect = ["nan"]
+
+[[Test]]
+Query = "select is_inf(-1), is_inf(cast('inf' as DOUBLE)), is_inf(cast('-inf' as DOUBLE))"
+Expect = [false, true, true]
+
+[[Test]]
+Query = "select is_inf(cast('nan' as DOUBLE))"
+Expect = [false]
+
+[[Test]]
+Query = "select is_nan(-1), is_nan(cast('inf' as DOUBLE)), is_nan(cast('-inf' as DOUBLE)), is_nan(cast('nan' as DOUBLE))"
+Expect = [false, false, false, true]
+
+[[Test]]
+Query = "select sqrt(4.0)"
+Expect = [2.0]
+
+[[Test]]
+Query = "select pow(2, 2)"
+Expect = [4.0]
+
+[[Test]]
+Query = "select pow(numeric '2', numeric '2')"
+Expect = [4.0]
+
+[[Test]]
+Query = "select pow(1.0, cast('nan' as DOUBLE)), pow(cast('nan' as DOUBLE), 0), pow(-1.0, cast('inf' as DOUBLE)), pow(-1.0, cast('-inf' as DOUBLE))"
+Expect = [1.0, 1.0, 1.0, 1.0]
+
+[[Test]]
+Query = "select pow(0.5, cast('-inf' as DOUBLE)), pow(1.5, cast('inf' as DOUBLE))"
+Expect = ["inf", "inf"]
+
+[[Test]]
+Query = "select pow(1.5, cast('-inf' as DOUBLE)), pow(0.5, cast('inf' as DOUBLE))"
+Expect = [0.0, 0.0]
+
+[[Test]]
+Query = "select pow(cast('-inf' as DOUBLE), -1)"
+Expect = [-0.0]
+
+[[Test]]
+Query = "select pow(cast('-inf' as DOUBLE), 1), pow(cast('-inf' as DOUBLE), 1.1), pow(cast('-inf' as DOUBLE), 2)"
+Expect = ["-inf", "inf", "inf"]
+
+[[Test]]
+Query = "select pow(cast('inf' as DOUBLE), -1)"
+Expect = [0.0]
+
+[[Test]]
+Query = "select pow(cast('inf' as DOUBLE), 1)"
+Expect = ["inf"]
+
+[[Test]]
+Query = "select exp(2.0)"
+Expect = [7.38905609893065]
+
+[[Test]]
+Query = "select exp(cast('inf' as DOUBLE))"
+Expect = ["inf"]
+
+[[Test]]
+Query = "select exp(cast('-inf' as DOUBLE))"
+Expect = [0.0]
+
+[[Test]]
+Query = "select ln(2.0), log(2.0)"
+Expect = [0.6931471805599453, 0.6931471805599453]
+
+[[Test]]
+Query = "select log(100, 10), log10(100)"
+Expect = [2.0, 2.0]
+
+[[Test]]
+Query = "select ln(cast('inf' as DOUBLE)), log(cast('-inf' as DOUBLE), 2), log(cast('inf' as DOUBLE), 0.5), log(cast('inf' as DOUBLE), 2.0)"
+Expect = ["inf", "nan", "-inf", "inf"]
+
+[[Test]]
+Query = "select log(2, cast('inf' as DOUBLE))"
+Expect = ["nan"]
+
+[[Test]]
+Query = "select greatest(1, 2, 3, 2, 1)"
+Expect = [3]
+
+[[Test]]
+Query = "select greatest(false, true)"
+Expect = [true]
+
+[[Test]]
+Query = "select greatest(1.0, 2.0, 3.0)"
+Expect = [3.0]
+
+[[Test]]
+Query = "select greatest('', 'foo', 'bar')"
+Expect = ["foo"]
+
+[[Test]]
+Query = "select greatest(cast('' as bytes), cast('foo' as bytes), cast('bar' as bytes))"
+Expect = ["Zm9v"]
+
+[[Test]]
+Query = "select greatest(date '2019-01-01', date '2020-01-01')"
+Expect = [2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select greatest(timestamp '2019-01-01', timestamp '2020-01-01')"
+Expect = [2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select greatest(numeric '1.0', numeric '2.0', numeric '3.0')"
+Expect = [3.0]
+
+[[Test]]
+Query = "select greatest(1, null, 2)"
+Expect = ["<nil>"]
+
+[[Test]]
+Query = "select least(3, 2, 1, 2, 3)"
+Expect = [1]
+
+[[Test]]
+Query = "select least(1, null, 2)"
+Expect = ["<nil>"]
+
+[[Test]]
+Query = "select div(10, 2)"
+Expect = [5]
+
+[[Test]]
+Query = "select div(numeric '10.1', numeric '2'), div(numeric '10', numeric '0.1')"
+Expect = [5.0, 100.0]
+
+[[Test]]
+Query = "select mod(9, 5)"
+Expect = [4]
+
+[[Test]]
+Query = "select mod(numeric '9', numeric '5'), mod(numeric '10', numeric '1.1')"
+Expect = [4.0, 0.1]
+
+[[Test]]
+Query = "select round(1.1), round(1.5), round(1.9), round(-1.1), round(-1.5), round(-1.9)"
+Expect = [1.0, 2.0, 2.0, -1.0, -2.0, -2.0]
+
+[[Test]]
+Query = "select round(1.01, 1), round(1.05, 1), round(1.09, 1), round(-1.01, 1), round(-1.05, 1), round(-1.09, 1)"
+Expect = [1.0, 1.1, 1.1, -1.0, -1.1, -1.1]
+
+[[Test]]
+Query = "select trunc(1.1), trunc(1.5), trunc(1.9), trunc(-1.1), trunc(-1.5), trunc(-1.9)"
+Expect = [1.0, 1.0, 1.0, -1.0, -1.0, -1.0]
+
+[[Test]]
+Query = "select trunc(1.11, 1), trunc(1.15, 1), trunc(1.19, 1), trunc(-1.11, 1), trunc(-1.15, 1), trunc(-1.19, 1)"
+Expect = [1.1, 1.1, 1.1, -1.1, -1.1, -1.1]
+
+[[Test]]
+Query = "select ceil(-1.9), ceil(-1.1), ceil(1.1), ceil(1.9), ceiling(1.0)"
+Expect = [-1.0, -1.0, 2.0, 2.0, 1.0]
+
+[[Test]]
+Query = "select floor(-1.9), floor(-1.1), floor(1.1), floor(1.9)"
+Expect = [-2.0, -2.0, 1.0, 1.0]
+
+[[Test]]
+Query = "select cos(0.5), cosh(0.5), acos(0.5), acosh(1.5), sin(0.5), sinh(0.5), asin(0.5), asinh(0.5), tan(0.5), tanh(0.5), atan(0.5), atanh(0.5), atan2(3, 2)"
+Expect = [0.8775825618903728, 1.1276259652063807, 1.0471975511965976, 0.9624236501192069, 0.479425538604203, 0.5210953054937474, 0.5235987755982989, 0.48121182505960347, 0.5463024898437905, 0.46211715726000974, 0.4636476090008061, 0.5493061443340548, 0.982793723247329]
+
+[[Test]]
+Query = "select 10 * 2"
+Expect = [20]
+
+[[Test]]
+Query = "select 10 / 2, 1 / 2"
+Expect = [5.0, 0.5]
+
+[[Test]]
+Query = "select 1 + 1"
+Expect = [2]
+
+[[Test]]
+Query = "select 1.0 + 1.0"
+Expect = [2.0]
+
+[[Test]]
+Query = "select 10 - 1"
+Expect = [9]
+
+[[Test]]
+Query = "select NUMERIC '1.0' + NUMERIC '2.0'"
+Expect = [3.0]
+
+[[Test]]
+Query = "select NUMERIC '1.0' - NUMERIC '2.0'"
+Expect = [-1.0]
+
+[[Test]]
+Query = "select NUMERIC '1.0' * NUMERIC '2.0'"
+Expect = [2.0]
+
+[[Test]]
+Query = "select NUMERIC '1.0' / NUMERIC '2.0'"
+Expect = [0.5]
+
+[[Test]]
+Query = "select - NUMERIC '1.0'"
+Expect = [-1.0]
+
+[[Test]]
+Query = "select 1 << 10"
+Expect = [1024]
+
+[[Test]]
+Query = "select 1024 >> 9"
+Expect = [2]
+
+[[Test]]
+Query = "select 2 & 1"
+Expect = [0]
+
+[[Test]]
+Query = "select 2 ^ 1"
+Expect = [3]
+
+[[Test]]
+Query = "select 2 | 1"
+Expect = [3]
+
+[[Test]]
+Query = "select 'foo' = 'bar'"
+Expect = [false]
+
+[[Test]]
+Query = "select 'foo' <> 'bar'"
+Expect = [true]
+
+[[Test]]
+Query = "select 'foo' != 'bar'"
+Expect = [true]
+
+[[Test]]
+Query = "select 'foo' < 'bar'"
+Expect = [false]
+
+[[Test]]
+Query = "select 'foo' > 'bar'"
+Expect = [true]
+
+[[Test]]
+Query = "select 'first' between 'second' and 'third'"
+Expect = [false]
+
+[[Test]]
+Query = "select 1 between 1 and 10"
+Expect = [true]
+
+[[Test]]
+Query = "select 10 between 1 and 10"
+Expect = [true]
+
+[[Test]]
+Query = "select 11 between 1 and 10"
+Expect = [false]
+
+[[Test]]
+Query = "select true and false"
+Expect = [false]
+
+[[Test]]
+Query = "select true and true"
+Expect = [true]
+
+[[Test]]
+Query = "select true or false"
+Expect = [true]
+
+[[Test]]
+Query = "select not true"
+Expect = [false]
+
+[[Test]]
+Query = "select -1"
+Expect = [-1]
+
+[[Test]]
+Query = "select cast(null as int64) + 1"
+Expect = ["<nil>"]
+
+[[Test]]
+Query = "select 1 is null"
+Expect = [false]
+
+[[Test]]
+Query = "select 1 as foo"
+Expect = [1]
+
+[[Test]]
+Query = "select * from (select 1 as foo) foo, (select 2 as bar) bar where foo.foo + 1 = bar.bar"
+Expect = [1, 2]
+
+[[Test]]
+Query = "select cast(true as BOOL)"
+Expect = [true]
+
+[[Test]]
+Query = "select cast(true as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(true as STRING)"
+Expect = ["true"]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as BOOL)"
+Expect = [true]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as DOUBLE)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast(cast(1 as INT64) as NUMERIC)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(NUMERIC '1.0' as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(NUMERIC '1.0' as DOUBLE)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(NUMERIC '1.0' as NUMERIC)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(NUMERIC '1.0' as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast(1.0 as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast(1.0 as DOUBLE)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(1.0 as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast(1.0 as NUMERIC)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast('1' as INT64)"
+Expect = [1]
+
+[[Test]]
+Query = "select cast('1' as DOUBLE)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast('1' as STRING)"
+Expect = ["1"]
+
+[[Test]]
+Query = "select cast('foo' as BYTES)"
+Expect = ["Zm9v"]
+
+[[Test]]
+Query = "select cast('2020-01-01' as DATE)"
+Expect = [2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select cast('2020-01-01T00:00:00Z' as TIMESTAMP)"
+Expect = [2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select cast('true' as BOOL)"
+Expect = [true]
+
+[[Test]]
+Query = "select cast('1' as NUMERIC)"
+Expect = [1.0]
+
+[[Test]]
+Query = "select cast(cast('foo' as BYTES) as BYTES)"
+Expect = ["Zm9v"]
+
+[[Test]]
+Query = "select cast(cast('foo' as BYTES) as STRING)"
+Expect = ["foo"]
+
+[[Test]]
+Query = "select cast(DATE '2020-01-01' as DATE)"
+Expect = [2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select cast(DATE '2020-01-01' as TIMESTAMP)"
+Expect = [2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select cast(DATE '2020-01-01' as STRING)"
+Expect = ["2020-01-01"]
+
+[[Test]]
+Query = "select cast(TIMESTAMP '2020-01-01' as DATE)"
+Expect = [2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select cast(TIMESTAMP '2020-01-01' as TIMESTAMP)"
+Expect = [2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select cast(TIMESTAMP '2020-01-01' as STRING)"
+Expect = ["2020-01-01 00:00:00+00"]

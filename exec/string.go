@@ -83,6 +83,13 @@ func regexpExtractAll(value, pattern string) []string {
 	return ss
 }
 
+// NOTE: this differs slightly from the ZetaSQL spec.
+// We use $1 instead of \1 to represent capture groups.
+func regexpReplace(value, pattern, replacement string) string {
+	re := regexp.MustCompile(pattern)
+	return re.ReplaceAllString(value, replacement)
+}
+
 func leftPad(value string, length int64, pattern string) string {
 	if length < 0 {
 		panic("LPAD length cannot be negative")
@@ -125,5 +132,5 @@ func reverse(value string) string {
 	for i, r := range runes {
 		reverse[len(reverse)-i-1] = r
 	}
-	return string(runes)
+	return string(reverse)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"math"
 	"math/big"
 	"os"
 	"reflect"
@@ -73,11 +74,13 @@ func TestInterpreter(t *testing.T) {
 				tuple[i] = frame.Get(slot)
 			}
 		})
-		tuple = normalizeTypes(tuple)
+		normalizeTypes(tuple)
+		normalizeExpect(tt.Expect)
 		if !reflect.DeepEqual(tt.Expect, tuple) {
 			t.Log(tt.Query)
-			t.Error(fmt.Sprintf("\n%v\n%v", tt.Expect, tuple))
+			t.Error(fmt.Sprintf("\n%s\n%s", formatArray(tt.Expect), formatArray(tuple)))
 		}
+		validateTuple(tuple)
 		actual.Test = append(actual.Test, testCase{tt.Query, tuple})
 	}
 	out, err := os.OpenFile("./interpreter_test.x.toml", os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0666)
@@ -87,15 +90,41 @@ func TestInterpreter(t *testing.T) {
 	defer out.Close()
 	encoder := toml.NewEncoder(out)
 	encoder.Indent = ""
-	encoder.Encode(actual)
+	err = encoder.Encode(actual)
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
-func normalizeTypes(tuple []interface{}) []interface{} {
+func formatArray(tuple []interface{}) string {
+	var join strings.Builder
+	join.WriteString("[")
+	for i, value := range tuple {
+		join.WriteString(fmt.Sprintf("%v", value))
+		if i < len(tuple)-1 {
+			join.WriteString(", ")
+		}
+	}
+	join.WriteString("]")
+	return join.String()
+}
+
+func normalizeTypes(tuple []interface{}) {
 	for i, value := range tuple {
 		if value == nil {
 			tuple[i] = "<nil>"
 		}
 		switch value := value.(type) {
+		case float64:
+			if math.IsInf(value, 1) {
+				tuple[i] = "inf"
+			} else if math.IsInf(value, -1) {
+				tuple[i] = "-inf"
+			} else if math.IsNaN(value) {
+				tuple[i] = "nan"
+			} else {
+				tuple[i] = value
+			}
 		case time.Time:
 			tuple[i] = value.UTC()
 		case *big.Int:
@@ -108,13 +137,97 @@ func normalizeTypes(tuple []interface{}) []interface{} {
 			tuple[i] = s.String()
 		}
 	}
-	return tuple
+}
+
+func normalizeExpect(expect []interface{}) {
+	for i, each := range expect {
+		switch each := each.(type) {
+		case []interface{}:
+			expect[i] = reifyArray(each)
+		}
+	}
+}
+
+func reifyArray(array []interface{}) interface{} {
+	if len(array) == 0 {
+		return array
+	}
+	switch array[0].(type) {
+	case int64:
+		typed := make([]int64, len(array))
+		for i, each := range array {
+			typed[i] = each.(int64)
+		}
+		return typed
+	case bool:
+		typed := make([]bool, len(array))
+		for i, each := range array {
+			typed[i] = each.(bool)
+		}
+		return typed
+	case float64:
+		typed := make([]float64, len(array))
+		for i, each := range array {
+			typed[i] = each.(float64)
+		}
+		return typed
+	case string:
+		typed := make([]string, len(array))
+		for i, each := range array {
+			typed[i] = each.(string)
+		}
+		return typed
+	case []byte:
+		typed := make([][]byte, len(array))
+		for i, each := range array {
+			typed[i] = each.([]byte)
+		}
+		return typed
+	case time.Time:
+		typed := make([]time.Time, len(array))
+		for i, each := range array {
+			typed[i] = each.(time.Time)
+		}
+		return typed
+	case int32:
+		typed := make([]int32, len(array))
+		for i, each := range array {
+			typed[i] = each.(int32)
+		}
+		return typed
+	case big.Int:
+		typed := make([]big.Int, len(array))
+		for i, each := range array {
+			typed[i] = each.(big.Int)
+		}
+		return typed
+	default:
+		panic(array[0])
+	}
+}
+
+func validateTuple(tuple []interface{}) {
+	if len(tuple) == 0 {
+		return
+	}
+	first := reflect.TypeOf(tuple[0])
+	for _, each := range tuple[1:] {
+		if reflect.TypeOf(each).Kind() != first.Kind() {
+			panic(fmt.Sprintf("%v contains mixed types", tuple))
+		}
+		switch each.(type) {
+		case int64, bool, float64, string, []byte, time.Time, int32, big.Int, nil:
+		case []int64, []bool, []float64, []string, [][]byte, []time.Time, []int32, []big.Int:
+		default:
+			panic(fmt.Sprintf("invalid type %v %T", each, each))
+		}
+	}
 }
 
 func TestNormalizeTypes(t *testing.T) {
 	expect := []interface{}{"Zm9v"}
 	actual := []interface{}{[]byte("foo")}
-	actual = normalizeTypes(actual)
+	normalizeTypes(actual)
 	if !reflect.DeepEqual(expect, actual) {
 		t.Error(fmt.Sprintf("\n%v\n%v", expect, actual))
 	}

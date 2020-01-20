@@ -102,6 +102,85 @@ func numericDiv(x, y *big.Int) (*big.Int, error) {
 	return &quot, nil
 }
 
+func numericIntDiv(x, y *big.Int) (*big.Int, error) {
+	var zero big.Int
+	if y.Cmp(&zero) == 0 {
+		return nil, divisionByZero{}
+	}
+	var value big.Int
+	value.Quo(x, y)
+	value.Mul(&value, big.NewInt(1e9))
+	if value.Cmp(numericMinValue()) < 0 || value.Cmp(numericMaxValue()) > 0 {
+		return nil, numericOverflow{}
+	}
+	return &value, nil
+}
+
+func numericMod(x, y *big.Int) (*big.Int, error) {
+	var zero big.Int
+	if y.Cmp(&zero) == 0 {
+		return nil, divisionByZero{}
+	}
+	var value big.Int
+	value.Mod(x, y)
+	return &value, nil
+}
+
+func numericRound(value *big.Int, digits int64, awayFromZero bool) (*big.Int, error) {
+	value = new(big.Int).Set(value)
+	// Rounding beyond the max number of supported fractional digits has no effect.
+	if digits >= 9 {
+		return value, nil
+	}
+	// Rounding all digits away results in zero.
+	if digits <= -29 {
+		return new(big.Int), nil
+	}
+	truncFactor := new(big.Int).Exp(big.NewInt(10), big.NewInt(9-digits), nil)
+	if awayFromZero {
+		roundingTerm := new(big.Int).Div(truncFactor, big.NewInt(2))
+		if value.Sign() < 0 {
+			roundingTerm.Neg(roundingTerm)
+		}
+		value.Add(value, roundingTerm)
+		if overflows(value, 38) {
+			return nil, numericOverflow{}
+		}
+	}
+	value.Quo(value, truncFactor)
+	value.Mul(value, truncFactor)
+	if overflows(value, 38) {
+		return nil, numericOverflow{}
+	}
+	return value, nil
+}
+
+func numericCeil(value *big.Int) (*big.Int, error) {
+	var intPart, fractPart big.Int
+	intPart.QuoRem(value, big.NewInt(1e9), &fractPart)
+	if fractPart.Cmp(big.NewInt(0)) > 0 {
+		intPart.Add(&intPart, big.NewInt(1))
+	}
+	intPart.Mul(&intPart, big.NewInt(1e9))
+	if overflows(&intPart, 38) {
+		return nil, numericOverflow{}
+	}
+	return &intPart, nil
+}
+
+func numericFloor(value *big.Int) (*big.Int, error) {
+	var intPart, fractPart big.Int
+	intPart.QuoRem(value, big.NewInt(1e9), &fractPart)
+	if fractPart.Cmp(big.NewInt(0)) < 0 {
+		intPart.Sub(&intPart, big.NewInt(1))
+	}
+	intPart.Mul(&intPart, big.NewInt(1e9))
+	if overflows(&intPart, 38) {
+		return nil, numericOverflow{}
+	}
+	return &intPart, nil
+}
+
 func numericPow(x, y *big.Int) (*big.Int, error) {
 	// Any value raised to a zero power is always one.
 	var zero big.Int

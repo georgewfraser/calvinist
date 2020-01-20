@@ -183,6 +183,8 @@ const (
 	FN_RANK
 	FN_REGEXP_CONTAINS
 	FN_REGEXP_EXTRACT
+	FN_REGEXP_EXTRACT_ALL
+	FN_REGEXP_REPLACE
 	FN_REGEXP_MATCH
 	FN_REPEAT
 	FN_REPLACE
@@ -614,6 +616,10 @@ func (f Function) Name() string {
 		return "ZetaSQL:regexp_contains"
 	case FN_REGEXP_EXTRACT:
 		return "ZetaSQL:regexp_extract"
+	case FN_REGEXP_EXTRACT_ALL:
+		return "ZetaSQL:regexp_extract_all"
+	case FN_REGEXP_REPLACE:
+		return "ZetaSQL:regexp_replace"
 	case FN_REGEXP_MATCH:
 		return "ZetaSQL:regexp_match"
 	case FN_REPEAT:
@@ -1115,6 +1121,10 @@ func parseBuiltInFn(name string) Function {
 		return FN_REGEXP_CONTAINS
 	case "ZetaSQL:regexp_extract":
 		return FN_REGEXP_EXTRACT
+	case "ZetaSQL:regexp_extract_all":
+		return FN_REGEXP_EXTRACT_ALL
+	case "ZetaSQL:regexp_replace":
+		return FN_REGEXP_REPLACE
 	case "ZetaSQL:regexp_match":
 		return FN_REGEXP_MATCH
 	case "ZetaSQL:repeat":
@@ -1616,6 +1626,10 @@ func (f Function) String() string {
 		return "FN_REGEXP_CONTAINS"
 	case FN_REGEXP_EXTRACT:
 		return "FN_REGEXP_EXTRACT"
+	case FN_REGEXP_EXTRACT_ALL:
+		return "FN_REGEXP_EXTRACT_ALL"
+	case FN_REGEXP_REPLACE:
+		return "FN_REGEXP_REPLACE"
 	case FN_REGEXP_MATCH:
 		return "FN_REGEXP_MATCH"
 	case FN_REPEAT:

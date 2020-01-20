@@ -44,11 +44,11 @@ func (t Type) Reflect() reflect.Type {
 	case ENUM:
 		return reflect.TypeOf(int32(0))
 	case ARRAY:
-		panic("TODO")
+		return reflect.TypeOf(new(interface{}))
 	case STRUCT:
-		panic("TODO")
+		return reflect.TypeOf(new(interface{}))
 	case PROTO:
-		panic("TODO")
+		return reflect.TypeOf(new(interface{}))
 	case NUMERIC:
 		return reflect.TypeOf(new(big.Int))
 	default:
@@ -80,7 +80,6 @@ func (t Type) String() string {
 		return "STRUCT"
 	case PROTO:
 		return "PROTO"
-		return "GEOGRAPHY"
 	case NUMERIC:
 		return "NUMERIC"
 	default:
