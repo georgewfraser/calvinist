@@ -102,7 +102,7 @@ LogicalLimit 100 10
 query = 'select customer_id from customer order by customer_id + 1'
 expect = '''
 LogicalSort $orderby.$orderbycol1
-	LogicalProject (ZetaSQL:$add customer.customer_id 0x1):$orderby.$orderbycol1
+	LogicalProject (ZetaSQL:$add customer.customer_id 1):$orderby.$orderbycol1
 		LogicalGet customer
 '''
 
@@ -184,7 +184,7 @@ LogicalProject $mark.$exists:$query.ok
 query = 'select 1 in (select store_id from store where store.store_id = customer.store_id) as ok from customer'
 expect = '''
 LogicalProject $mark.$in:$query.ok
-	LogicalJoin MarkJoinType (ZetaSQL:$equal 0x1 store.store_id)
+	LogicalJoin MarkJoinType (ZetaSQL:$equal 1 store.store_id)
 		LogicalFilter (ZetaSQL:$equal store.store_id customer.store_id)
 			LogicalGet store
 		LogicalGet customer
@@ -290,7 +290,7 @@ LogicalProject 1:$query.$col1
 query = 'insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", current_timestamp())'
 expect = '''
 LogicalInsert person person.person_id person.first_name person.last_name person.modified_date
-	LogicalValues (0x1 "Foo" "Bar" (ZetaSQL:current_timestamp))
+	LogicalValues (1 "Foo" "Bar" (ZetaSQL:current_timestamp))
 		LogicalGet
 '''
 
@@ -298,7 +298,7 @@ LogicalInsert person person.person_id person.first_name person.last_name person.
 query = 'insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", (select current_timestamp()))'
 expect = '''
 LogicalInsert person person.person_id person.first_name person.last_name person.modified_date
-	LogicalValues (0x1 "Foo" "Bar" $expr_subquery.$col1)
+	LogicalValues (1 "Foo" "Bar" $expr_subquery.$col1)
 		LogicalJoin SingleJoinType
 			LogicalProject (ZetaSQL:current_timestamp):$expr_subquery.$col1
 				LogicalGet
@@ -309,7 +309,7 @@ LogicalInsert person person.person_id person.first_name person.last_name person.
 query = 'insert into person (person_id, modified_date) values (1, (select current_timestamp())), (2, (select current_timestamp()))'
 expect = '''
 LogicalInsert person person.person_id person.modified_date
-	LogicalValues (0x1 $expr_subquery.$col1) (0x2 $expr_subquery.$col1)
+	LogicalValues (1 $expr_subquery.$col1) (2 $expr_subquery.$col1)
 		LogicalJoin SingleJoinType
 			LogicalProject (ZetaSQL:current_timestamp):$expr_subquery.$col1
 				LogicalGet
@@ -344,7 +344,7 @@ LogicalUpdate person.first_name=$update.$col1
 query = 'update customer set account_number = account_number + 1 from person where customer.person_id = person.person_id'
 expect = '''
 LogicalUpdate customer.account_number=$update.$col1
-	LogicalProject (ZetaSQL:$add customer.account_number 0x1):$update.$col1
+	LogicalProject (ZetaSQL:$add customer.account_number 1):$update.$col1
 		LogicalFilter (ZetaSQL:$equal customer.person_id person.person_id)
 			LogicalJoin InnerJoinType
 				LogicalGet customer
@@ -369,7 +369,7 @@ LogicalUpdate customer.account_number=$update.$col1
 query = 'update customer set account_number = 0 where person_id in (select person_id from person where first_name = "Joe")'
 expect = '''
 LogicalUpdate customer.account_number=$update.$col1
-	LogicalProject 0x0:$update.$col1
+	LogicalProject 0:$update.$col1
 		LogicalFilter $mark.$in
 			LogicalJoin MarkJoinType (ZetaSQL:$equal customer.person_id person.person_id)
 				LogicalFilter (ZetaSQL:$equal person.first_name "Joe")
@@ -428,9 +428,9 @@ LogicalDML CreateTable foo (id INT64) (data STRING) (PartitionBy 0) (ClusterBy 0
 '''
 
 [[test]]
-query = 'create table foo (person_id uint64 primary key, store_id uint64) as select person_id, store_id from customer'
+query = 'create table foo (person_id int64 primary key, store_id int64) as select person_id, store_id from customer'
 expect = '''
-LogicalDML CreateTable foo (person_id UINT64) (store_id UINT64) (PrimaryKey 0)
+LogicalDML CreateTable foo (person_id INT64) (store_id INT64) (PrimaryKey 0)
 	LogicalProject customer.person_id:foo.person_id customer.store_id:foo.store_id
 		LogicalGet customer
 '''

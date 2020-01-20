@@ -329,7 +329,7 @@ expect = '''
 Project true:$mark.$in
 	HashJoin SemiJoinType (ZetaSQL:$equal customer.person_id customer.person_id) (ZetaSQL:$equal c1.prev_account_number customer.account_number)
 		SeqScan customer
-		Project (ZetaSQL:$subtract customer.account_number 0x1):c1.prev_account_number
+		Project (ZetaSQL:$subtract customer.account_number 1):c1.prev_account_number
 			SeqScan customer
 '''
 
@@ -409,7 +409,7 @@ CreateTempTable
 query = 'insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", current_timestamp())'
 expect = '''
 Insert person person.person_id person.first_name person.last_name person.modified_date
-	Values (0x1 "Foo" "Bar" (ZetaSQL:current_timestamp))
+	Values (1 "Foo" "Bar" (ZetaSQL:current_timestamp))
 		TableFreeScan
 '''
 
@@ -417,7 +417,7 @@ Insert person person.person_id person.first_name person.last_name person.modifie
 query = 'insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", (select current_timestamp()))'
 expect = '''
 Insert person person.person_id person.first_name person.last_name person.modified_date
-	Values (0x1 "Foo" "Bar" $expr_subquery.$col1)
+	Values (1 "Foo" "Bar" $expr_subquery.$col1)
 		Project (ZetaSQL:current_timestamp):$expr_subquery.$col1
 			TableFreeScan
 '''
@@ -426,7 +426,7 @@ Insert person person.person_id person.first_name person.last_name person.modifie
 query = 'insert into person (person_id, modified_date) values (1, (select current_timestamp())), (2, (select current_timestamp()))'
 expect = '''
 Insert person person.person_id person.modified_date
-	Values (0x1 $expr_subquery.$col1) (0x2 $expr_subquery.$col1)
+	Values (1 $expr_subquery.$col1) (2 $expr_subquery.$col1)
 		Project (ZetaSQL:current_timestamp):$expr_subquery.$col1 (ZetaSQL:current_timestamp):$expr_subquery.$col1
 			TableFreeScan
 '''
@@ -451,7 +451,7 @@ Update person.first_name=$update.$col1
 query = 'update customer set account_number = account_number + 1 from person where customer.person_id = person.person_id'
 expect = '''
 Update customer.account_number=$update.$col1
-	Project (ZetaSQL:$add customer.account_number 0x1):$update.$col1
+	Project (ZetaSQL:$add customer.account_number 1):$update.$col1
 		HashJoin InnerJoinType (ZetaSQL:$equal customer.person_id person.person_id)
 			SeqScan customer
 			SeqScan person
@@ -471,7 +471,7 @@ Update customer.account_number=$update.$col1
 query = 'update customer set account_number = 0 where person_id in (select person_id from person where first_name = "Joe")'
 expect = '''
 Update customer.account_number=$update.$col1
-	Project 0x0:$update.$col1
+	Project 0:$update.$col1
 		Project true:$mark.$in
 			HashJoin SemiJoinType (ZetaSQL:$equal customer.person_id person.person_id)
 				Filter (ZetaSQL:$equal person.first_name "Joe")
@@ -515,15 +515,15 @@ Delete customer
 '''
 
 [[test]]
-query = 'create table foo (person_id uint64 primary key, store_id uint64)'
+query = 'create table foo (person_id int64 primary key, store_id int64)'
 expect = '''
-ExecuteDML CreateTable foo (person_id UINT64) (store_id UINT64) (PrimaryKey 0)
+ExecuteDML CreateTable foo (person_id INT64) (store_id INT64) (PrimaryKey 0)
 '''
 
 [[test]]
-query = 'create table foo (person_id uint64 primary key, store_id uint64) as select person_id, store_id from customer'
+query = 'create table foo (person_id int64 primary key, store_id int64) as select person_id, store_id from customer'
 expect = '''
-CreateTableAs CreateTable foo (person_id UINT64) (store_id UINT64) (PrimaryKey 0)
+CreateTableAs CreateTable foo (person_id INT64) (store_id INT64) (PrimaryKey 0)
 	Project customer.person_id:foo.person_id customer.store_id:foo.store_id
 		SeqScan customer
 '''

@@ -6,14 +6,14 @@ import (
 )
 
 func AdventureWorks() (*zetasql.SimpleCatalogProto, Stats) {
-	accountNumber := column("account_number", zetasql.TypeKind_TYPE_UINT64)
-	customerID := column("customer_id", zetasql.TypeKind_TYPE_UINT64)
+	accountNumber := column("account_number", zetasql.TypeKind_TYPE_INT64)
+	customerID := column("customer_id", zetasql.TypeKind_TYPE_INT64)
 	firstName := column("first_name", zetasql.TypeKind_TYPE_STRING)
 	lastName := column("last_name", zetasql.TypeKind_TYPE_STRING)
 	modifiedDate := column("modified_date", zetasql.TypeKind_TYPE_TIMESTAMP)
 	name := column("name", zetasql.TypeKind_TYPE_STRING)
-	personID := column("person_id", zetasql.TypeKind_TYPE_UINT64)
-	storeID := column("store_id", zetasql.TypeKind_TYPE_UINT64)
+	personID := column("person_id", zetasql.TypeKind_TYPE_INT64)
+	storeID := column("store_id", zetasql.TypeKind_TYPE_INT64)
 
 	customer := table("customer", customerID, personID, storeID, accountNumber, modifiedDate)
 	person := table("person", personID, firstName, lastName, modifiedDate)
