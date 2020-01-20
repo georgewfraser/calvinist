@@ -813,3 +813,15 @@ Expect = [2020-01-01T00:00:00Z]
 [[Test]]
 Query = "select cast(TIMESTAMP '2020-01-01' as STRING)"
 Expect = ["2020-01-01 00:00:00+00"]
+
+[[Test]]
+Query = "select current_date()"
+Expect = [2020-01-01T00:00:00Z]
+
+[[Test]]
+Query = "select current_timestamp()"
+Expect = [2020-01-01T02:03:04Z]
+
+[[Test]]
+Query = "select rand()"
+Expect = [0.9451961492941164]

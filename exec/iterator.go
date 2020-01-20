@@ -3,6 +3,8 @@ package exec
 import (
 	"bytes"
 	"encoding/binary"
+	"math/rand"
+	"time"
 
 	"github.com/georgewfraser/calvinist/opt"
 )
@@ -14,6 +16,8 @@ type Iterator interface {
 }
 
 type Frame interface {
+	Now() time.Time
+	Rand() *rand.Rand
 	Get(Slot) interface{}
 	Set(Slot, interface{})
 	IsNull(Slot) bool

@@ -7,6 +7,7 @@ import (
 	"io/ioutil"
 	"math"
 	"math/big"
+	"math/rand"
 	"os"
 	"reflect"
 	"strings"
@@ -20,19 +21,31 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-type MockFrame map[Slot]interface{}
+type MockFrame struct {
+	now   time.Time
+	rand  *rand.Rand
+	slots map[Slot]interface{}
+}
+
+func (frame MockFrame) Now() time.Time {
+	return frame.now
+}
+
+func (frame MockFrame) Rand() *rand.Rand {
+	return frame.rand
+}
 
 func (frame MockFrame) Get(i Slot) interface{} {
-	return frame[i]
+	return frame.slots[i]
 }
 func (frame MockFrame) Set(i Slot, v interface{}) {
-	frame[i] = v
+	frame.slots[i] = v
 }
 func (frame MockFrame) IsNull(i Slot) bool {
-	return frame[i] == nil
+	return frame.slots[i] == nil
 }
 func (frame MockFrame) SetNull(i Slot) {
-	frame[i] = nil
+	frame.slots[i] = nil
 }
 
 type MockStore []struct{ key, value []byte }
@@ -84,7 +97,7 @@ func optimizeQuery(stats meta.Stats, query *zetasql.AnyResolvedStatementProto) o
 func interpretQuery(query *zetasql.AnyResolvedStatementProto, optimized opt.OperatorExpr) []interface{} {
 	columns := query.Node.(*zetasql.AnyResolvedStatementProto_ResolvedQueryStmtNode).ResolvedQueryStmtNode.OutputColumnList
 	interpreter := interpret(optimized)
-	frame := make(MockFrame)
+	frame := MockFrame{time.Date(2020, 1, 1, 2, 3, 4, 0, time.UTC), rand.New(rand.NewSource(0)), make(map[Slot]interface{})}
 	store := make(MockStore, 0)
 	var tuple []interface{}
 	interpreter.Execute(frame, store, func(frame Frame) {

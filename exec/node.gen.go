@@ -16,6 +16,20 @@ import (
 	"github.com/georgewfraser/calvinist/opt"
 )
 
+// 0-argument functions
+
+func (node Call) FN_CURRENT_DATE(frame Frame) interface{} {
+	return time.Date(frame.Now().Year(), frame.Now().Month(), frame.Now().Day(), 0, 0, 0, 0, time.UTC)
+}
+
+func (node Call) FN_CURRENT_TIMESTAMP(frame Frame) interface{} {
+	return frame.Now()
+}
+
+func (node Call) FN_RAND(frame Frame) interface{} {
+	return frame.Rand().Float64()
+}
+
 // 1-argument functions
 
 func (node Call) FN_ABS_INT64(frame Frame) interface{} {
@@ -2817,6 +2831,16 @@ func (node Call) FN_OR_BOOLN(frame Frame) interface{} {
 // Dispatch function
 func (node Call) Execute(frame Frame) interface{} {
 	switch len(node.Args) {
+	case 0:
+		switch node.Function {
+		// 0-argument functions
+		case opt.FN_CURRENT_DATE:
+			return node.FN_CURRENT_DATE(frame)
+		case opt.FN_CURRENT_TIMESTAMP:
+			return node.FN_CURRENT_TIMESTAMP(frame)
+		case opt.FN_RAND:
+			return node.FN_RAND(frame)
+		}
 	case 1:
 		switch node.Function {
 		// 1-argument functions

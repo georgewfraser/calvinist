@@ -17,9 +17,13 @@ func DefaultAnalyzerOptions() *zetasql.AnalyzerOptionsProto {
 	defaultTimeZone := "UTC"
 	return &zetasql.AnalyzerOptionsProto{
 		DefaultTimezone: &defaultTimeZone,
-		LanguageOptions: &zetasql.LanguageOptionsProto{
-			EnabledLanguageFeatures: allFeatures(),
-		},
+		LanguageOptions: DefaultLanguageOptions(),
+	}
+}
+
+func DefaultLanguageOptions() *zetasql.LanguageOptionsProto {
+	return &zetasql.LanguageOptionsProto{
+		EnabledLanguageFeatures: allFeatures(),
 	}
 }
 
@@ -220,6 +224,10 @@ func AllFns() []zetasql.FunctionSignatureId {
 		zetasql.FunctionSignatureId_FN_ATAN_DOUBLE,
 		zetasql.FunctionSignatureId_FN_ATANH_DOUBLE,
 		zetasql.FunctionSignatureId_FN_ATAN2_DOUBLE,
+		// Non-deterministic functions
+		zetasql.FunctionSignatureId_FN_CURRENT_DATE,
+		zetasql.FunctionSignatureId_FN_CURRENT_TIMESTAMP,
+		zetasql.FunctionSignatureId_FN_RAND,
 	}
 }
 

@@ -21,6 +21,10 @@ func main() {
 	}
 }
 
+type function0 struct {
+	Return string
+}
+
 type function1 struct {
 	X      opt.Type
 	Return string
@@ -42,6 +46,7 @@ type functionN struct {
 }
 
 var file = struct {
+	Function0     map[opt.Function]function0
 	Function1Null map[opt.Function][]function1
 	Function1     map[opt.Function][]function1
 	Function2Null map[opt.Function][]function2
@@ -50,6 +55,11 @@ var file = struct {
 	FunctionN     map[opt.Function][]functionN
 	EqTypes       map[opt.Type]string
 }{
+	Function0: map[opt.Function]function0{
+		opt.FN_CURRENT_DATE:      {"return time.Date(frame.Now().Year(), frame.Now().Month(), frame.Now().Day(), 0, 0, 0, 0, time.UTC)"},
+		opt.FN_CURRENT_TIMESTAMP: {"return frame.Now()"},
+		opt.FN_RAND:              {"return frame.Rand().Float64()"},
+	},
 	Function1Null: map[opt.Function][]function1{
 		opt.FN_IS_NULL: {
 			{opt.INT64, "return x == nil"},
@@ -577,6 +587,13 @@ import (
 	"github.com/georgewfraser/calvinist/opt"
 )
 
+// 0-argument functions
+{{range $function, $signature := $.Function0}}
+func (node Call) {{$function}}(frame Frame) interface{} {
+	{{$signature.Return}}
+}
+{{end}}
+
 // 1-argument functions
 {{range $function, $signatures := $.Function1}}
 {{range $index, $signature := $signatures}}
@@ -664,6 +681,14 @@ func (node Call) {{$function}}_{{$signature.Type}}N(frame Frame) interface{} {
 // Dispatch function
 func (node Call) Execute(frame Frame) interface{} {
 	switch len(node.Args) {
+	case 0:
+		switch node.Function {
+			// 0-argument functions
+			{{range $function, $signature := $.Function0 -}} 
+			case opt.{{$function}}:
+				return node.{{$function}}(frame)
+			{{end -}}
+		}
 	case 1:
 		switch node.Function {
 			// 1-argument functions
