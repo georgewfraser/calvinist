@@ -1,22 +1,22 @@
-create table account (
-    id int64,
-    balance decimal,
-    primary key (id)
-) partition by id;
+CREATE TABLE account (
+    id INT64,
+    balance DECIMAL,
+    PRIMARY KEY (id)
+) PARTITION BY id;
 
-create table transaction_line (
-    id int64,
-    account_id int64 references account.id,
-    change decimal,
-    primary key (id)
-) partition by account_id;
+CREATE TABLE transaction_line (
+    id INT64,
+    account_id INT64 REFERENCES account.id,
+    change DECIMAL,
+    PRIMARY KEY (id)
+) PARTITION BY account_id;
 
 -- We can use triggers to compute the balance for every account.
 -- These triggers are transactional, so we can rely on account.balance to always be in sync with transaction_line.
-create trigger t_update_account_balance 
-after insert on transaction_line
-as begin 
-    update account 
-    set balance = balance + transaction_line.change 
-    where account.id = transaction_line.account_id;
-end;
+CREATE TRIGGER t_update_account_balance 
+AFTER INSERT ON transaction_line
+AS BEGIN 
+    UPDATE account 
+    SET balance = balance + transaction_line.change 
+    WHERE account.id = transaction_line.account_id;
+END;
