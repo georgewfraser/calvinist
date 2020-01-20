@@ -43,7 +43,7 @@ func specialize(program ast.Expr) ast.Expr {
 	panic("TODO")
 }
 
-// compile a specialized interpeter and load it as a go plugin.
+// compile a specialized interpeter and load it as a Go plugin.
 func compile(program ast.Expr) Iterator {
 	panic("TODO")
 }

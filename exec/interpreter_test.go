@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"io/ioutil"
 	"math"
 	"math/big"
 	"os"
@@ -231,4 +232,26 @@ func TestNormalizeTypes(t *testing.T) {
 	if !reflect.DeepEqual(expect, actual) {
 		t.Error(fmt.Sprintf("\n%v\n%v", expect, actual))
 	}
+}
+
+type testCase struct {
+	Query  string
+	Expect []interface{}
+}
+
+type testFile struct {
+	Test []testCase
+}
+
+func parseTestCases(file string) []testCase {
+	var tests testFile
+	bs, err := ioutil.ReadFile(file)
+	if err != nil {
+		panic(err)
+	}
+	err = toml.Unmarshal(bs, &tests)
+	if err != nil {
+		panic(err)
+	}
+	return tests.Test
 }
