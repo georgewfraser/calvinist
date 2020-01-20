@@ -9,7 +9,7 @@ import (
 	"github.com/georgewfraser/calvinist/txns"
 )
 
-// Storage provides a GoRPC-compatible wrapper around Storage.
+// Storage provides a GoRPC-compatible wrapper around *pebble.DB.
 type Storage struct {
 	partition int
 	db        *pebble.DB

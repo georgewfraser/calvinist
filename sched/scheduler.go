@@ -22,7 +22,7 @@ type Scheduler struct {
 	done       chan completed
 	locks      *locks.Manager
 	// started tracks the newest transaction that has acquired its locks and started executing.
-	// It has a single writer, Execute(), and multiple readers Finish(x, aborted).
+	// It has a single writer, acquireLocks(), and multiple readers, Get(read, reply).
 	// We use started to ensure that we don't perform remote reads until the remote partition
 	// has acquired read locks and starting executing the transaction.
 	started int64
@@ -75,7 +75,7 @@ func (s Scheduler) acquireLocks() {
 		x := <-s.todo
 		s.locks.Lock(x)
 		s.started = x.Number
-		go s.Finish(x)
+		go s.execute(x)
 	}
 }
 
@@ -85,8 +85,8 @@ func (s Scheduler) Next() (x int64, aborted bool) {
 	return next.x, next.aborted
 }
 
-// Finish a transaction started by Execute.
-func (s Scheduler) Finish(x *txns.Txn) {
+// execute a single transaction that already holds its locks.
+func (s Scheduler) execute(x *txns.Txn) {
 	receive := s.fetchRemoteReads(x)
 	reads := s.collectRemoteReads(x, receive)
 	writes, abort := x.Execute(snapshot(reads))
