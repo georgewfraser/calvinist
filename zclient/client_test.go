@@ -6,7 +6,7 @@ import (
 
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
-	"github.com/gogo/protobuf/proto"
+	"github.com/golang/protobuf/proto"
 )
 
 func TestFormatSqlRequest(t *testing.T) {
