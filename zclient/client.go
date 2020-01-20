@@ -228,6 +228,30 @@ func AllFns() []zetasql.FunctionSignatureId {
 		zetasql.FunctionSignatureId_FN_CURRENT_DATE,
 		zetasql.FunctionSignatureId_FN_CURRENT_TIMESTAMP,
 		zetasql.FunctionSignatureId_FN_RAND,
+		// Aggregate functions
+		// TODO these are still not implemented in exec
+		zetasql.FunctionSignatureId_FN_COUNT_STAR,
+		zetasql.FunctionSignatureId_FN_ANY_VALUE,
+		zetasql.FunctionSignatureId_FN_ARRAY_AGG,
+		zetasql.FunctionSignatureId_FN_ARRAY_CONCAT_AGG,
+		zetasql.FunctionSignatureId_FN_AVG_INT64,
+		zetasql.FunctionSignatureId_FN_AVG_DOUBLE,
+		zetasql.FunctionSignatureId_FN_AVG_NUMERIC,
+		zetasql.FunctionSignatureId_FN_COUNT,
+		zetasql.FunctionSignatureId_FN_MAX,
+		zetasql.FunctionSignatureId_FN_MIN,
+		zetasql.FunctionSignatureId_FN_STRING_AGG_STRING,
+		zetasql.FunctionSignatureId_FN_STRING_AGG_DELIM_STRING,
+		zetasql.FunctionSignatureId_FN_STRING_AGG_BYTES,
+		zetasql.FunctionSignatureId_FN_STRING_AGG_DELIM_BYTES,
+		zetasql.FunctionSignatureId_FN_SUM_INT64,
+		zetasql.FunctionSignatureId_FN_SUM_DOUBLE,
+		zetasql.FunctionSignatureId_FN_SUM_NUMERIC,
+		zetasql.FunctionSignatureId_FN_BIT_AND_INT64,
+		zetasql.FunctionSignatureId_FN_BIT_OR_INT64,
+		zetasql.FunctionSignatureId_FN_BIT_XOR_INT64,
+		zetasql.FunctionSignatureId_FN_LOGICAL_AND,
+		zetasql.FunctionSignatureId_FN_LOGICAL_OR,
 	}
 }
 
