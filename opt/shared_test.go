@@ -17,22 +17,22 @@ type testFile struct {
 
 func (t testCase) String() string {
 	var s strings.Builder
-	s.WriteString("[[test]]\n")
+	s.WriteString("[[Test]]\n")
 	t.Query = strings.TrimSpace(t.Query)
 	if strings.ContainsRune(t.Query, '\n') {
 		// query = '''
-		s.WriteString("query = '''\n")
+		s.WriteString("Query = '''\n")
 		s.WriteString(t.Query)
 		s.WriteString("\n'''\n")
 	} else {
 		// query = '_'
-		s.WriteString("query = '")
+		s.WriteString("Query = '")
 		s.WriteString(t.Query)
 		s.WriteString("'\n")
 	}
 	// expect = '''
 	t.Expect = strings.TrimSpace(t.Expect)
-	s.WriteString("expect = '''\n")
+	s.WriteString("Expect = '''\n")
 	s.WriteString(t.Expect)
 	s.WriteString("\n'''\n")
 	return s.String()

@@ -1,103 +1,103 @@
-[[test]]
-query = 'select "foo" as a'
-expect = '''
+[[Test]]
+Query = 'select "foo" as a'
+Expect = '''
 Project "foo":$query.a
 	TableFreeScan
 '''
 
-[[test]]
-query = 'select customer_id from customer'
-expect = '''
+[[Test]]
+Query = 'select customer_id from customer'
+Expect = '''
 SeqScan customer
 '''
 
-[[test]]
-query = 'select customer_id from customer where store_id = 1'
-expect = '''
+[[Test]]
+Query = 'select customer_id from customer where store_id = 1'
+Expect = '''
 IndexScan customer (store_id = 1)
 '''
 
-[[test]]
-query = 'select customer.customer_id, store.store_id from customer, store'
-expect = '''
+[[Test]]
+Query = 'select customer.customer_id, store.store_id from customer, store'
+Expect = '''
 NestedLoop InnerJoinType
 	SeqScan store
 	SeqScan customer
 '''
 
-[[test]]
-query = 'select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id'
-expect = '''
+[[Test]]
+Query = 'select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id'
+Expect = '''
 IndexLoop InnerJoinType customer (store_id = store.store_id)
 	SeqScan store
 '''
 
-[[test]]
-query = 'select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id'
-expect = '''
+[[Test]]
+Query = 'select customer.customer_id, store.store_id from customer full outer join store on customer.store_id = store.store_id'
+Expect = '''
 HashJoin OuterJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 	SeqScan customer
 	SeqScan store
 '''
 
-[[test]]
-query = 'select customer_id from customer limit 100 offset 10'
-expect = '''
+[[Test]]
+Query = 'select customer_id from customer limit 100 offset 10'
+Expect = '''
 Limit 100 10
 	SeqScan customer
 '''
 
-[[test]]
-query = 'select customer_id from customer order by modified_date'
-expect = '''
+[[Test]]
+Query = 'select customer_id from customer order by modified_date'
+Expect = '''
 Sort customer.modified_date
 	SeqScan customer
 '''
 
-[[test]]
-query = 'select store_id from customer group by 1'
-expect = '''
+[[Test]]
+Query = 'select store_id from customer group by 1'
+Expect = '''
 Aggregate $groupby.store_id
 	Project customer.store_id:$groupby.store_id
 		SeqScan customer
 '''
 
-[[test]]
-query = 'select (select name from store where store.store_id = customer.store_id) from customer'
-expect = '''
+[[Test]]
+Query = 'select (select name from store where store.store_id = customer.store_id) from customer'
+Expect = '''
 Project store.name:$query.$col1
 	HashJoin SingleJoinType (ZetaSQL:$equal store.store_id customer.store_id)
 		SeqScan store
 		SeqScan customer
 '''
 
-[[test]]
-query = 'select (select 1)'
-expect = '''
+[[Test]]
+Query = 'select (select 1)'
+Expect = '''
 Project 1:$expr_subquery.$col1 1:$query.$col1
 	TableFreeScan
 '''
 
-[[test]]
-query = 'select first_name from person where person_id in (select person_id from customer)'
-expect = '''
+[[Test]]
+Query = 'select first_name from person where person_id in (select person_id from customer)'
+Expect = '''
 Project true:$mark.$in
 	HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id)
 		SeqScan customer
 		SeqScan person
 '''
 
-[[test]]
-query = 'select first_name from person where person_id in (select person_id from customer) or person_id = 1'
-expect = '''
+[[Test]]
+Query = 'select first_name from person where person_id in (select person_id from customer) or person_id = 1'
+Expect = '''
 HashJoin MarkJoinType (ZetaSQL:$or $mark.$in (ZetaSQL:$equal person.person_id 1)) (ZetaSQL:$equal person.person_id customer.person_id)
 	SeqScan customer
 	SeqScan person
 '''
 
-[[test]]
-query = 'select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store'
-expect = '''
+[[Test]]
+Query = 'select store_id, (select count(1) from customer where customer.store_id = store.store_id) as customers from store'
+Expect = '''
 Project $aggregate.$agg1:$query.customers
 	HashJoin SingleJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 		Aggregate customer.store_id (ZetaSQL:count $project.$agg1):$aggregate.$agg1
@@ -106,54 +106,54 @@ Project $aggregate.$agg1:$query.customers
 		SeqScan store
 '''
 
-[[test]]
-query = 'select customer.customer_id, store.store_id from customer, store where customer.customer_id = 1'
-expect = '''
+[[Test]]
+Query = 'select customer.customer_id, store.store_id from customer, store where customer.customer_id = 1'
+Expect = '''
 NestedLoop InnerJoinType
 	IndexScan customer (customer_id = 1)
 	SeqScan store
 '''
 
-[[test]]
-query = 'select customer.customer_id, store.store_id from customer, store where store.store_id = 1'
-expect = '''
+[[Test]]
+Query = 'select customer.customer_id, store.store_id from customer, store where store.store_id = 1'
+Expect = '''
 NestedLoop InnerJoinType
 	IndexScan store (store_id = 1)
 	SeqScan customer
 '''
 
-[[test]]
-query = 'select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and customer.customer_id = 1'
-expect = '''
+[[Test]]
+Query = 'select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and customer.customer_id = 1'
+Expect = '''
 IndexLoop InnerJoinType store (store_id = customer.store_id)
 	IndexScan customer (customer_id = 1)
 '''
 
-[[test]]
-query = 'select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and store.store_id = 1'
-expect = '''
+[[Test]]
+Query = 'select customer.customer_id, store.store_id from customer, store where customer.store_id = store.store_id and store.store_id = 1'
+Expect = '''
 IndexLoop InnerJoinType customer (store_id = store.store_id)
 	IndexScan store (store_id = 1)
 '''
 
-[[test]]
-query = 'select customer.customer_id, store.store_id from customer left join store on customer.store_id = store.store_id where store.store_id = 1'
-expect = '''
+[[Test]]
+Query = 'select customer.customer_id, store.store_id from customer left join store on customer.store_id = store.store_id where store.store_id = 1'
+Expect = '''
 NestedLoop RightJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 	IndexScan store (store_id = 1)
 	SeqScan customer
 '''
 
-[[test]]
-query = 'select customer.customer_id, store.store_id from customer right join store on customer.store_id = store.store_id where store.store_id = 1'
-expect = '''
+[[Test]]
+Query = 'select customer.customer_id, store.store_id from customer right join store on customer.store_id = store.store_id where store.store_id = 1'
+Expect = '''
 IndexLoop RightJoinType customer (store_id = store.store_id)
 	IndexScan store (store_id = 1)
 '''
 
-[[test]]
-query = 'select 1 as a union all select 2 as a'
-expect = '''
+[[Test]]
+Query = 'select 1 as a union all select 2 as a'
+Expect = '''
 SetOperation Union All
 	Project 2:$union_all2.a
 		TableFreeScan
@@ -161,9 +161,9 @@ SetOperation Union All
 		TableFreeScan
 '''
 
-[[test]]
-query = 'select 1 from (select *, rand() as random from customer) where customer_id < random and customer_id <> 0'
-expect = '''
+[[Test]]
+Query = 'select 1 from (select *, rand() as random from customer) where customer_id < random and customer_id <> 0'
+Expect = '''
 Project 1:$query.$col1
 	Filter (ZetaSQL:$less (Cast customer.customer_id DOUBLE) $subquery1.random)
 		Project (ZetaSQL:rand):$subquery1.random
@@ -171,9 +171,9 @@ Project 1:$query.$col1
 				SeqScan customer
 '''
 
-[[test]]
-query = 'select * from (select * from (select customer_id / 2 as id from customer) where id > 10) where id < 100'
-expect = '''
+[[Test]]
+Query = 'select * from (select * from (select customer_id / 2 as id from customer) where id > 10) where id < 100'
+Expect = '''
 Filter (ZetaSQL:$greater $subquery2.id 10) (ZetaSQL:$less $subquery2.id 100)
 	Project (ZetaSQL:$divide (Cast customer.customer_id DOUBLE) 2):$subquery2.id
 		SeqScan customer
@@ -182,9 +182,9 @@ Filter (ZetaSQL:$greater $subquery2.id 10) (ZetaSQL:$less $subquery2.id 100)
 # TODO this is equivalent to:
 #    select 1 from person, customer, store where person.person_id = customer.person_id and customer.store_id = store.store_id
 # but you need to know that (person_id, store_id) is unique in customer to realize that you can convert the semi-join to an inner-join.
-[[test]]
-query = 'select 1 from person, store where person.person_id in (select person_id from customer where customer.store_id = store.store_id)'
-expect = '''
+[[Test]]
+Query = 'select 1 from person, store where person.person_id in (select person_id from customer where customer.store_id = store.store_id)'
+Expect = '''
 Project 1:$query.$col1
 	Project true:$mark.$in
 		HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id) (ZetaSQL:$equal customer.store_id store.store_id)
@@ -194,9 +194,9 @@ Project 1:$query.$col1
 				SeqScan person
 '''
 
-[[test]]
-query = 'select 1 from person, customer where person.person_id = customer.person_id and customer.store_id in (select store_id from store)'
-expect = '''
+[[Test]]
+Query = 'select 1 from person, customer where person.person_id = customer.person_id and customer.store_id in (select store_id from store)'
+Expect = '''
 Project true:$mark.$in 1:$query.$col1
 	HashJoin SemiJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 		SeqScan store
@@ -205,13 +205,13 @@ Project true:$mark.$in 1:$query.$col1
 			SeqScan customer
 '''
 
-[[test]]
-query = '''
+[[Test]]
+Query = '''
 select 1 from customer
  where exists (select 1 from person where person.person_id = customer.person_id)
  and not exists (select 1 from store where store.store_id = customer.store_id and customer.modified_date > store.modified_date)
 '''
-expect = '''
+Expect = '''
 Project true:$mark.$exists 1:$query.$col1
 	HashJoin AntiJoinType (ZetaSQL:$equal store.store_id customer.store_id) (ZetaSQL:$greater customer.modified_date store.modified_date)
 		Project 1:$expr_subquery.$col1
@@ -223,9 +223,9 @@ Project true:$mark.$exists 1:$query.$col1
 				SeqScan customer
 '''
 
-[[test]]
-query = 'select (select name from store where store.store_id = customer.customer_id), (select first_name from person where person.person_id = customer.person_id) from customer'
-expect = '''
+[[Test]]
+Query = 'select (select name from store where store.store_id = customer.customer_id), (select first_name from person where person.person_id = customer.person_id) from customer'
+Expect = '''
 Project store.name:$query.$col1 person.first_name:$query.$col2
 	IndexLoop SingleJoinType person (person_id = customer.person_id)
 		HashJoin SingleJoinType (ZetaSQL:$equal store.store_id customer.customer_id)
@@ -233,9 +233,9 @@ Project store.name:$query.$col1 person.first_name:$query.$col2
 			SeqScan customer
 '''
 
-[[test]]
-query = 'select (select name from store where store.store_id = customer.customer_id and store.name like "A%"), (select first_name from person where person.person_id = customer.person_id) from customer'
-expect = '''
+[[Test]]
+Query = 'select (select name from store where store.store_id = customer.customer_id and store.name like "A%"), (select first_name from person where person.person_id = customer.person_id) from customer'
+Expect = '''
 Project store.name:$query.$col1 person.first_name:$query.$col2
 	IndexLoop SingleJoinType person (person_id = customer.person_id)
 		HashJoin SingleJoinType (ZetaSQL:$equal store.store_id customer.customer_id)
@@ -244,18 +244,18 @@ Project store.name:$query.$col1 person.first_name:$query.$col2
 			SeqScan customer
 '''
 
-[[test]]
-query = 'select person_id from person where modified_date = (select max(modified_date) from person)'
-expect = '''
+[[Test]]
+Query = 'select person_id from person where modified_date = (select max(modified_date) from person)'
+Expect = '''
 NestedLoop SingleJoinType (ZetaSQL:$equal person.modified_date $aggregate.$agg1)
 	Aggregate (ZetaSQL:max person.modified_date):$aggregate.$agg1
 		SeqScan person
 	SeqScan person
 '''
 
-[[test]]
-query = 'select 1 from customer c1 where c1.customer_id in (select max(c2.customer_id) from customer c2 where c1.store_id = c2.store_id group by c2.account_number)'
-expect = '''
+[[Test]]
+Query = 'select 1 from customer c1 where c1.customer_id in (select max(c2.customer_id) from customer c2 where c1.store_id = c2.store_id group by c2.account_number)'
+Expect = '''
 Project 1:$query.$col1
 	Project true:$mark.$in
 		HashJoin SemiJoinType (ZetaSQL:$equal customer.customer_id $aggregate.$agg1) (ZetaSQL:$equal customer.store_id customer.store_id)
@@ -266,9 +266,9 @@ Project 1:$query.$col1
 '''
 
 # TODO this could be decorrelated by recognizing that c1.store_id is a constant in the subquery, because it's a parameter of the subquery, and removing it from the group-by
-[[test]]
-query = 'select 1 from customer c1 where c1.customer_id in (select max(c2.customer_id) from customer c2 where c1.store_id = c2.store_id group by c2.account_number, c1.account_number)'
-expect = '''
+[[Test]]
+Query = 'select 1 from customer c1 where c1.customer_id in (select max(c2.customer_id) from customer c2 where c1.store_id = c2.store_id group by c2.account_number, c1.account_number)'
+Expect = '''
 LogicalProject 1:$query.$col1
 	LogicalFilter $mark.$in
 		LogicalJoin MarkJoinType (ZetaSQL:$equal customer.customer_id $aggregate.$agg1) (ZetaSQL:$equal customer.store_id customer.store_id)
@@ -278,18 +278,18 @@ LogicalProject 1:$query.$col1
 			LogicalGet customer
 '''
 
-[[test]]
-query = 'select 1 from person where person_id in (select person_id from customer where person.modified_date = customer.modified_date)'
-expect = '''
+[[Test]]
+Query = 'select 1 from person where person_id in (select person_id from customer where person.modified_date = customer.modified_date)'
+Expect = '''
 Project true:$mark.$in 1:$query.$col1
 	HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id) (ZetaSQL:$equal person.modified_date customer.modified_date)
 		SeqScan customer
 		SeqScan person
 '''
 
-[[test]]
-query = 'select (select max(modified_date) from customer where customer.store_id = store.store_id and store.name like "A%") from store'
-expect = '''
+[[Test]]
+Query = 'select (select max(modified_date) from customer where customer.store_id = store.store_id and store.name like "A%") from store'
+Expect = '''
 Project $aggregate.$agg1:$query.$col1
 	HashJoin SingleJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 		Aggregate customer.store_id (ZetaSQL:max customer.modified_date):$aggregate.$agg1
@@ -298,9 +298,9 @@ Project $aggregate.$agg1:$query.$col1
 			SeqScan store
 '''
 
-[[test]]
-query = 'select (select max(modified_date) from customer where customer.store_id = store.store_id and customer.account_number > 100) from store'
-expect = '''
+[[Test]]
+Query = 'select (select max(modified_date) from customer where customer.store_id = store.store_id and customer.account_number > 100) from store'
+Expect = '''
 Project $aggregate.$agg1:$query.$col1
 	HashJoin SingleJoinType (ZetaSQL:$equal customer.store_id store.store_id)
 		Aggregate customer.store_id (ZetaSQL:max customer.modified_date):$aggregate.$agg1
@@ -309,13 +309,13 @@ Project $aggregate.$agg1:$query.$col1
 		SeqScan store
 '''
 
-[[test]]
-query = '''
+[[Test]]
+Query = '''
 select customer_id 
 from customer c1, store where c1.store_id = store.store_id 
 and c1.modified_date in (select modified_date from customer c2 where c2.account_number > c1.account_number)
 '''
-expect = '''
+Expect = '''
 Project true:$mark.$in
 	HashJoin SemiJoinType (ZetaSQL:$equal customer.modified_date customer.modified_date) (ZetaSQL:$greater customer.account_number customer.account_number)
 		SeqScan customer
@@ -323,9 +323,9 @@ Project true:$mark.$in
 			SeqScan store
 '''
 
-[[test]]
-query = 'select customer_id from (select *, account_number - 1 as prev_account_number from customer) c1 where person_id in (select person_id from customer c2 where c1.prev_account_number = c2.account_number)'
-expect = '''
+[[Test]]
+Query = 'select customer_id from (select *, account_number - 1 as prev_account_number from customer) c1 where person_id in (select person_id from customer c2 where c1.prev_account_number = c2.account_number)'
+Expect = '''
 Project true:$mark.$in
 	HashJoin SemiJoinType (ZetaSQL:$equal customer.person_id customer.person_id) (ZetaSQL:$equal c1.prev_account_number customer.account_number)
 		SeqScan customer
@@ -334,9 +334,9 @@ Project true:$mark.$in
 '''
 
 # TODO eliminate project $mark.$in
-[[test]]
-query = 'select first_name from person where person_id in (select person_id from customer) order by modified_date limit 10'
-expect = '''
+[[Test]]
+Query = 'select first_name from person where person_id in (select person_id from customer) order by modified_date limit 10'
+Expect = '''
 Limit 10 0
 	Sort person.modified_date
 		Project true:$mark.$in
@@ -346,17 +346,17 @@ Limit 10 0
 '''
 
 # TODO need to unpack distincts into multiple steps
-[[test]]
-query = 'select count(distinct account_number), sum(distinct account_number) from customer'
-expect = '''
+[[Test]]
+Query = 'select count(distinct account_number), sum(distinct account_number) from customer'
+Expect = '''
 Aggregate (ZetaSQL:count distinct customer.account_number):$aggregate.$agg1 (ZetaSQL:sum distinct customer.account_number):$aggregate.$agg2
 	SeqScan customer
 '''
 
 # TODO convert referentially transparent / singleton with clause to subquery
-[[test]]
-query = 'with foo as (select customer_id, store_id from customer) select f1.customer_id, f2.customer_id from foo f1, foo f2 where f1.store_id = f2.store_id'
-expect = '''
+[[Test]]
+Query = 'with foo as (select customer_id, store_id from customer) select f1.customer_id, f2.customer_id from foo f1, foo f2 where f1.store_id = f2.store_id'
+Expect = '''
 CreateTempTable 
 	SeqScan customer
 	HashJoin InnerJoinType (ZetaSQL:$equal foo.store_id foo.store_id)
@@ -365,18 +365,18 @@ CreateTempTable
 '''
 
 # TODO convert singleton with to subquery
-[[test]]
-query = 'with foo as (select * from customer) select customer_id from foo'
-expect = '''
+[[Test]]
+Query = 'with foo as (select * from customer) select customer_id from foo'
+Expect = '''
 CreateTempTable 
 	SeqScan customer
 	GetTempTable foo
 '''
 
 # TODO push down predicates into with clause
-[[test]]
-query = 'with foo as (select customer_id, current_date() as r from customer) select customer_id, r from foo'
-expect = '''
+[[Test]]
+Query = 'with foo as (select customer_id, current_date() as r from customer) select customer_id, r from foo'
+Expect = '''
 CreateTempTable 
 	Project (ZetaSQL:current_date):foo.r
 		SeqScan customer
@@ -384,9 +384,9 @@ CreateTempTable
 '''
 
 # TODO push down predicates into with clause
-[[test]]
-query = 'with foo as (select * from customer) select f1.customer_id, f2.customer_id from foo f1, foo f2 where f1.store_id = f2.store_id'
-expect = '''
+[[Test]]
+Query = 'with foo as (select * from customer) select f1.customer_id, f2.customer_id from foo f1, foo f2 where f1.store_id = f2.store_id'
+Expect = '''
 CreateTempTable 
 	SeqScan customer
 	HashJoin InnerJoinType (ZetaSQL:$equal foo.store_id foo.store_id)
@@ -394,9 +394,9 @@ CreateTempTable
 		GetTempTable foo
 '''
 
-[[test]]
-query = 'with foo as (select *, current_date() as r from customer) select f1.customer_id, f2.customer_id from foo f1, foo f2 where f1.r = f2.r'
-expect = '''
+[[Test]]
+Query = 'with foo as (select *, current_date() as r from customer) select f1.customer_id, f2.customer_id from foo f1, foo f2 where f1.r = f2.r'
+Expect = '''
 CreateTempTable 
 	Project (ZetaSQL:current_date):foo.r
 		SeqScan customer
@@ -405,51 +405,51 @@ CreateTempTable
 		GetTempTable foo
 '''
 
-[[test]]
-query = 'insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", current_timestamp())'
-expect = '''
+[[Test]]
+Query = 'insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", current_timestamp())'
+Expect = '''
 Insert person person.person_id person.first_name person.last_name person.modified_date
 	Values (1 "Foo" "Bar" (ZetaSQL:current_timestamp))
 		TableFreeScan
 '''
 
-[[test]]
-query = 'insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", (select current_timestamp()))'
-expect = '''
+[[Test]]
+Query = 'insert into person (person_id, first_name, last_name, modified_date) values (1, "Foo", "Bar", (select current_timestamp()))'
+Expect = '''
 Insert person person.person_id person.first_name person.last_name person.modified_date
 	Values (1 "Foo" "Bar" $expr_subquery.$col1)
 		Project (ZetaSQL:current_timestamp):$expr_subquery.$col1
 			TableFreeScan
 '''
 
-[[test]]
-query = 'insert into person (person_id, modified_date) values (1, (select current_timestamp())), (2, (select current_timestamp()))'
-expect = '''
+[[Test]]
+Query = 'insert into person (person_id, modified_date) values (1, (select current_timestamp())), (2, (select current_timestamp()))'
+Expect = '''
 Insert person person.person_id person.modified_date
 	Values (1 $expr_subquery.$col1) (2 $expr_subquery.$col1)
 		Project (ZetaSQL:current_timestamp):$expr_subquery.$col1 (ZetaSQL:current_timestamp):$expr_subquery.$col1
 			TableFreeScan
 '''
 
-[[test]]
-query = 'update person set first_name = "Foo" where person_id = 1'
-expect = '''
+[[Test]]
+Query = 'update person set first_name = "Foo" where person_id = 1'
+Expect = '''
 Update person.first_name=$update.$col1
 	Project "Foo":$update.$col1
 		IndexScan person (person_id = 1)
 '''
 
-[[test]]
-query = 'update person set first_name = (select last_name) where person_id = 1'
-expect = '''
+[[Test]]
+Query = 'update person set first_name = (select last_name) where person_id = 1'
+Expect = '''
 Update person.first_name=$update.$col1
 	Project person.last_name:$expr_subquery.last_name person.last_name:$update.$col1
 		IndexScan person (person_id = 1)
 '''
 
-[[test]]
-query = 'update customer set account_number = account_number + 1 from person where customer.person_id = person.person_id'
-expect = '''
+[[Test]]
+Query = 'update customer set account_number = account_number + 1 from person where customer.person_id = person.person_id'
+Expect = '''
 Update customer.account_number=$update.$col1
 	Project (ZetaSQL:$add customer.account_number 1):$update.$col1
 		HashJoin InnerJoinType (ZetaSQL:$equal customer.person_id person.person_id)
@@ -457,9 +457,9 @@ Update customer.account_number=$update.$col1
 			SeqScan person
 '''
 
-[[test]]
-query = 'update customer set account_number = (select person.person_id) from person where customer.person_id = person.person_id'
-expect = '''
+[[Test]]
+Query = 'update customer set account_number = (select person.person_id) from person where customer.person_id = person.person_id'
+Expect = '''
 Update customer.account_number=$update.$col1
 	Project person.person_id:$expr_subquery.person_id person.person_id:$update.$col1
 		HashJoin InnerJoinType (ZetaSQL:$equal customer.person_id person.person_id)
@@ -467,9 +467,9 @@ Update customer.account_number=$update.$col1
 			SeqScan person
 '''
 
-[[test]]
-query = 'update customer set account_number = 0 where person_id in (select person_id from person where first_name = "Joe")'
-expect = '''
+[[Test]]
+Query = 'update customer set account_number = 0 where person_id in (select person_id from person where first_name = "Joe")'
+Expect = '''
 Update customer.account_number=$update.$col1
 	Project 0:$update.$col1
 		Project true:$mark.$in
@@ -479,23 +479,23 @@ Update customer.account_number=$update.$col1
 				SeqScan customer
 '''
 
-[[test]]
-query = 'update customer set account_number = default where person_id = 1'
-expect = '''
+[[Test]]
+Query = 'update customer set account_number = default where person_id = 1'
+Expect = '''
 Update customer.account_number=default
 	IndexScan customer (person_id = 1)
 '''
 
-[[test]]
-query = 'delete customer where person_id = 1'
-expect = '''
+[[Test]]
+Query = 'delete customer where person_id = 1'
+Expect = '''
 Delete customer
 	IndexScan customer (person_id = 1)
 '''
 
-[[test]]
-query = 'delete person where person_id in (select person_id from customer)'
-expect = '''
+[[Test]]
+Query = 'delete person where person_id in (select person_id from customer)'
+Expect = '''
 Delete person
 	Project true:$mark.$in
 		HashJoin SemiJoinType (ZetaSQL:$equal person.person_id customer.person_id)
@@ -503,9 +503,9 @@ Delete person
 			SeqScan person
 '''
 
-[[test]]
-query = 'delete customer where person_id in (select person_id from customer where account_number = 0)'
-expect = '''
+[[Test]]
+Query = 'delete customer where person_id in (select person_id from customer where account_number = 0)'
+Expect = '''
 Delete customer
 	Project true:$mark.$in
 		NestedLoop SemiJoinType (ZetaSQL:$equal customer.person_id customer.person_id)
@@ -514,15 +514,15 @@ Delete customer
 			SeqScan customer
 '''
 
-[[test]]
-query = 'create table foo (person_id int64 primary key, store_id int64)'
-expect = '''
+[[Test]]
+Query = 'create table foo (person_id int64 primary key, store_id int64)'
+Expect = '''
 ExecuteDML CreateTable foo (person_id INT64) (store_id INT64) (PrimaryKey 0)
 '''
 
-[[test]]
-query = 'create table foo (person_id int64 primary key, store_id int64) as select person_id, store_id from customer'
-expect = '''
+[[Test]]
+Query = 'create table foo (person_id int64 primary key, store_id int64) as select person_id, store_id from customer'
+Expect = '''
 CreateTableAs CreateTable foo (person_id INT64) (store_id INT64) (PrimaryKey 0)
 	Project customer.person_id:foo.person_id customer.store_id:foo.store_id
 		SeqScan customer
