@@ -49,51 +49,67 @@ func TestInterpreter(t *testing.T) {
 	schema, stats := meta.AdventureWorks()
 	var actual testFile
 	for _, tt := range parseTestCases("./interpreter_test.toml") {
-		var req zetasql.AnalyzeRequest
-		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.Query}
-		req.Options = zclient.DefaultAnalyzerOptions()
-		req.SimpleCatalog = schema
-		resp, err := sql.Analyze(context.Background(), &req)
-		if err != nil {
-			t.Log(tt.Query)
-			t.Error(err)
-			continue
-		}
-		statement := resp.GetResolvedStatement()
-		query := statement.Node.(*zetasql.AnyResolvedStatementProto_ResolvedQueryStmtNode).ResolvedQueryStmtNode
-		var optimizer opt.Optimizer
-		expr := opt.Convert(statement)
-		optimized, _ := optimizer.Optimize(expr, stats)
-		interpreter := interpret(optimized)
-		frame := make(MockFrame)
-		store := make(MockStore, 0)
-		var tuple []interface{}
-		interpreter.Execute(frame, store, func(frame Frame) {
-			tuple = make([]interface{}, len(query.OutputColumnList))
-			for i, c := range query.OutputColumnList {
-				slot := Slot(*c.Column.ColumnId)
-				tuple[i] = frame.Get(slot)
-			}
-		})
-		normalizeTypes(tuple)
+		query := analyzeQuery(sql, schema, tt.Query)
+		optimized := optimizeQuery(stats, query)
+		tuple := interpretQuery(query, optimized)
 		normalizeExpect(tt.Expect)
 		if !reflect.DeepEqual(tt.Expect, tuple) {
 			t.Log(tt.Query)
 			t.Error(fmt.Sprintf("\n%s\n%s", formatArray(tt.Expect), formatArray(tuple)))
 		}
-		validateTuple(tuple)
 		actual.Test = append(actual.Test, testCase{tt.Query, tuple})
 	}
-	out, err := os.OpenFile("./interpreter_test.x.toml", os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0666)
+	writeActual(actual, "./interpreter_test.x.toml")
+}
+
+func analyzeQuery(sql zetasql.ZetaSqlLocalServiceClient, schema *zetasql.SimpleCatalogProto, query string) *zetasql.AnyResolvedStatementProto {
+	var req zetasql.AnalyzeRequest
+	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: query}
+	req.Options = zclient.DefaultAnalyzerOptions()
+	req.SimpleCatalog = schema
+	resp, err := sql.Analyze(context.Background(), &req)
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
+	}
+	return resp.GetResolvedStatement()
+}
+
+func optimizeQuery(stats meta.Stats, query *zetasql.AnyResolvedStatementProto) opt.OperatorExpr {
+	var optimizer opt.Optimizer
+	expr := opt.Convert(query)
+	optimized, _ := optimizer.Optimize(expr, stats)
+	return optimized
+}
+
+func interpretQuery(query *zetasql.AnyResolvedStatementProto, optimized opt.OperatorExpr) []interface{} {
+	columns := query.Node.(*zetasql.AnyResolvedStatementProto_ResolvedQueryStmtNode).ResolvedQueryStmtNode.OutputColumnList
+	interpreter := interpret(optimized)
+	frame := make(MockFrame)
+	store := make(MockStore, 0)
+	var tuple []interface{}
+	interpreter.Execute(frame, store, func(frame Frame) {
+		tuple = make([]interface{}, len(columns))
+		for i, c := range columns {
+			slot := Slot(*c.Column.ColumnId)
+			tuple[i] = frame.Get(slot)
+		}
+	})
+	normalizeTypes(tuple)
+	validateTuple(tuple)
+	return tuple
+}
+
+func writeActual(actual interface{}, file string) {
+	out, err := os.OpenFile(file, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0666)
+	if err != nil {
+		panic(err)
 	}
 	defer out.Close()
 	encoder := toml.NewEncoder(out)
 	encoder.Indent = ""
 	err = encoder.Encode(actual)
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
 }
 
