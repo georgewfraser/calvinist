@@ -21,13 +21,8 @@ func main() {
 	}
 }
 
-type unaryOperator struct {
-	Type   opt.Type
-	Return string
-}
-
-type binaryOperator struct {
-	Type   opt.Type
+type function1 struct {
+	X      opt.Type
 	Return string
 }
 
@@ -47,16 +42,15 @@ type functionN struct {
 }
 
 var file = struct {
-	UnaryNullOperators  map[opt.Function][]unaryOperator
-	UnaryOperators      map[opt.Function][]unaryOperator
-	BinaryOperators     map[opt.Function][]binaryOperator
-	BinaryNullOperators map[opt.Function][]binaryOperator
-	Function2           map[opt.Function][]function2
-	Function3           map[opt.Function][]function3
-	FunctionN           map[opt.Function][]functionN
-	EqTypes             map[opt.Type]string
+	Function1Null map[opt.Function][]function1
+	Function1     map[opt.Function][]function1
+	Function2Null map[opt.Function][]function2
+	Function2     map[opt.Function][]function2
+	Function3     map[opt.Function][]function3
+	FunctionN     map[opt.Function][]functionN
+	EqTypes       map[opt.Type]string
 }{
-	UnaryNullOperators: map[opt.Function][]unaryOperator{
+	Function1Null: map[opt.Function][]function1{
 		opt.FN_IS_NULL: {
 			{opt.INT64, "return x == nil"},
 			{opt.BOOL, "return x == nil"},
@@ -71,7 +65,7 @@ var file = struct {
 			{opt.PROTO, "return x == nil"},
 			{opt.NUMERIC, "return x == nil"}},
 	},
-	UnaryOperators: map[opt.Function][]unaryOperator{
+	Function1: map[opt.Function][]function1{
 		opt.FN_UNARY_MINUS: {
 			{opt.INT64, "return -x"},
 			{opt.DOUBLE, "return -x"},
@@ -247,135 +241,119 @@ var file = struct {
 		opt.FN_ATANH: {
 			{opt.DOUBLE, "return math.Atanh(x)"}},
 	},
-	BinaryOperators: map[opt.Function][]binaryOperator{
+	Function2: map[opt.Function][]function2{
 		opt.FN_ADD: {
-			{opt.INT64, "return x + y"},
-			{opt.DOUBLE, "return x + y"},
-			{opt.NUMERIC, "return new(big.Int).Add(x, y)"}},
+			{opt.INT64, opt.INT64, "return x + y"},
+			{opt.DOUBLE, opt.DOUBLE, "return x + y"},
+			{opt.NUMERIC, opt.NUMERIC, "return new(big.Int).Add(x, y)"}},
 
 		opt.FN_SUBTRACT: {
-			{opt.INT64, "return x - y"},
-			{opt.DOUBLE, "return x - y"},
-			{opt.NUMERIC, "return new(big.Int).Sub(x, y)"}},
+			{opt.INT64, opt.INT64, "return x - y"},
+			{opt.DOUBLE, opt.DOUBLE, "return x - y"},
+			{opt.NUMERIC, opt.NUMERIC, "return new(big.Int).Sub(x, y)"}},
 
 		opt.FN_DIVIDE: {
-			{opt.DOUBLE, "return x / y"},
-			{opt.NUMERIC, "z, err := numericDiv(x, y); if err != nil { panic(err) }; return z"}},
+			{opt.DOUBLE, opt.DOUBLE, "return x / y"},
+			{opt.NUMERIC, opt.NUMERIC, "z, err := numericDiv(x, y); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_MULTIPLY: {
-			{opt.INT64, "return x * y"},
-			{opt.DOUBLE, "return x * y"},
-			{opt.NUMERIC, "z, err := numericMul(x, y); if err != nil { panic(err) }; return z"}},
+			{opt.INT64, opt.INT64, "return x * y"},
+			{opt.DOUBLE, opt.DOUBLE, "return x * y"},
+			{opt.NUMERIC, opt.NUMERIC, "z, err := numericMul(x, y); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_BITWISE_OR: {
-			{opt.INT64, "return x | y"}},
+			{opt.INT64, opt.INT64, "return x | y"}},
 
 		opt.FN_BITWISE_XOR: {
-			{opt.INT64, "return x ^ y"}},
+			{opt.INT64, opt.INT64, "return x ^ y"}},
 
 		opt.FN_BITWISE_AND: {
-			{opt.INT64, "return x & y"}},
+			{opt.INT64, opt.INT64, "return x & y"}},
 
 		opt.FN_EQUAL: {
-			{opt.INT64, "return x == y"},
-			{opt.BOOL, "return x == y"},
-			{opt.DOUBLE, "return x == y"},
-			{opt.STRING, "return x == y"},
-			{opt.BYTES, "return bytes.Equal(x, y)"},
-			{opt.DATE, "return x.Equal(y)"},
-			{opt.TIMESTAMP, "return x.Equal(y)"},
-			{opt.ENUM, "return x == y"},
-			{opt.NUMERIC, "return x.Cmp(y) == 0"}},
+			{opt.INT64, opt.INT64, "return x == y"},
+			{opt.BOOL, opt.BOOL, "return x == y"},
+			{opt.DOUBLE, opt.DOUBLE, "return x == y"},
+			{opt.STRING, opt.STRING, "return x == y"},
+			{opt.BYTES, opt.BYTES, "return bytes.Equal(x, y)"},
+			{opt.DATE, opt.DATE, "return x.Equal(y)"},
+			{opt.TIMESTAMP, opt.TIMESTAMP, "return x.Equal(y)"},
+			{opt.ENUM, opt.ENUM, "return x == y"},
+			{opt.NUMERIC, opt.NUMERIC, "return x.Cmp(y) == 0"}},
 
 		opt.FN_NOT_EQUAL: {
-			{opt.INT64, "return x != y"},
-			{opt.BOOL, "return x != y"},
-			{opt.DOUBLE, "return x != y"},
-			{opt.STRING, "return x != y"},
-			{opt.BYTES, "return !bytes.Equal(x, y)"},
-			{opt.DATE, "return !x.Equal(y)"},
-			{opt.TIMESTAMP, "return !x.Equal(y)"},
-			{opt.ENUM, "return x != y"},
-			{opt.NUMERIC, "return x.Cmp(y) != 0"}},
+			{opt.INT64, opt.INT64, "return x != y"},
+			{opt.BOOL, opt.BOOL, "return x != y"},
+			{opt.DOUBLE, opt.DOUBLE, "return x != y"},
+			{opt.STRING, opt.STRING, "return x != y"},
+			{opt.BYTES, opt.BYTES, "return !bytes.Equal(x, y)"},
+			{opt.DATE, opt.DATE, "return !x.Equal(y)"},
+			{opt.TIMESTAMP, opt.TIMESTAMP, "return !x.Equal(y)"},
+			{opt.ENUM, opt.ENUM, "return x != y"},
+			{opt.NUMERIC, opt.NUMERIC, "return x.Cmp(y) != 0"}},
 
 		opt.FN_LESS: {
-			{opt.INT64, "return x < y"},
-			{opt.BOOL, "return !x && y"},
-			{opt.DOUBLE, "return x < y"},
-			{opt.STRING, "return x < y"},
-			{opt.BYTES, "return bytes.Compare(x, y) < 0"},
-			{opt.DATE, "return x.Before(y)"},
-			{opt.TIMESTAMP, "return x.Before(y)"},
-			{opt.ENUM, "return x < y"},
-			{opt.NUMERIC, "return x.Cmp(y) < 0"}},
+			{opt.INT64, opt.INT64, "return x < y"},
+			{opt.BOOL, opt.BOOL, "return !x && y"},
+			{opt.DOUBLE, opt.DOUBLE, "return x < y"},
+			{opt.STRING, opt.STRING, "return x < y"},
+			{opt.BYTES, opt.BYTES, "return bytes.Compare(x, y) < 0"},
+			{opt.DATE, opt.DATE, "return x.Before(y)"},
+			{opt.TIMESTAMP, opt.TIMESTAMP, "return x.Before(y)"},
+			{opt.ENUM, opt.ENUM, "return x < y"},
+			{opt.NUMERIC, opt.NUMERIC, "return x.Cmp(y) < 0"}},
 
 		opt.FN_LESS_OR_EQUAL: {
-			{opt.INT64, "return x <= y"},
-			{opt.BOOL, "return !x || y"},
-			{opt.DOUBLE, "return x <= y"},
-			{opt.STRING, "return x <= y"},
-			{opt.BYTES, "return bytes.Compare(x, y) <= 0"},
-			{opt.DATE, "return x.Before(y) || x.Equal(y)"},
-			{opt.TIMESTAMP, "return x.Before(y) || x.Equal(y)"},
-			{opt.ENUM, "return x <= y"},
-			{opt.NUMERIC, "return x.Cmp(y) <= 0"}},
+			{opt.INT64, opt.INT64, "return x <= y"},
+			{opt.BOOL, opt.BOOL, "return !x || y"},
+			{opt.DOUBLE, opt.DOUBLE, "return x <= y"},
+			{opt.STRING, opt.STRING, "return x <= y"},
+			{opt.BYTES, opt.BYTES, "return bytes.Compare(x, y) <= 0"},
+			{opt.DATE, opt.DATE, "return x.Before(y) || x.Equal(y)"},
+			{opt.TIMESTAMP, opt.TIMESTAMP, "return x.Before(y) || x.Equal(y)"},
+			{opt.ENUM, opt.ENUM, "return x <= y"},
+			{opt.NUMERIC, opt.NUMERIC, "return x.Cmp(y) <= 0"}},
 
 		opt.FN_GREATER_OR_EQUAL: {
-			{opt.INT64, "return x >= y"},
-			{opt.BOOL, "return x || !y"},
-			{opt.DOUBLE, "return x >= y"},
-			{opt.STRING, "return x >= y"},
-			{opt.BYTES, "return bytes.Compare(x, y) >= 0"},
-			{opt.DATE, "return x.After(y) || x.Equal(y)"},
-			{opt.TIMESTAMP, "return x.After(y) || x.Equal(y)"},
-			{opt.ENUM, "return x >= y"},
-			{opt.NUMERIC, "return x.Cmp(y) >= 0"}},
+			{opt.INT64, opt.INT64, "return x >= y"},
+			{opt.BOOL, opt.BOOL, "return x || !y"},
+			{opt.DOUBLE, opt.DOUBLE, "return x >= y"},
+			{opt.STRING, opt.STRING, "return x >= y"},
+			{opt.BYTES, opt.BYTES, "return bytes.Compare(x, y) >= 0"},
+			{opt.DATE, opt.DATE, "return x.After(y) || x.Equal(y)"},
+			{opt.TIMESTAMP, opt.TIMESTAMP, "return x.After(y) || x.Equal(y)"},
+			{opt.ENUM, opt.ENUM, "return x >= y"},
+			{opt.NUMERIC, opt.NUMERIC, "return x.Cmp(y) >= 0"}},
 
 		opt.FN_GREATER: {
-			{opt.INT64, "return x > y"},
-			{opt.BOOL, "return x && !y"},
-			{opt.DOUBLE, "return x > y"},
-			{opt.STRING, "return x > y"},
-			{opt.BYTES, "return bytes.Compare(x, y) > 0"},
-			{opt.DATE, "return x.After(y)"},
-			{opt.TIMESTAMP, "return x.After(y)"},
-			{opt.ENUM, "return x > y"},
-			{opt.NUMERIC, "return x.Cmp(y) > 0"}},
+			{opt.INT64, opt.INT64, "return x > y"},
+			{opt.BOOL, opt.BOOL, "return x && !y"},
+			{opt.DOUBLE, opt.DOUBLE, "return x > y"},
+			{opt.STRING, opt.STRING, "return x > y"},
+			{opt.BYTES, opt.BYTES, "return bytes.Compare(x, y) > 0"},
+			{opt.DATE, opt.DATE, "return x.After(y)"},
+			{opt.TIMESTAMP, opt.TIMESTAMP, "return x.After(y)"},
+			{opt.ENUM, opt.ENUM, "return x > y"},
+			{opt.NUMERIC, opt.NUMERIC, "return x.Cmp(y) > 0"}},
 
 		opt.FN_POW: {
-			{opt.DOUBLE, "return math.Pow(x, y)"},
-			{opt.NUMERIC, "z, err := numericPow(x, y); if err != nil { panic(err) }; return z"}},
+			{opt.DOUBLE, opt.DOUBLE, "return math.Pow(x, y)"},
+			{opt.NUMERIC, opt.NUMERIC, "z, err := numericPow(x, y); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_LOG: {
-			{opt.DOUBLE, "return logb(x, y)"}},
+			{opt.DOUBLE, opt.DOUBLE, "return logb(x, y)"}},
 
 		opt.FN_DIV: {
-			{opt.INT64, "return x / y"},
-			{opt.NUMERIC, "z, err := numericIntDiv(x, y); if err != nil { panic(err) }; return z"}},
+			{opt.INT64, opt.INT64, "return x / y"},
+			{opt.NUMERIC, opt.NUMERIC, "z, err := numericIntDiv(x, y); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_MOD: {
-			{opt.INT64, "return x % y"},
-			{opt.NUMERIC, "z, err := numericMod(x, y); if err != nil { panic(err) }; return z"}},
+			{opt.INT64, opt.INT64, "return x % y"},
+			{opt.NUMERIC, opt.NUMERIC, "z, err := numericMod(x, y); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_ATAN2: {
-			{opt.DOUBLE, "return math.Atan2(x, y)"}},
-	},
-	BinaryNullOperators: map[opt.Function][]binaryOperator{
-		opt.FN_IFNULL: {
-			{opt.INT64, "if x != nil { return x } else { return y }"},
-			{opt.BOOL, "if x != nil { return x } else { return y }"},
-			{opt.DOUBLE, "if x != nil { return x } else { return y }"},
-			{opt.STRING, "if x != nil { return x } else { return y }"},
-			{opt.BYTES, "if x != nil { return x } else { return y }"},
-			{opt.DATE, "if x != nil { return x } else { return y }"},
-			{opt.TIMESTAMP, "if x != nil { return x } else { return y }"},
-			{opt.ENUM, "if x != nil { return x } else { return y }"},
-			{opt.ARRAY, "if x != nil { return x } else { return y }"},
-			{opt.STRUCT, "if x != nil { return x } else { return y }"},
-			{opt.PROTO, "if x != nil { return x } else { return y }"},
-			{opt.NUMERIC, "if x != nil { return x } else { return y }"}},
-	},
-	Function2: map[opt.Function][]function2{
+			{opt.DOUBLE, opt.DOUBLE, "return math.Atan2(x, y)"}},
+
 		opt.FN_BITWISE_LEFT_SHIFT: {
 			{opt.INT64, opt.INT64, "return x << y"}},
 
@@ -447,6 +425,21 @@ var file = struct {
 		opt.FN_TRUNC: {
 			{opt.DOUBLE, opt.INT64, "return math.Trunc(x * math.Pow10(int(y))) / math.Pow10(int(y))"},
 			{opt.NUMERIC, opt.INT64, "z, err := numericRound(x, y, false); if err != nil { panic(err) }; return z"}},
+	},
+	Function2Null: map[opt.Function][]function2{
+		opt.FN_IFNULL: {
+			{opt.INT64, opt.INT64, "if x != nil { return x } else { return y }"},
+			{opt.BOOL, opt.BOOL, "if x != nil { return x } else { return y }"},
+			{opt.DOUBLE, opt.DOUBLE, "if x != nil { return x } else { return y }"},
+			{opt.STRING, opt.STRING, "if x != nil { return x } else { return y }"},
+			{opt.BYTES, opt.BYTES, "if x != nil { return x } else { return y }"},
+			{opt.DATE, opt.DATE, "if x != nil { return x } else { return y }"},
+			{opt.TIMESTAMP, opt.TIMESTAMP, "if x != nil { return x } else { return y }"},
+			{opt.ENUM, opt.ENUM, "if x != nil { return x } else { return y }"},
+			{opt.ARRAY, opt.ARRAY, "if x != nil { return x } else { return y }"},
+			{opt.STRUCT, opt.STRUCT, "if x != nil { return x } else { return y }"},
+			{opt.PROTO, opt.PROTO, "if x != nil { return x } else { return y }"},
+			{opt.NUMERIC, opt.NUMERIC, "if x != nil { return x } else { return y }"}},
 	},
 	Function3: map[opt.Function][]function3{
 		opt.FN_BETWEEN: {
@@ -584,55 +577,31 @@ import (
 	"github.com/georgewfraser/calvinist/opt"
 )
 
-// Unary null operators 
-{{range $function, $signatures := $.UnaryNullOperators}}
+// 1-argument functions
+{{range $function, $signatures := $.Function1}}
 {{range $index, $signature := $signatures}}
-func (node Call) {{$function}}_{{$signature.Type}}(frame Frame) interface{} {
+func (node Call) {{$function}}_{{$signature.X}}(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return nil
+	}
+	x := xOrNil.({{$signature.X.Name}})
+	{{$signature.Return}}
+}
+{{end}}
+{{end}}
+
+// 1-argument null functions
+{{range $function, $signatures := $.Function1Null}}
+{{range $index, $signature := $signatures}}
+func (node Call) {{$function}}_{{$signature.X}}(frame Frame) interface{} {
 	x := node.Args[0].Execute(frame)
 	{{$signature.Return}}
 }
 {{end}}
 {{end}}
 
-// Unary operators 
-{{range $function, $signatures := $.UnaryOperators}}
-{{range $index, $signature := $signatures}}
-func (node Call) {{$function}}_{{$signature.Type}}(frame Frame) interface{} {
-	xOrNil := node.Args[0].Execute(frame)
-	if xOrNil == nil {
-		return nil
-	}
-	x := xOrNil.({{$signature.Type.Name}})
-	{{$signature.Return}}
-}
-{{end}}
-{{end}}
-
-// Binary null operators 
-{{range $function, $signatures := $.BinaryNullOperators}}
-{{range $index, $signature := $signatures}}
-func (node Call) {{$function}}_{{$signature.Type}}_{{$signature.Type}}(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	{{$signature.Return}}
-}
-{{end}}
-{{end}}
-
-// Binary operators 
-{{range $function, $signatures := $.BinaryOperators}}
-{{range $index, $signature := $signatures}}
-func (node Call) {{$function}}_{{$signature.Type}}_{{$signature.Type}}(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.({{$signature.Type.Name}}), yOrNil.({{$signature.Type.Name}})
-	{{$signature.Return}}
-}
-{{end}}
-{{end}}
-
-// Two-argument functions 
+// 2-argument functions 
 {{range $function, $signatures := $.Function2}}
 {{range $index, $signature := $signatures}}
 func (node Call) {{$function}}_{{$signature.X}}_{{$signature.Y}}(frame Frame) interface{} {
@@ -646,7 +615,17 @@ func (node Call) {{$function}}_{{$signature.X}}_{{$signature.Y}}(frame Frame) in
 {{end}}
 {{end}}
 
-// Three-argument functions 
+// 2-argument null functions
+{{range $function, $signatures := $.Function2Null}}
+{{range $index, $signature := $signatures}}
+func (node Call) {{$function}}_{{$signature.X}}_{{$signature.Y}}(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	{{$signature.Return}}
+}
+{{end}}
+{{end}}
+
+// 3-argument functions 
 {{range $function, $signatures := $.Function3}}
 {{range $index, $signature := $signatures}}
 func (node Call) {{$function}}_{{$signature.X}}_{{$signature.Y}}_{{$signature.Z}}(frame Frame) interface{} {
@@ -687,22 +666,22 @@ func (node Call) Execute(frame Frame) interface{} {
 	switch len(node.Args) {
 	case 1:
 		switch node.Function {
-			// Unary null operators
-			{{range $function, $signatures := $.UnaryNullOperators -}} 
+			// 1-argument functions
+			{{range $function, $signatures := $.Function1 -}} 
 			case opt.{{$function}}:
 				switch node.Types[0] {
 				{{range $index, $signature := $signatures -}}
-				case opt.{{$signature.Type}}: return node.{{$function}}_{{$signature.Type}}(frame)
+				case opt.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}(frame)
 				{{end -}}
 				default: panic(node.Types[0])
 				}
 			{{end -}}
-			// Unary operators
-			{{range $function, $signatures := $.UnaryOperators -}} 
+			// 1-argument null functions
+			{{range $function, $signatures := $.Function1Null -}} 
 			case opt.{{$function}}:
 				switch node.Types[0] {
 				{{range $index, $signature := $signatures -}}
-				case opt.{{$signature.Type}}: return node.{{$function}}_{{$signature.Type}}(frame)
+				case opt.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}(frame)
 				{{end -}}
 				default: panic(node.Types[0])
 				}
@@ -710,28 +689,18 @@ func (node Call) Execute(frame Frame) interface{} {
 		}
 	case 2:
 		switch node.Function {
-			// Binary null operators
-			{{range $function, $signatures := $.BinaryNullOperators -}}
-			case opt.{{$function}}:
-				switch node.Types[0] {
-				{{range $index, $signature := $signatures -}}
-				case opt.{{$signature.Type}}: return node.{{$function}}_{{$signature.Type}}_{{$signature.Type}}(frame)
-				{{end -}}
-				default: panic(node.Types[0])
-				}
-			{{end -}}
-			// Binary operators
-			{{range $function, $signatures := $.BinaryOperators -}}
-			case opt.{{$function}}:
-				switch node.Types[0] {
-				{{range $index, $signature := $signatures -}}
-				case opt.{{$signature.Type}}: return node.{{$function}}_{{$signature.Type}}_{{$signature.Type}}(frame)
-				{{end -}}
-				default: panic(node.Types[0])
-				}
-			{{end -}}
 			// 2-argument functions
 			{{range $function, $signatures := $.Function2 -}}
+			case opt.{{$function}}:
+				switch node.Types[0] {
+				{{range $index, $signature := $signatures -}}
+				case opt.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}_{{$signature.Y}}(frame)
+				{{end -}}
+				default: panic(node.Types[0])
+				}
+			{{end -}}
+			// 2-argument null functions
+			{{range $function, $signatures := $.Function2Null -}}
 			case opt.{{$function}}:
 				switch node.Types[0] {
 				{{range $index, $signature := $signatures -}}

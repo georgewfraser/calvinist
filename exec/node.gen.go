@@ -16,69 +16,7 @@ import (
 	"github.com/georgewfraser/calvinist/opt"
 )
 
-// Unary null operators
-
-func (node Call) FN_IS_NULL_INT64(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	return x == nil
-}
-
-func (node Call) FN_IS_NULL_BOOL(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	return x == nil
-}
-
-func (node Call) FN_IS_NULL_DOUBLE(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	return x == nil
-}
-
-func (node Call) FN_IS_NULL_STRING(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	return x == nil
-}
-
-func (node Call) FN_IS_NULL_BYTES(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	return x == nil
-}
-
-func (node Call) FN_IS_NULL_DATE(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	return x == nil
-}
-
-func (node Call) FN_IS_NULL_TIMESTAMP(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	return x == nil
-}
-
-func (node Call) FN_IS_NULL_ENUM(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	return x == nil
-}
-
-func (node Call) FN_IS_NULL_ARRAY(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	return x == nil
-}
-
-func (node Call) FN_IS_NULL_STRUCT(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	return x == nil
-}
-
-func (node Call) FN_IS_NULL_PROTO(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	return x == nil
-}
-
-func (node Call) FN_IS_NULL_NUMERIC(frame Frame) interface{} {
-	x := node.Args[0].Execute(frame)
-	return x == nil
-}
-
-// Unary operators
+// 1-argument functions
 
 func (node Call) FN_ABS_INT64(frame Frame) interface{} {
 	xOrNil := node.Args[0].Execute(frame)
@@ -718,117 +656,69 @@ func (node Call) FN_UPPER_STRING(frame Frame) interface{} {
 	return strings.ToUpper(x)
 }
 
-// Binary null operators
+// 1-argument null functions
 
-func (node Call) FN_IFNULL_INT64_INT64(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x != nil {
-		return x
-	} else {
-		return y
-	}
+func (node Call) FN_IS_NULL_INT64(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	return x == nil
 }
 
-func (node Call) FN_IFNULL_BOOL_BOOL(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x != nil {
-		return x
-	} else {
-		return y
-	}
+func (node Call) FN_IS_NULL_BOOL(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	return x == nil
 }
 
-func (node Call) FN_IFNULL_DOUBLE_DOUBLE(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x != nil {
-		return x
-	} else {
-		return y
-	}
+func (node Call) FN_IS_NULL_DOUBLE(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	return x == nil
 }
 
-func (node Call) FN_IFNULL_STRING_STRING(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x != nil {
-		return x
-	} else {
-		return y
-	}
+func (node Call) FN_IS_NULL_STRING(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	return x == nil
 }
 
-func (node Call) FN_IFNULL_BYTES_BYTES(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x != nil {
-		return x
-	} else {
-		return y
-	}
+func (node Call) FN_IS_NULL_BYTES(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	return x == nil
 }
 
-func (node Call) FN_IFNULL_DATE_DATE(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x != nil {
-		return x
-	} else {
-		return y
-	}
+func (node Call) FN_IS_NULL_DATE(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	return x == nil
 }
 
-func (node Call) FN_IFNULL_TIMESTAMP_TIMESTAMP(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x != nil {
-		return x
-	} else {
-		return y
-	}
+func (node Call) FN_IS_NULL_TIMESTAMP(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	return x == nil
 }
 
-func (node Call) FN_IFNULL_ENUM_ENUM(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x != nil {
-		return x
-	} else {
-		return y
-	}
+func (node Call) FN_IS_NULL_ENUM(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	return x == nil
 }
 
-func (node Call) FN_IFNULL_ARRAY_ARRAY(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x != nil {
-		return x
-	} else {
-		return y
-	}
+func (node Call) FN_IS_NULL_ARRAY(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	return x == nil
 }
 
-func (node Call) FN_IFNULL_STRUCT_STRUCT(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x != nil {
-		return x
-	} else {
-		return y
-	}
+func (node Call) FN_IS_NULL_STRUCT(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	return x == nil
 }
 
-func (node Call) FN_IFNULL_PROTO_PROTO(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x != nil {
-		return x
-	} else {
-		return y
-	}
+func (node Call) FN_IS_NULL_PROTO(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	return x == nil
 }
 
-func (node Call) FN_IFNULL_NUMERIC_NUMERIC(frame Frame) interface{} {
-	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if x != nil {
-		return x
-	} else {
-		return y
-	}
+func (node Call) FN_IS_NULL_NUMERIC(frame Frame) interface{} {
+	x := node.Args[0].Execute(frame)
+	return x == nil
 }
 
-// Binary operators
+// 2-argument functions
 
 func (node Call) FN_ADD_INT64_INT64(frame Frame) interface{} {
 	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
@@ -875,6 +765,15 @@ func (node Call) FN_BITWISE_AND_INT64_INT64(frame Frame) interface{} {
 	return x & y
 }
 
+func (node Call) FN_BITWISE_LEFT_SHIFT_INT64_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x << y
+}
+
 func (node Call) FN_BITWISE_OR_INT64_INT64(frame Frame) interface{} {
 	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
 	if xOrNil == nil || yOrNil == nil {
@@ -884,6 +783,15 @@ func (node Call) FN_BITWISE_OR_INT64_INT64(frame Frame) interface{} {
 	return x | y
 }
 
+func (node Call) FN_BITWISE_RIGHT_SHIFT_INT64_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x >> y
+}
+
 func (node Call) FN_BITWISE_XOR_INT64_INT64(frame Frame) interface{} {
 	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
 	if xOrNil == nil || yOrNil == nil {
@@ -891,6 +799,15 @@ func (node Call) FN_BITWISE_XOR_INT64_INT64(frame Frame) interface{} {
 	}
 	x, y := xOrNil.(int64), yOrNil.(int64)
 	return x ^ y
+}
+
+func (node Call) FN_DATE_TRUNC_DATE_ENUM(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(int32)
+	return timestampTrunc(x, y)
 }
 
 func (node Call) FN_DIV_INT64_INT64(frame Frame) interface{} {
@@ -935,6 +852,15 @@ func (node Call) FN_DIVIDE_NUMERIC_NUMERIC(frame Frame) interface{} {
 		panic(err)
 	}
 	return z
+}
+
+func (node Call) FN_ENDS_WITH_STRING_STRING(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(string), yOrNil.(string)
+	return strings.HasSuffix(x, y)
 }
 
 func (node Call) FN_EQUAL_INT64_INT64(frame Frame) interface{} {
@@ -1016,6 +942,24 @@ func (node Call) FN_EQUAL_NUMERIC_NUMERIC(frame Frame) interface{} {
 	}
 	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
 	return x.Cmp(y) == 0
+}
+
+func (node Call) FN_EXTRACT_DATE_ENUM(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(int32)
+	return extractTimestampPart(x, y)
+}
+
+func (node Call) FN_EXTRACT_TIMESTAMP_ENUM(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(time.Time), yOrNil.(int32)
+	return extractTimestampPart(x, y)
 }
 
 func (node Call) FN_GREATER_INT64_INT64(frame Frame) interface{} {
@@ -1342,6 +1286,15 @@ func (node Call) FN_LESS_OR_EQUAL_NUMERIC_NUMERIC(frame Frame) interface{} {
 	return x.Cmp(y) <= 0
 }
 
+func (node Call) FN_LIKE_STRING_STRING(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(string), yOrNil.(string)
+	return like(x, y)
+}
+
 func (node Call) FN_LOG_DOUBLE_DOUBLE(frame Frame) interface{} {
 	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
 	if xOrNil == nil || yOrNil == nil {
@@ -1349,6 +1302,24 @@ func (node Call) FN_LOG_DOUBLE_DOUBLE(frame Frame) interface{} {
 	}
 	x, y := xOrNil.(float64), yOrNil.(float64)
 	return logb(x, y)
+}
+
+func (node Call) FN_LPAD_STRING_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(string), yOrNil.(int64)
+	return leftPad(x, y, " ")
+}
+
+func (node Call) FN_LTRIM_STRING_STRING(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(string), yOrNil.(string)
+	return strings.TrimLeft(x, y)
 }
 
 func (node Call) FN_MOD_INT64_INT64(frame Frame) interface{} {
@@ -1507,116 +1478,6 @@ func (node Call) FN_POW_NUMERIC_NUMERIC(frame Frame) interface{} {
 	return z
 }
 
-func (node Call) FN_SUBTRACT_INT64_INT64(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.(int64), yOrNil.(int64)
-	return x - y
-}
-
-func (node Call) FN_SUBTRACT_DOUBLE_DOUBLE(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.(float64), yOrNil.(float64)
-	return x - y
-}
-
-func (node Call) FN_SUBTRACT_NUMERIC_NUMERIC(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
-	return new(big.Int).Sub(x, y)
-}
-
-// Two-argument functions
-
-func (node Call) FN_BITWISE_LEFT_SHIFT_INT64_INT64(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.(int64), yOrNil.(int64)
-	return x << y
-}
-
-func (node Call) FN_BITWISE_RIGHT_SHIFT_INT64_INT64(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.(int64), yOrNil.(int64)
-	return x >> y
-}
-
-func (node Call) FN_DATE_TRUNC_DATE_ENUM(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.(time.Time), yOrNil.(int32)
-	return timestampTrunc(x, y)
-}
-
-func (node Call) FN_ENDS_WITH_STRING_STRING(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.(string), yOrNil.(string)
-	return strings.HasSuffix(x, y)
-}
-
-func (node Call) FN_EXTRACT_DATE_ENUM(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.(time.Time), yOrNil.(int32)
-	return extractTimestampPart(x, y)
-}
-
-func (node Call) FN_EXTRACT_TIMESTAMP_ENUM(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.(time.Time), yOrNil.(int32)
-	return extractTimestampPart(x, y)
-}
-
-func (node Call) FN_LIKE_STRING_STRING(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.(string), yOrNil.(string)
-	return like(x, y)
-}
-
-func (node Call) FN_LPAD_STRING_INT64(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.(string), yOrNil.(int64)
-	return leftPad(x, y, " ")
-}
-
-func (node Call) FN_LTRIM_STRING_STRING(frame Frame) interface{} {
-	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
-	if xOrNil == nil || yOrNil == nil {
-		return nil
-	}
-	x, y := xOrNil.(string), yOrNil.(string)
-	return strings.TrimLeft(x, y)
-}
-
 func (node Call) FN_REGEXP_CONTAINS_STRING_STRING(frame Frame) interface{} {
 	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
 	if xOrNil == nil || yOrNil == nil {
@@ -1733,6 +1594,33 @@ func (node Call) FN_SUBSTR_STRING_INT64(frame Frame) interface{} {
 	return substr2(x, y)
 }
 
+func (node Call) FN_SUBTRACT_INT64_INT64(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(int64), yOrNil.(int64)
+	return x - y
+}
+
+func (node Call) FN_SUBTRACT_DOUBLE_DOUBLE(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(float64), yOrNil.(float64)
+	return x - y
+}
+
+func (node Call) FN_SUBTRACT_NUMERIC_NUMERIC(frame Frame) interface{} {
+	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if xOrNil == nil || yOrNil == nil {
+		return nil
+	}
+	x, y := xOrNil.(*big.Int), yOrNil.(*big.Int)
+	return new(big.Int).Sub(x, y)
+}
+
 func (node Call) FN_TIMESTAMP_STRING_STRING(frame Frame) interface{} {
 	xOrNil, yOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
 	if xOrNil == nil || yOrNil == nil {
@@ -1790,7 +1678,117 @@ func (node Call) FN_TRUNC_NUMERIC_INT64(frame Frame) interface{} {
 	return z
 }
 
-// Three-argument functions
+// 2-argument null functions
+
+func (node Call) FN_IFNULL_INT64_INT64(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x != nil {
+		return x
+	} else {
+		return y
+	}
+}
+
+func (node Call) FN_IFNULL_BOOL_BOOL(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x != nil {
+		return x
+	} else {
+		return y
+	}
+}
+
+func (node Call) FN_IFNULL_DOUBLE_DOUBLE(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x != nil {
+		return x
+	} else {
+		return y
+	}
+}
+
+func (node Call) FN_IFNULL_STRING_STRING(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x != nil {
+		return x
+	} else {
+		return y
+	}
+}
+
+func (node Call) FN_IFNULL_BYTES_BYTES(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x != nil {
+		return x
+	} else {
+		return y
+	}
+}
+
+func (node Call) FN_IFNULL_DATE_DATE(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x != nil {
+		return x
+	} else {
+		return y
+	}
+}
+
+func (node Call) FN_IFNULL_TIMESTAMP_TIMESTAMP(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x != nil {
+		return x
+	} else {
+		return y
+	}
+}
+
+func (node Call) FN_IFNULL_ENUM_ENUM(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x != nil {
+		return x
+	} else {
+		return y
+	}
+}
+
+func (node Call) FN_IFNULL_ARRAY_ARRAY(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x != nil {
+		return x
+	} else {
+		return y
+	}
+}
+
+func (node Call) FN_IFNULL_STRUCT_STRUCT(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x != nil {
+		return x
+	} else {
+		return y
+	}
+}
+
+func (node Call) FN_IFNULL_PROTO_PROTO(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x != nil {
+		return x
+	} else {
+		return y
+	}
+}
+
+func (node Call) FN_IFNULL_NUMERIC_NUMERIC(frame Frame) interface{} {
+	x, y := node.Args[0].Execute(frame), node.Args[1].Execute(frame)
+	if x != nil {
+		return x
+	} else {
+		return y
+	}
+}
+
+// 3-argument functions
 
 func (node Call) FN_BETWEEN_INT64_INT64_INT64(frame Frame) interface{} {
 	xOrNil, yOrNil, zOrNil := node.Args[0].Execute(frame), node.Args[1].Execute(frame), node.Args[2].Execute(frame)
@@ -2821,37 +2819,7 @@ func (node Call) Execute(frame Frame) interface{} {
 	switch len(node.Args) {
 	case 1:
 		switch node.Function {
-		// Unary null operators
-		case opt.FN_IS_NULL:
-			switch node.Types[0] {
-			case opt.INT64:
-				return node.FN_IS_NULL_INT64(frame)
-			case opt.BOOL:
-				return node.FN_IS_NULL_BOOL(frame)
-			case opt.DOUBLE:
-				return node.FN_IS_NULL_DOUBLE(frame)
-			case opt.STRING:
-				return node.FN_IS_NULL_STRING(frame)
-			case opt.BYTES:
-				return node.FN_IS_NULL_BYTES(frame)
-			case opt.DATE:
-				return node.FN_IS_NULL_DATE(frame)
-			case opt.TIMESTAMP:
-				return node.FN_IS_NULL_TIMESTAMP(frame)
-			case opt.ENUM:
-				return node.FN_IS_NULL_ENUM(frame)
-			case opt.ARRAY:
-				return node.FN_IS_NULL_ARRAY(frame)
-			case opt.STRUCT:
-				return node.FN_IS_NULL_STRUCT(frame)
-			case opt.PROTO:
-				return node.FN_IS_NULL_PROTO(frame)
-			case opt.NUMERIC:
-				return node.FN_IS_NULL_NUMERIC(frame)
-			default:
-				panic(node.Types[0])
-			}
-		// Unary operators
+		// 1-argument functions
 		case opt.FN_ABS:
 			switch node.Types[0] {
 			case opt.INT64:
@@ -3257,40 +3225,40 @@ func (node Call) Execute(frame Frame) interface{} {
 			default:
 				panic(node.Types[0])
 			}
-		}
-	case 2:
-		switch node.Function {
-		// Binary null operators
-		case opt.FN_IFNULL:
+		// 1-argument null functions
+		case opt.FN_IS_NULL:
 			switch node.Types[0] {
 			case opt.INT64:
-				return node.FN_IFNULL_INT64_INT64(frame)
+				return node.FN_IS_NULL_INT64(frame)
 			case opt.BOOL:
-				return node.FN_IFNULL_BOOL_BOOL(frame)
+				return node.FN_IS_NULL_BOOL(frame)
 			case opt.DOUBLE:
-				return node.FN_IFNULL_DOUBLE_DOUBLE(frame)
+				return node.FN_IS_NULL_DOUBLE(frame)
 			case opt.STRING:
-				return node.FN_IFNULL_STRING_STRING(frame)
+				return node.FN_IS_NULL_STRING(frame)
 			case opt.BYTES:
-				return node.FN_IFNULL_BYTES_BYTES(frame)
+				return node.FN_IS_NULL_BYTES(frame)
 			case opt.DATE:
-				return node.FN_IFNULL_DATE_DATE(frame)
+				return node.FN_IS_NULL_DATE(frame)
 			case opt.TIMESTAMP:
-				return node.FN_IFNULL_TIMESTAMP_TIMESTAMP(frame)
+				return node.FN_IS_NULL_TIMESTAMP(frame)
 			case opt.ENUM:
-				return node.FN_IFNULL_ENUM_ENUM(frame)
+				return node.FN_IS_NULL_ENUM(frame)
 			case opt.ARRAY:
-				return node.FN_IFNULL_ARRAY_ARRAY(frame)
+				return node.FN_IS_NULL_ARRAY(frame)
 			case opt.STRUCT:
-				return node.FN_IFNULL_STRUCT_STRUCT(frame)
+				return node.FN_IS_NULL_STRUCT(frame)
 			case opt.PROTO:
-				return node.FN_IFNULL_PROTO_PROTO(frame)
+				return node.FN_IS_NULL_PROTO(frame)
 			case opt.NUMERIC:
-				return node.FN_IFNULL_NUMERIC_NUMERIC(frame)
+				return node.FN_IS_NULL_NUMERIC(frame)
 			default:
 				panic(node.Types[0])
 			}
-		// Binary operators
+		}
+	case 2:
+		switch node.Function {
+		// 2-argument functions
 		case opt.FN_ADD:
 			switch node.Types[0] {
 			case opt.INT64:
@@ -3316,6 +3284,13 @@ func (node Call) Execute(frame Frame) interface{} {
 			default:
 				panic(node.Types[0])
 			}
+		case opt.FN_BITWISE_LEFT_SHIFT:
+			switch node.Types[0] {
+			case opt.INT64:
+				return node.FN_BITWISE_LEFT_SHIFT_INT64_INT64(frame)
+			default:
+				panic(node.Types[0])
+			}
 		case opt.FN_BITWISE_OR:
 			switch node.Types[0] {
 			case opt.INT64:
@@ -3323,10 +3298,24 @@ func (node Call) Execute(frame Frame) interface{} {
 			default:
 				panic(node.Types[0])
 			}
+		case opt.FN_BITWISE_RIGHT_SHIFT:
+			switch node.Types[0] {
+			case opt.INT64:
+				return node.FN_BITWISE_RIGHT_SHIFT_INT64_INT64(frame)
+			default:
+				panic(node.Types[0])
+			}
 		case opt.FN_BITWISE_XOR:
 			switch node.Types[0] {
 			case opt.INT64:
 				return node.FN_BITWISE_XOR_INT64_INT64(frame)
+			default:
+				panic(node.Types[0])
+			}
+		case opt.FN_DATE_TRUNC:
+			switch node.Types[0] {
+			case opt.DATE:
+				return node.FN_DATE_TRUNC_DATE_ENUM(frame)
 			default:
 				panic(node.Types[0])
 			}
@@ -3345,6 +3334,13 @@ func (node Call) Execute(frame Frame) interface{} {
 				return node.FN_DIVIDE_DOUBLE_DOUBLE(frame)
 			case opt.NUMERIC:
 				return node.FN_DIVIDE_NUMERIC_NUMERIC(frame)
+			default:
+				panic(node.Types[0])
+			}
+		case opt.FN_ENDS_WITH:
+			switch node.Types[0] {
+			case opt.STRING:
+				return node.FN_ENDS_WITH_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
@@ -3368,6 +3364,15 @@ func (node Call) Execute(frame Frame) interface{} {
 				return node.FN_EQUAL_ENUM_ENUM(frame)
 			case opt.NUMERIC:
 				return node.FN_EQUAL_NUMERIC_NUMERIC(frame)
+			default:
+				panic(node.Types[0])
+			}
+		case opt.FN_EXTRACT:
+			switch node.Types[0] {
+			case opt.DATE:
+				return node.FN_EXTRACT_DATE_ENUM(frame)
+			case opt.TIMESTAMP:
+				return node.FN_EXTRACT_TIMESTAMP_ENUM(frame)
 			default:
 				panic(node.Types[0])
 			}
@@ -3463,10 +3468,31 @@ func (node Call) Execute(frame Frame) interface{} {
 			default:
 				panic(node.Types[0])
 			}
+		case opt.FN_LIKE:
+			switch node.Types[0] {
+			case opt.STRING:
+				return node.FN_LIKE_STRING_STRING(frame)
+			default:
+				panic(node.Types[0])
+			}
 		case opt.FN_LOG:
 			switch node.Types[0] {
 			case opt.DOUBLE:
 				return node.FN_LOG_DOUBLE_DOUBLE(frame)
+			default:
+				panic(node.Types[0])
+			}
+		case opt.FN_LPAD:
+			switch node.Types[0] {
+			case opt.STRING:
+				return node.FN_LPAD_STRING_INT64(frame)
+			default:
+				panic(node.Types[0])
+			}
+		case opt.FN_LTRIM:
+			switch node.Types[0] {
+			case opt.STRING:
+				return node.FN_LTRIM_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
@@ -3519,76 +3545,6 @@ func (node Call) Execute(frame Frame) interface{} {
 				return node.FN_POW_DOUBLE_DOUBLE(frame)
 			case opt.NUMERIC:
 				return node.FN_POW_NUMERIC_NUMERIC(frame)
-			default:
-				panic(node.Types[0])
-			}
-		case opt.FN_SUBTRACT:
-			switch node.Types[0] {
-			case opt.INT64:
-				return node.FN_SUBTRACT_INT64_INT64(frame)
-			case opt.DOUBLE:
-				return node.FN_SUBTRACT_DOUBLE_DOUBLE(frame)
-			case opt.NUMERIC:
-				return node.FN_SUBTRACT_NUMERIC_NUMERIC(frame)
-			default:
-				panic(node.Types[0])
-			}
-		// 2-argument functions
-		case opt.FN_BITWISE_LEFT_SHIFT:
-			switch node.Types[0] {
-			case opt.INT64:
-				return node.FN_BITWISE_LEFT_SHIFT_INT64_INT64(frame)
-			default:
-				panic(node.Types[0])
-			}
-		case opt.FN_BITWISE_RIGHT_SHIFT:
-			switch node.Types[0] {
-			case opt.INT64:
-				return node.FN_BITWISE_RIGHT_SHIFT_INT64_INT64(frame)
-			default:
-				panic(node.Types[0])
-			}
-		case opt.FN_DATE_TRUNC:
-			switch node.Types[0] {
-			case opt.DATE:
-				return node.FN_DATE_TRUNC_DATE_ENUM(frame)
-			default:
-				panic(node.Types[0])
-			}
-		case opt.FN_ENDS_WITH:
-			switch node.Types[0] {
-			case opt.STRING:
-				return node.FN_ENDS_WITH_STRING_STRING(frame)
-			default:
-				panic(node.Types[0])
-			}
-		case opt.FN_EXTRACT:
-			switch node.Types[0] {
-			case opt.DATE:
-				return node.FN_EXTRACT_DATE_ENUM(frame)
-			case opt.TIMESTAMP:
-				return node.FN_EXTRACT_TIMESTAMP_ENUM(frame)
-			default:
-				panic(node.Types[0])
-			}
-		case opt.FN_LIKE:
-			switch node.Types[0] {
-			case opt.STRING:
-				return node.FN_LIKE_STRING_STRING(frame)
-			default:
-				panic(node.Types[0])
-			}
-		case opt.FN_LPAD:
-			switch node.Types[0] {
-			case opt.STRING:
-				return node.FN_LPAD_STRING_INT64(frame)
-			default:
-				panic(node.Types[0])
-			}
-		case opt.FN_LTRIM:
-			switch node.Types[0] {
-			case opt.STRING:
-				return node.FN_LTRIM_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
@@ -3671,6 +3627,17 @@ func (node Call) Execute(frame Frame) interface{} {
 			default:
 				panic(node.Types[0])
 			}
+		case opt.FN_SUBTRACT:
+			switch node.Types[0] {
+			case opt.INT64:
+				return node.FN_SUBTRACT_INT64_INT64(frame)
+			case opt.DOUBLE:
+				return node.FN_SUBTRACT_DOUBLE_DOUBLE(frame)
+			case opt.NUMERIC:
+				return node.FN_SUBTRACT_NUMERIC_NUMERIC(frame)
+			default:
+				panic(node.Types[0])
+			}
 		case opt.FN_TIMESTAMP:
 			switch node.Types[0] {
 			case opt.STRING:
@@ -3698,6 +3665,36 @@ func (node Call) Execute(frame Frame) interface{} {
 				return node.FN_TRUNC_DOUBLE_INT64(frame)
 			case opt.NUMERIC:
 				return node.FN_TRUNC_NUMERIC_INT64(frame)
+			default:
+				panic(node.Types[0])
+			}
+		// 2-argument null functions
+		case opt.FN_IFNULL:
+			switch node.Types[0] {
+			case opt.INT64:
+				return node.FN_IFNULL_INT64_INT64(frame)
+			case opt.BOOL:
+				return node.FN_IFNULL_BOOL_BOOL(frame)
+			case opt.DOUBLE:
+				return node.FN_IFNULL_DOUBLE_DOUBLE(frame)
+			case opt.STRING:
+				return node.FN_IFNULL_STRING_STRING(frame)
+			case opt.BYTES:
+				return node.FN_IFNULL_BYTES_BYTES(frame)
+			case opt.DATE:
+				return node.FN_IFNULL_DATE_DATE(frame)
+			case opt.TIMESTAMP:
+				return node.FN_IFNULL_TIMESTAMP_TIMESTAMP(frame)
+			case opt.ENUM:
+				return node.FN_IFNULL_ENUM_ENUM(frame)
+			case opt.ARRAY:
+				return node.FN_IFNULL_ARRAY_ARRAY(frame)
+			case opt.STRUCT:
+				return node.FN_IFNULL_STRUCT_STRUCT(frame)
+			case opt.PROTO:
+				return node.FN_IFNULL_PROTO_PROTO(frame)
+			case opt.NUMERIC:
+				return node.FN_IFNULL_NUMERIC_NUMERIC(frame)
 			default:
 				panic(node.Types[0])
 			}
