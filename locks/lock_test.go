@@ -8,7 +8,7 @@ import (
 )
 
 func TestSimpleLocking(t *testing.T) {
-	lm := NewManager(0)
+	lm := New(0)
 
 	x1 := txns.MockTxn("a", "")
 	x2 := txns.MockTxn("", "a")
@@ -70,7 +70,7 @@ func TestSimpleLocking(t *testing.T) {
 }
 
 func TestOutOfOrderLocking(t *testing.T) {
-	lm := NewManager(0)
+	lm := New(0)
 
 	x1 := txns.MockTxn("a", "")
 	x2 := txns.MockTxn("", "a")

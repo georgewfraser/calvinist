@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/cockroachdb/pebble"
 	"github.com/georgewfraser/calvinist/store"
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
@@ -15,6 +16,15 @@ import (
 
 type Catalog struct {
 	store store.Interface
+}
+
+type layout struct {
+	Columns                            []Column
+	PrimaryKey, PartitionBy, ClusterBy []int
+}
+
+var writeAsync = pebble.WriteOptions{
+	Sync: false,
 }
 
 func (cat Catalog) CreateDatabase(name ...string) {
@@ -162,32 +172,6 @@ func point(s string) *string {
 	return &s
 }
 
-func New(store store.Interface) Catalog {
-	return Catalog{store}
-}
-
-type Column struct {
-	Name    string
-	Type    Type
-	NotNull bool
-}
-
-func (c Column) String() string {
-	var s strings.Builder
-	s.WriteString(c.Name)
-	s.WriteRune(' ')
-	s.WriteString(c.Type.String())
-	if c.NotNull {
-		s.WriteString(" NotNull")
-	}
-	return s.String()
-}
-
-type layout struct {
-	Columns                            []Column
-	PrimaryKey, PartitionBy, ClusterBy []int
-}
-
 func i32b(id int) []byte {
 	var buf [4]byte
 	binary.LittleEndian.PutUint32(buf[:], uint32(id))
@@ -206,4 +190,8 @@ func i64b(id int64) []byte {
 
 func b64i(bs []byte) int64 {
 	return int64(binary.LittleEndian.Uint64(bs))
+}
+
+func New(store store.Interface) Catalog {
+	return Catalog{store}
 }

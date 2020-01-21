@@ -15,8 +15,8 @@ type Manager struct {
 	waiting   map[int64]int
 }
 
-// NewManager creates a new lock manager.
-func NewManager(partition int) *Manager {
+// New creates a new lock manager.
+func New(partition int) *Manager {
 	var manager Manager
 	manager.partition = partition
 	manager.waiting = make(map[int64]int)

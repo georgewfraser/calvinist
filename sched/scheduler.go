@@ -33,15 +33,15 @@ type completed struct {
 	aborted bool
 }
 
-// NewScheduler creates a new scheduler.
-func NewScheduler(partition int, since int64, local store.Storage, partitions [globals.P]*rpc.Client) Scheduler {
+// New creates a new scheduler.
+func New(partition int, since int64, local store.Storage, partitions [globals.P]*rpc.Client) Scheduler {
 	var s Scheduler
 	s.partition = partition
 	s.local = local
 	s.partitions = partitions
 	s.todo = make(chan *txns.Txn, globals.C)
 	s.done = make(chan completed, globals.C)
-	s.locks = locks.NewManager(partition)
+	s.locks = locks.New(partition)
 	go s.readBatches(since)
 	go s.acquireLocks()
 	return s

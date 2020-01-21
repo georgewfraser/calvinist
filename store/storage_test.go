@@ -39,7 +39,7 @@ func TestPebbleIter(t *testing.T) {
 func TestScan(t *testing.T) {
 	dir := "../.rocksdb"
 	defer os.RemoveAll(dir)
-	db := NewStorage(0, dir)
+	db := New(0, dir)
 	defer db.Close()
 	a, b := []byte("a"), []byte("b")
 	A, B := []byte("A"), []byte("B")
@@ -63,7 +63,7 @@ func TestScan(t *testing.T) {
 func TestWriteRead(t *testing.T) {
 	dir := "../.rocksdb"
 	defer os.RemoveAll(dir)
-	db := NewStorage(0, dir)
+	db := New(0, dir)
 	defer db.Close()
 	var foo txns.Row
 	foo.Key.Table = 1

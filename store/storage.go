@@ -15,8 +15,8 @@ type Storage struct {
 	db        *pebble.DB
 }
 
-// NewStorage connects to a local RocksDB stored in dir.
-func NewStorage(partition int, dir string) Storage {
+// New connects to a local RocksDB stored in dir.
+func New(partition int, dir string) Storage {
 	var s Storage
 	s.partition = partition
 	s.db = newDB(dir)

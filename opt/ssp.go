@@ -23,7 +23,6 @@ type sspace struct {
 	// root is the top of the query we're currently optimizing.
 	root groupID
 	// cat stores what we know about each table.
-	// TODO this is really ugly, it makes the zero value of sspace invalid.
 	cat meta.Catalog
 	// withs tracks the groupID of every with-subquery.
 	withs map[string]groupID

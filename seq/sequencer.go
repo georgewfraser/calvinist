@@ -21,8 +21,8 @@ type Sequencer struct {
 	}
 }
 
-// NewSequencer creates a new local sequencer.
-func NewSequencer(partition int, dir string, partitions [globals.P]*rpc.Client) Sequencer {
+// New creates a new local sequencer.
+func New(partition int, dir string, partitions [globals.P]*rpc.Client) Sequencer {
 	var s Sequencer
 	s.counter = timer.New(partition)
 	s.log = xlog.Open(dir)
