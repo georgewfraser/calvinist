@@ -3,6 +3,7 @@ package opt
 import (
 	"strings"
 
+	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
@@ -585,7 +586,7 @@ func usePredicatesInNestedLoop(predicates []ScalarExpr, left, right OperatorExpr
 
 func markJoinToSemiJoin(join LogicalJoin, left, right OperatorExpr) OperatorExpr {
 	var project LogicalProject
-	project.Compute = []ScalarExpr{Literal{true, BOOL}}
+	project.Compute = []ScalarExpr{Literal{true, meta.BOOL}}
 	project.As = []*zetasql.ResolvedColumnProto{join.Mark}
 	if isSemiJoin(join) {
 		semi := makeExpr(LogicalJoin{SemiJoinType, removeMarkPredicate(join), join.Mark}, left, right)

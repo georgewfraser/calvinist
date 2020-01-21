@@ -49,7 +49,7 @@ func compile(program ast.Expr) Iterator {
 }
 
 type compiler struct {
-	meta.Catalog
+	cat        meta.Catalog
 	slots      int
 	unassigned []*Slot
 }
@@ -61,11 +61,11 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	case opt.SeqScan:
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
 		types := comp.compileTypes(op.Table.Parent.ColumnList)
-		return SeqScan{parent, comp.Table(op.Table.Table), slots, types}
+		return SeqScan{parent, comp.cat.TableFromRef(op.Table.Table), slots, types}
 	case opt.IndexScan:
-		index := comp.Index(op.Index)
+		index := comp.cat.IndexFromRef(op.Index)
 		equals := comp.compileNode(op.Equals)
-		table := comp.Table(op.Table.Table)
+		table := comp.cat.TableFromRef(op.Table.Table)
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
 		types := comp.compileTypes(op.Table.Parent.ColumnList)
 		return IndexScan{parent, index, equals, table, slots, types}
@@ -86,9 +86,9 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 		mark := comp.compileOffset(op.Mark)
 		return NestedLoop{left, right, op.JoinType, predicate, mark}
 	case opt.IndexLoop:
-		index := comp.Index(op.Index)
+		index := comp.cat.IndexFromRef(op.Index)
 		equals := comp.compileNode(op.Equals)
-		table := comp.Table(op.Table.Table)
+		table := comp.cat.TableFromRef(op.Table.Table)
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
 		types := comp.compileTypes(op.Table.Parent.ColumnList)
 		left := IndexScan{Output{}, index, equals, table, slots, types}
@@ -126,7 +126,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	case opt.GetTempTable:
 		return GetTempTable{*op.With.WithQueryName}
 	case opt.Insert:
-		parent = Insert{parent, comp.Table(op.Table.Table)}
+		parent = Insert{parent, comp.cat.TableFromRef(op.Table.Table)}
 		return comp.compileOperator(e.Inputs[0], parent)
 	case opt.Values:
 		rows := make([][]Node, len(op.Rows))
@@ -138,7 +138,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 		parent = Update{parent, comp.compileOffsets(op.Targets), comp.compileOffsets(op.Values)}
 		return comp.compileOperator(e.Inputs[0], parent)
 	case opt.Delete:
-		parent = Delete{parent, comp.Table(op.Table)}
+		parent = Delete{parent, comp.cat.TableFromRef(op.Table)}
 		return comp.compileOperator(e.Inputs[0], parent)
 	case opt.ExecuteDML:
 		return ExecuteDML{op.DML}
@@ -167,12 +167,12 @@ func (comp *compiler) compileOffsets(cs []*zetasql.ResolvedColumnProto) []Slot {
 	return slots
 }
 
-func (comp *compiler) compileType(c *zetasql.ResolvedColumnProto) opt.Type {
-	return opt.TypeOf(c.Type)
+func (comp *compiler) compileType(c *zetasql.ResolvedColumnProto) meta.Type {
+	return meta.TypeOf(c.Type)
 }
 
-func (comp *compiler) compileTypes(cs []*zetasql.ResolvedColumnProto) []opt.Type {
-	types := make([]opt.Type, len(cs))
+func (comp *compiler) compileTypes(cs []*zetasql.ResolvedColumnProto) []meta.Type {
+	types := make([]meta.Type, len(cs))
 	for i, c := range cs {
 		types[i] = comp.compileType(c)
 	}
@@ -191,7 +191,7 @@ func (comp *compiler) compilePredicate(ps []opt.ScalarExpr) Node {
 	right := comp.compileNode(ps[len(ps)-1])
 	for i := len(ps) - 2; i >= 0; i-- {
 		left := comp.compileNode(ps[i])
-		right = Call{opt.FN_AND, []Node{left, right}, []opt.Type{opt.BOOL, opt.BOOL}, opt.BOOL}
+		right = Call{opt.FN_AND, []Node{left, right}, []meta.Type{meta.BOOL, meta.BOOL}, meta.BOOL}
 	}
 	return right
 }

@@ -410,18 +410,6 @@ LogicalDML CreateTable foo (not_null INT64 NotNull)
 '''
 
 [[Test]]
-Query = 'create table foo (not_null int64 as (0))'
-Expect = '''
-LogicalDML CreateTable foo (not_null INT64 (Default 0))
-'''
-
-[[Test]]
-Query = 'create table foo (foo_customer int64 references customer (person_id))'
-Expect = '''
-LogicalDML CreateTable foo (foo_customer INT64) (ForeignKey [0] customer [1]))
-'''
-
-[[Test]]
 Query = 'create table foo (id int64, data string) partition by (id) cluster by (id)'
 Expect = '''
 LogicalDML CreateTable foo (id INT64) (data STRING) (PartitionBy 0) (ClusterBy 0)

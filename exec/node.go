@@ -1,6 +1,7 @@
 package exec
 
 import (
+	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/opt"
 )
 
@@ -25,13 +26,13 @@ type (
 	Call struct {
 		Function opt.Function
 		Args     []Node
-		Types    []opt.Type
-		Returns  opt.Type
+		Types    []meta.Type
+		Returns  meta.Type
 	}
 
 	Cast struct {
 		Value    Node
-		From, To opt.Type
+		From, To meta.Type
 	}
 )
 

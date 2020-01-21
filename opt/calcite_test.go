@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/georgewfraser/calvinist/meta"
+	"github.com/georgewfraser/calvinist/store"
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
@@ -848,7 +849,9 @@ var calciteTests = []struct {
 
 func IgnoreTestCalcite(t *testing.T) {
 	sql := zclient.MockZetaSql()
-	schema, stats := meta.Calcite()
+	store := store.Mock()
+	cat := meta.New(store)
+	meta.Calcite(cat)
 	for _, tt := range calciteTests {
 		if tt.skip {
 			continue
@@ -856,15 +859,15 @@ func IgnoreTestCalcite(t *testing.T) {
 		var req zetasql.AnalyzeRequest
 		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.query}
 		req.Options = zclient.DefaultAnalyzerOptions()
-		req.SimpleCatalog = schema
+		req.SimpleCatalog = cat.SimpleCatalog()
 		resp, err := sql.Analyze(context.Background(), &req)
 		if err != nil {
 			t.Errorf("calcite:\n\tinput:\t\t%s\n\terror:\n\t\t%s", tt.query, err)
 			return
 		}
-		var opt Optimizer
+		opt := New(store)
 		expr := Convert(resp.GetResolvedStatement())
-		optimized, _ := opt.Optimize(expr, stats)
+		optimized, _ := opt.Optimize(expr)
 		var s strings.Builder
 		optimized.explain(2, &s)
 		actual := strings.TrimSpace(s.String())

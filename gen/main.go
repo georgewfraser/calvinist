@@ -4,6 +4,7 @@ import (
 	"os"
 	"text/template"
 
+	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/opt"
 )
 
@@ -26,22 +27,22 @@ type function0 struct {
 }
 
 type function1 struct {
-	X      opt.Type
+	X      meta.Type
 	Return string
 }
 
 type function2 struct {
-	X, Y   opt.Type
+	X, Y   meta.Type
 	Return string
 }
 
 type function3 struct {
-	X, Y, Z opt.Type
+	X, Y, Z meta.Type
 	Return  string
 }
 
 type functionN struct {
-	Type   opt.Type
+	Type   meta.Type
 	Return string
 }
 
@@ -53,7 +54,7 @@ var file = struct {
 	Function2     map[opt.Function][]function2
 	Function3     map[opt.Function][]function3
 	FunctionN     map[opt.Function][]functionN
-	EqTypes       map[opt.Type]string
+	EqTypes       map[meta.Type]string
 }{
 	Function0: map[opt.Function]function0{
 		opt.FN_CURRENT_DATE:      {"return time.Date(frame.Now().Year(), frame.Now().Month(), frame.Now().Day(), 0, 0, 0, 0, time.UTC)"},
@@ -62,510 +63,510 @@ var file = struct {
 	},
 	Function1Null: map[opt.Function][]function1{
 		opt.FN_IS_NULL: {
-			{opt.INT64, "return x == nil"},
-			{opt.BOOL, "return x == nil"},
-			{opt.DOUBLE, "return x == nil"},
-			{opt.STRING, "return x == nil"},
-			{opt.BYTES, "return x == nil"},
-			{opt.DATE, "return x == nil"},
-			{opt.TIMESTAMP, "return x == nil"},
-			{opt.ENUM, "return x == nil"},
-			{opt.ARRAY, "return x == nil"},
-			{opt.STRUCT, "return x == nil"},
-			{opt.PROTO, "return x == nil"},
-			{opt.NUMERIC, "return x == nil"}},
+			{meta.INT64, "return x == nil"},
+			{meta.BOOL, "return x == nil"},
+			{meta.DOUBLE, "return x == nil"},
+			{meta.STRING, "return x == nil"},
+			{meta.BYTES, "return x == nil"},
+			{meta.DATE, "return x == nil"},
+			{meta.TIMESTAMP, "return x == nil"},
+			{meta.ENUM, "return x == nil"},
+			{meta.ARRAY, "return x == nil"},
+			{meta.STRUCT, "return x == nil"},
+			{meta.PROTO, "return x == nil"},
+			{meta.NUMERIC, "return x == nil"}},
 	},
 	Function1: map[opt.Function][]function1{
 		opt.FN_UNARY_MINUS: {
-			{opt.INT64, "return -x"},
-			{opt.DOUBLE, "return -x"},
-			{opt.NUMERIC, "return new(big.Int).Neg(x)"}},
+			{meta.INT64, "return -x"},
+			{meta.DOUBLE, "return -x"},
+			{meta.NUMERIC, "return new(big.Int).Neg(x)"}},
 
 		opt.FN_BITWISE_NOT: {
-			{opt.INT64, "return ^x"}},
+			{meta.INT64, "return ^x"}},
 
 		opt.FN_BIT_COUNT: {
-			{opt.INT64, "return int64(bits.OnesCount64(uint64(x)))"}},
+			{meta.INT64, "return int64(bits.OnesCount64(uint64(x)))"}},
 
 		opt.FN_NOT: {
-			{opt.BOOL, "return !x"}},
+			{meta.BOOL, "return !x"}},
 
 		opt.FN_EXTRACT_DATE: {
-			{opt.TIMESTAMP, "return extractDate(x)"}},
+			{meta.TIMESTAMP, "return extractDate(x)"}},
 
 		opt.FN_DATE_FROM_UNIX_DATE: {
-			{opt.INT64, "return time.Date(1970, 1, int(x + 1), 0, 0, 0, 0, time.UTC)"}},
+			{meta.INT64, "return time.Date(1970, 1, int(x + 1), 0, 0, 0, 0, time.UTC)"}},
 
 		opt.FN_TIMESTAMP_FROM_UNIX_SECONDS: {
-			{opt.INT64, "return time.Unix(x, 0)"}},
+			{meta.INT64, "return time.Unix(x, 0)"}},
 
 		opt.FN_TIMESTAMP_FROM_UNIX_MILLIS: {
-			{opt.INT64, "return time.Unix(x / 1000, x % 1000 * 1000000)"}},
+			{meta.INT64, "return time.Unix(x / 1000, x % 1000 * 1000000)"}},
 
 		opt.FN_TIMESTAMP_FROM_UNIX_MICROS: {
-			{opt.INT64, "return time.Unix(x / 1000000, x % 1000000 * 1000)"}},
+			{meta.INT64, "return time.Unix(x / 1000000, x % 1000000 * 1000)"}},
 
 		opt.FN_TIMESTAMP_SECONDS: {
-			{opt.INT64, "return time.Unix(x, 0)"}},
+			{meta.INT64, "return time.Unix(x, 0)"}},
 
 		opt.FN_TIMESTAMP_MILLIS: {
-			{opt.INT64, "return time.Unix(x / 1000, x % 1000 * 1000000)"}},
+			{meta.INT64, "return time.Unix(x / 1000, x % 1000 * 1000000)"}},
 
 		opt.FN_TIMESTAMP_MICROS: {
-			{opt.INT64, "return time.Unix(x / 1000000, x % 1000000 * 1000)"}},
+			{meta.INT64, "return time.Unix(x / 1000000, x % 1000000 * 1000)"}},
 
 		opt.FN_TIMESTAMP: {
-			{opt.STRING, "t, err := parseTimestamp([]rune(x), time.UTC); if err != nil { panic(err) }; return t"}},
+			{meta.STRING, "t, err := parseTimestamp([]rune(x), time.UTC); if err != nil { panic(err) }; return t"}},
 
 		opt.FN_UNIX_DATE: {
-			{opt.DATE, "return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Milliseconds() / 86400000"}},
+			{meta.DATE, "return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Milliseconds() / 86400000"}},
 
 		opt.FN_UNIX_SECONDS_FROM_TIMESTAMP: {
-			{opt.TIMESTAMP, "return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Milliseconds() / 1000"}},
+			{meta.TIMESTAMP, "return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Milliseconds() / 1000"}},
 
 		opt.FN_UNIX_MILLIS_FROM_TIMESTAMP: {
-			{opt.TIMESTAMP, "return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Milliseconds()"}},
+			{meta.TIMESTAMP, "return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Milliseconds()"}},
 
 		opt.FN_UNIX_MICROS_FROM_TIMESTAMP: {
-			{opt.TIMESTAMP, "return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Microseconds()"}},
+			{meta.TIMESTAMP, "return x.Sub(time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)).Microseconds()"}},
 
 		opt.FN_LOWER: {
-			{opt.STRING, "return strings.ToLower(x)"}},
+			{meta.STRING, "return strings.ToLower(x)"}},
 
 		opt.FN_UPPER: {
-			{opt.STRING, "return strings.ToUpper(x)"}},
+			{meta.STRING, "return strings.ToUpper(x)"}},
 
 		opt.FN_LENGTH: {
-			{opt.STRING, "return int64(len([]rune(x)))"}},
+			{meta.STRING, "return int64(len([]rune(x)))"}},
 
 		opt.FN_TRIM: {
-			{opt.STRING, "return strings.TrimSpace(x)"}},
+			{meta.STRING, "return strings.TrimSpace(x)"}},
 
 		opt.FN_LTRIM: {
-			{opt.STRING, "return strings.TrimLeftFunc(x, unicode.IsSpace)"}},
+			{meta.STRING, "return strings.TrimLeftFunc(x, unicode.IsSpace)"}},
 
 		opt.FN_RTRIM: {
-			{opt.STRING, "return strings.TrimRightFunc(x, unicode.IsSpace)"}},
+			{meta.STRING, "return strings.TrimRightFunc(x, unicode.IsSpace)"}},
 
 		opt.FN_BYTE_LENGTH: {
-			{opt.STRING, "return int64(len(x))"}},
+			{meta.STRING, "return int64(len(x))"}},
 
 		opt.FN_CHAR_LENGTH: {
-			{opt.STRING, "return int64(len([]rune(x)))"}},
+			{meta.STRING, "return int64(len([]rune(x)))"}},
 
 		opt.FN_TO_BASE64: {
-			{opt.BYTES, "return base64.StdEncoding.EncodeToString(x)"}},
+			{meta.BYTES, "return base64.StdEncoding.EncodeToString(x)"}},
 
 		opt.FN_TO_HEX: {
-			{opt.BYTES, "return hex.EncodeToString(x)"}},
+			{meta.BYTES, "return hex.EncodeToString(x)"}},
 
 		opt.FN_FROM_BASE64: {
-			{opt.STRING, "bs, _ := base64.StdEncoding.DecodeString(x); return bs"}}, // TODO errors
+			{meta.STRING, "bs, _ := base64.StdEncoding.DecodeString(x); return bs"}}, // TODO errors
 
 		opt.FN_FROM_HEX: {
-			{opt.STRING, "bs, _ := hex.DecodeString(x); return bs"}}, // TODO errors
+			{meta.STRING, "bs, _ := hex.DecodeString(x); return bs"}}, // TODO errors
 
 		opt.FN_REVERSE: {
-			{opt.STRING, "return reverse(x)"}},
+			{meta.STRING, "return reverse(x)"}},
 
 		opt.FN_ABS: {
-			{opt.INT64, "if x < 0 { return -x }; return x"},
-			{opt.DOUBLE, "if x < 0 { return -x }; return x"},
-			{opt.NUMERIC, "if x.Sign() < 0 { return new(big.Int).Neg(x) }; return x"}},
+			{meta.INT64, "if x < 0 { return -x }; return x"},
+			{meta.DOUBLE, "if x < 0 { return -x }; return x"},
+			{meta.NUMERIC, "if x.Sign() < 0 { return new(big.Int).Neg(x) }; return x"}},
 
 		opt.FN_SIGN: {
-			{opt.INT64, "if x < 0 { return int64(-1) }; if x > 0 { return int64(1) }; return int64(0)"},
-			{opt.DOUBLE, "if math.IsNaN(x) { return math.NaN() }; if x < 0 { return -1.0 }; if x > 0 { return 1.0 }; return 0.0"},
-			{opt.NUMERIC, "switch x.Sign() { case -1: return big.NewInt(-1e9); case 1: return big.NewInt(1e9); default: return big.NewInt(0) }"}},
+			{meta.INT64, "if x < 0 { return int64(-1) }; if x > 0 { return int64(1) }; return int64(0)"},
+			{meta.DOUBLE, "if math.IsNaN(x) { return math.NaN() }; if x < 0 { return -1.0 }; if x > 0 { return 1.0 }; return 0.0"},
+			{meta.NUMERIC, "switch x.Sign() { case -1: return big.NewInt(-1e9); case 1: return big.NewInt(1e9); default: return big.NewInt(0) }"}},
 
 		opt.FN_IS_INF: {
-			{opt.DOUBLE, "return math.IsInf(x, 0)"}},
+			{meta.DOUBLE, "return math.IsInf(x, 0)"}},
 
 		opt.FN_IS_NAN: {
-			{opt.DOUBLE, "return math.IsNaN(x)"}},
+			{meta.DOUBLE, "return math.IsNaN(x)"}},
 
 		opt.FN_SQRT: {
-			{opt.DOUBLE, "return math.Sqrt(x)"}},
+			{meta.DOUBLE, "return math.Sqrt(x)"}},
 
 		opt.FN_EXP: {
-			{opt.DOUBLE, "return math.Exp(x)"}},
+			{meta.DOUBLE, "return math.Exp(x)"}},
 
 		opt.FN_LN: {
-			{opt.DOUBLE, "return math.Log(x)"}},
+			{meta.DOUBLE, "return math.Log(x)"}},
 
 		opt.FN_LOG: {
-			{opt.DOUBLE, "return math.Log(x)"}},
+			{meta.DOUBLE, "return math.Log(x)"}},
 
 		opt.FN_LOG10: {
-			{opt.DOUBLE, "return math.Log10(x)"}},
+			{meta.DOUBLE, "return math.Log10(x)"}},
 
 		opt.FN_ROUND: {
-			{opt.DOUBLE, "return math.Round(x)"},
-			{opt.NUMERIC, "z, err := numericRound(x, 0, true); if err != nil { panic(err) }; return z"}},
+			{meta.DOUBLE, "return math.Round(x)"},
+			{meta.NUMERIC, "z, err := numericRound(x, 0, true); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_TRUNC: {
-			{opt.DOUBLE, "return math.Trunc(x)"},
-			{opt.NUMERIC, "z, err := numericRound(x, 0, false); if err != nil { panic(err) }; return z"}},
+			{meta.DOUBLE, "return math.Trunc(x)"},
+			{meta.NUMERIC, "z, err := numericRound(x, 0, false); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_CEIL: {
-			{opt.DOUBLE, "return math.Ceil(x)"},
-			{opt.NUMERIC, "z, err := numericCeil(x); if err != nil { panic(err) }; return z"}},
+			{meta.DOUBLE, "return math.Ceil(x)"},
+			{meta.NUMERIC, "z, err := numericCeil(x); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_FLOOR: {
-			{opt.DOUBLE, "return math.Floor(x)"},
-			{opt.NUMERIC, "z, err := numericFloor(x); if err != nil { panic(err) }; return z"}},
+			{meta.DOUBLE, "return math.Floor(x)"},
+			{meta.NUMERIC, "z, err := numericFloor(x); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_COS: {
-			{opt.DOUBLE, "return math.Cos(x)"}},
+			{meta.DOUBLE, "return math.Cos(x)"}},
 
 		opt.FN_COSH: {
-			{opt.DOUBLE, "return math.Cosh(x)"}},
+			{meta.DOUBLE, "return math.Cosh(x)"}},
 
 		opt.FN_ACOS: {
-			{opt.DOUBLE, "return math.Acos(x)"}},
+			{meta.DOUBLE, "return math.Acos(x)"}},
 
 		opt.FN_ACOSH: {
-			{opt.DOUBLE, "return math.Acosh(x)"}},
+			{meta.DOUBLE, "return math.Acosh(x)"}},
 
 		opt.FN_SIN: {
-			{opt.DOUBLE, "return math.Sin(x)"}},
+			{meta.DOUBLE, "return math.Sin(x)"}},
 
 		opt.FN_SINH: {
-			{opt.DOUBLE, "return math.Sinh(x)"}},
+			{meta.DOUBLE, "return math.Sinh(x)"}},
 
 		opt.FN_ASIN: {
-			{opt.DOUBLE, "return math.Asin(x)"}},
+			{meta.DOUBLE, "return math.Asin(x)"}},
 
 		opt.FN_ASINH: {
-			{opt.DOUBLE, "return math.Asinh(x)"}},
+			{meta.DOUBLE, "return math.Asinh(x)"}},
 
 		opt.FN_TAN: {
-			{opt.DOUBLE, "return math.Tan(x)"}},
+			{meta.DOUBLE, "return math.Tan(x)"}},
 
 		opt.FN_TANH: {
-			{opt.DOUBLE, "return math.Tanh(x)"}},
+			{meta.DOUBLE, "return math.Tanh(x)"}},
 
 		opt.FN_ATAN: {
-			{opt.DOUBLE, "return math.Atan(x)"}},
+			{meta.DOUBLE, "return math.Atan(x)"}},
 
 		opt.FN_ATANH: {
-			{opt.DOUBLE, "return math.Atanh(x)"}},
+			{meta.DOUBLE, "return math.Atanh(x)"}},
 	},
 	Function2: map[opt.Function][]function2{
 		opt.FN_ADD: {
-			{opt.INT64, opt.INT64, "return x + y"},
-			{opt.DOUBLE, opt.DOUBLE, "return x + y"},
-			{opt.NUMERIC, opt.NUMERIC, "return new(big.Int).Add(x, y)"}},
+			{meta.INT64, meta.INT64, "return x + y"},
+			{meta.DOUBLE, meta.DOUBLE, "return x + y"},
+			{meta.NUMERIC, meta.NUMERIC, "return new(big.Int).Add(x, y)"}},
 
 		opt.FN_SUBTRACT: {
-			{opt.INT64, opt.INT64, "return x - y"},
-			{opt.DOUBLE, opt.DOUBLE, "return x - y"},
-			{opt.NUMERIC, opt.NUMERIC, "return new(big.Int).Sub(x, y)"}},
+			{meta.INT64, meta.INT64, "return x - y"},
+			{meta.DOUBLE, meta.DOUBLE, "return x - y"},
+			{meta.NUMERIC, meta.NUMERIC, "return new(big.Int).Sub(x, y)"}},
 
 		opt.FN_DIVIDE: {
-			{opt.DOUBLE, opt.DOUBLE, "return x / y"},
-			{opt.NUMERIC, opt.NUMERIC, "z, err := numericDiv(x, y); if err != nil { panic(err) }; return z"}},
+			{meta.DOUBLE, meta.DOUBLE, "return x / y"},
+			{meta.NUMERIC, meta.NUMERIC, "z, err := numericDiv(x, y); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_MULTIPLY: {
-			{opt.INT64, opt.INT64, "return x * y"},
-			{opt.DOUBLE, opt.DOUBLE, "return x * y"},
-			{opt.NUMERIC, opt.NUMERIC, "z, err := numericMul(x, y); if err != nil { panic(err) }; return z"}},
+			{meta.INT64, meta.INT64, "return x * y"},
+			{meta.DOUBLE, meta.DOUBLE, "return x * y"},
+			{meta.NUMERIC, meta.NUMERIC, "z, err := numericMul(x, y); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_BITWISE_OR: {
-			{opt.INT64, opt.INT64, "return x | y"}},
+			{meta.INT64, meta.INT64, "return x | y"}},
 
 		opt.FN_BITWISE_XOR: {
-			{opt.INT64, opt.INT64, "return x ^ y"}},
+			{meta.INT64, meta.INT64, "return x ^ y"}},
 
 		opt.FN_BITWISE_AND: {
-			{opt.INT64, opt.INT64, "return x & y"}},
+			{meta.INT64, meta.INT64, "return x & y"}},
 
 		opt.FN_EQUAL: {
-			{opt.INT64, opt.INT64, "return x == y"},
-			{opt.BOOL, opt.BOOL, "return x == y"},
-			{opt.DOUBLE, opt.DOUBLE, "return x == y"},
-			{opt.STRING, opt.STRING, "return x == y"},
-			{opt.BYTES, opt.BYTES, "return bytes.Equal(x, y)"},
-			{opt.DATE, opt.DATE, "return x.Equal(y)"},
-			{opt.TIMESTAMP, opt.TIMESTAMP, "return x.Equal(y)"},
-			{opt.ENUM, opt.ENUM, "return x == y"},
-			{opt.NUMERIC, opt.NUMERIC, "return x.Cmp(y) == 0"}},
+			{meta.INT64, meta.INT64, "return x == y"},
+			{meta.BOOL, meta.BOOL, "return x == y"},
+			{meta.DOUBLE, meta.DOUBLE, "return x == y"},
+			{meta.STRING, meta.STRING, "return x == y"},
+			{meta.BYTES, meta.BYTES, "return bytes.Equal(x, y)"},
+			{meta.DATE, meta.DATE, "return x.Equal(y)"},
+			{meta.TIMESTAMP, meta.TIMESTAMP, "return x.Equal(y)"},
+			{meta.ENUM, meta.ENUM, "return x == y"},
+			{meta.NUMERIC, meta.NUMERIC, "return x.Cmp(y) == 0"}},
 
 		opt.FN_NOT_EQUAL: {
-			{opt.INT64, opt.INT64, "return x != y"},
-			{opt.BOOL, opt.BOOL, "return x != y"},
-			{opt.DOUBLE, opt.DOUBLE, "return x != y"},
-			{opt.STRING, opt.STRING, "return x != y"},
-			{opt.BYTES, opt.BYTES, "return !bytes.Equal(x, y)"},
-			{opt.DATE, opt.DATE, "return !x.Equal(y)"},
-			{opt.TIMESTAMP, opt.TIMESTAMP, "return !x.Equal(y)"},
-			{opt.ENUM, opt.ENUM, "return x != y"},
-			{opt.NUMERIC, opt.NUMERIC, "return x.Cmp(y) != 0"}},
+			{meta.INT64, meta.INT64, "return x != y"},
+			{meta.BOOL, meta.BOOL, "return x != y"},
+			{meta.DOUBLE, meta.DOUBLE, "return x != y"},
+			{meta.STRING, meta.STRING, "return x != y"},
+			{meta.BYTES, meta.BYTES, "return !bytes.Equal(x, y)"},
+			{meta.DATE, meta.DATE, "return !x.Equal(y)"},
+			{meta.TIMESTAMP, meta.TIMESTAMP, "return !x.Equal(y)"},
+			{meta.ENUM, meta.ENUM, "return x != y"},
+			{meta.NUMERIC, meta.NUMERIC, "return x.Cmp(y) != 0"}},
 
 		opt.FN_LESS: {
-			{opt.INT64, opt.INT64, "return x < y"},
-			{opt.BOOL, opt.BOOL, "return !x && y"},
-			{opt.DOUBLE, opt.DOUBLE, "return x < y"},
-			{opt.STRING, opt.STRING, "return x < y"},
-			{opt.BYTES, opt.BYTES, "return bytes.Compare(x, y) < 0"},
-			{opt.DATE, opt.DATE, "return x.Before(y)"},
-			{opt.TIMESTAMP, opt.TIMESTAMP, "return x.Before(y)"},
-			{opt.ENUM, opt.ENUM, "return x < y"},
-			{opt.NUMERIC, opt.NUMERIC, "return x.Cmp(y) < 0"}},
+			{meta.INT64, meta.INT64, "return x < y"},
+			{meta.BOOL, meta.BOOL, "return !x && y"},
+			{meta.DOUBLE, meta.DOUBLE, "return x < y"},
+			{meta.STRING, meta.STRING, "return x < y"},
+			{meta.BYTES, meta.BYTES, "return bytes.Compare(x, y) < 0"},
+			{meta.DATE, meta.DATE, "return x.Before(y)"},
+			{meta.TIMESTAMP, meta.TIMESTAMP, "return x.Before(y)"},
+			{meta.ENUM, meta.ENUM, "return x < y"},
+			{meta.NUMERIC, meta.NUMERIC, "return x.Cmp(y) < 0"}},
 
 		opt.FN_LESS_OR_EQUAL: {
-			{opt.INT64, opt.INT64, "return x <= y"},
-			{opt.BOOL, opt.BOOL, "return !x || y"},
-			{opt.DOUBLE, opt.DOUBLE, "return x <= y"},
-			{opt.STRING, opt.STRING, "return x <= y"},
-			{opt.BYTES, opt.BYTES, "return bytes.Compare(x, y) <= 0"},
-			{opt.DATE, opt.DATE, "return x.Before(y) || x.Equal(y)"},
-			{opt.TIMESTAMP, opt.TIMESTAMP, "return x.Before(y) || x.Equal(y)"},
-			{opt.ENUM, opt.ENUM, "return x <= y"},
-			{opt.NUMERIC, opt.NUMERIC, "return x.Cmp(y) <= 0"}},
+			{meta.INT64, meta.INT64, "return x <= y"},
+			{meta.BOOL, meta.BOOL, "return !x || y"},
+			{meta.DOUBLE, meta.DOUBLE, "return x <= y"},
+			{meta.STRING, meta.STRING, "return x <= y"},
+			{meta.BYTES, meta.BYTES, "return bytes.Compare(x, y) <= 0"},
+			{meta.DATE, meta.DATE, "return x.Before(y) || x.Equal(y)"},
+			{meta.TIMESTAMP, meta.TIMESTAMP, "return x.Before(y) || x.Equal(y)"},
+			{meta.ENUM, meta.ENUM, "return x <= y"},
+			{meta.NUMERIC, meta.NUMERIC, "return x.Cmp(y) <= 0"}},
 
 		opt.FN_GREATER_OR_EQUAL: {
-			{opt.INT64, opt.INT64, "return x >= y"},
-			{opt.BOOL, opt.BOOL, "return x || !y"},
-			{opt.DOUBLE, opt.DOUBLE, "return x >= y"},
-			{opt.STRING, opt.STRING, "return x >= y"},
-			{opt.BYTES, opt.BYTES, "return bytes.Compare(x, y) >= 0"},
-			{opt.DATE, opt.DATE, "return x.After(y) || x.Equal(y)"},
-			{opt.TIMESTAMP, opt.TIMESTAMP, "return x.After(y) || x.Equal(y)"},
-			{opt.ENUM, opt.ENUM, "return x >= y"},
-			{opt.NUMERIC, opt.NUMERIC, "return x.Cmp(y) >= 0"}},
+			{meta.INT64, meta.INT64, "return x >= y"},
+			{meta.BOOL, meta.BOOL, "return x || !y"},
+			{meta.DOUBLE, meta.DOUBLE, "return x >= y"},
+			{meta.STRING, meta.STRING, "return x >= y"},
+			{meta.BYTES, meta.BYTES, "return bytes.Compare(x, y) >= 0"},
+			{meta.DATE, meta.DATE, "return x.After(y) || x.Equal(y)"},
+			{meta.TIMESTAMP, meta.TIMESTAMP, "return x.After(y) || x.Equal(y)"},
+			{meta.ENUM, meta.ENUM, "return x >= y"},
+			{meta.NUMERIC, meta.NUMERIC, "return x.Cmp(y) >= 0"}},
 
 		opt.FN_GREATER: {
-			{opt.INT64, opt.INT64, "return x > y"},
-			{opt.BOOL, opt.BOOL, "return x && !y"},
-			{opt.DOUBLE, opt.DOUBLE, "return x > y"},
-			{opt.STRING, opt.STRING, "return x > y"},
-			{opt.BYTES, opt.BYTES, "return bytes.Compare(x, y) > 0"},
-			{opt.DATE, opt.DATE, "return x.After(y)"},
-			{opt.TIMESTAMP, opt.TIMESTAMP, "return x.After(y)"},
-			{opt.ENUM, opt.ENUM, "return x > y"},
-			{opt.NUMERIC, opt.NUMERIC, "return x.Cmp(y) > 0"}},
+			{meta.INT64, meta.INT64, "return x > y"},
+			{meta.BOOL, meta.BOOL, "return x && !y"},
+			{meta.DOUBLE, meta.DOUBLE, "return x > y"},
+			{meta.STRING, meta.STRING, "return x > y"},
+			{meta.BYTES, meta.BYTES, "return bytes.Compare(x, y) > 0"},
+			{meta.DATE, meta.DATE, "return x.After(y)"},
+			{meta.TIMESTAMP, meta.TIMESTAMP, "return x.After(y)"},
+			{meta.ENUM, meta.ENUM, "return x > y"},
+			{meta.NUMERIC, meta.NUMERIC, "return x.Cmp(y) > 0"}},
 
 		opt.FN_POW: {
-			{opt.DOUBLE, opt.DOUBLE, "return math.Pow(x, y)"},
-			{opt.NUMERIC, opt.NUMERIC, "z, err := numericPow(x, y); if err != nil { panic(err) }; return z"}},
+			{meta.DOUBLE, meta.DOUBLE, "return math.Pow(x, y)"},
+			{meta.NUMERIC, meta.NUMERIC, "z, err := numericPow(x, y); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_LOG: {
-			{opt.DOUBLE, opt.DOUBLE, "return logb(x, y)"}},
+			{meta.DOUBLE, meta.DOUBLE, "return logb(x, y)"}},
 
 		opt.FN_DIV: {
-			{opt.INT64, opt.INT64, "return x / y"},
-			{opt.NUMERIC, opt.NUMERIC, "z, err := numericIntDiv(x, y); if err != nil { panic(err) }; return z"}},
+			{meta.INT64, meta.INT64, "return x / y"},
+			{meta.NUMERIC, meta.NUMERIC, "z, err := numericIntDiv(x, y); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_MOD: {
-			{opt.INT64, opt.INT64, "return x % y"},
-			{opt.NUMERIC, opt.NUMERIC, "z, err := numericMod(x, y); if err != nil { panic(err) }; return z"}},
+			{meta.INT64, meta.INT64, "return x % y"},
+			{meta.NUMERIC, meta.NUMERIC, "z, err := numericMod(x, y); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_ATAN2: {
-			{opt.DOUBLE, opt.DOUBLE, "return math.Atan2(x, y)"}},
+			{meta.DOUBLE, meta.DOUBLE, "return math.Atan2(x, y)"}},
 
 		opt.FN_BITWISE_LEFT_SHIFT: {
-			{opt.INT64, opt.INT64, "return x << y"}},
+			{meta.INT64, meta.INT64, "return x << y"}},
 
 		opt.FN_BITWISE_RIGHT_SHIFT: {
-			{opt.INT64, opt.INT64, "return x >> y"}},
+			{meta.INT64, meta.INT64, "return x >> y"}},
 
 		opt.FN_LIKE: {
-			{opt.STRING, opt.STRING, "return like(x, y)"}},
+			{meta.STRING, meta.STRING, "return like(x, y)"}},
 
 		opt.FN_EXTRACT: {
-			{opt.DATE, opt.ENUM, "return extractTimestampPart(x, y)"},
-			{opt.TIMESTAMP, opt.ENUM, "return extractTimestampPart(x, y)"}},
+			{meta.DATE, meta.ENUM, "return extractTimestampPart(x, y)"},
+			{meta.TIMESTAMP, meta.ENUM, "return extractTimestampPart(x, y)"}},
 
 		opt.FN_DATE_TRUNC: {
-			{opt.DATE, opt.ENUM, "return timestampTrunc(x, y)"}},
+			{meta.DATE, meta.ENUM, "return timestampTrunc(x, y)"}},
 
 		opt.FN_TIMESTAMP_TRUNC: {
-			{opt.TIMESTAMP, opt.ENUM, "return timestampTrunc(x, y)"}},
+			{meta.TIMESTAMP, meta.ENUM, "return timestampTrunc(x, y)"}},
 
 		opt.FN_TIMESTAMP: {
-			{opt.STRING, opt.STRING, "zone, err := time.LoadLocation(y); if err != nil { panic(err) }; t, err := parseTimestamp([]rune(x), zone); if err != nil { panic(err) }; return t"}},
+			{meta.STRING, meta.STRING, "zone, err := time.LoadLocation(y); if err != nil { panic(err) }; t, err := parseTimestamp([]rune(x), zone); if err != nil { panic(err) }; return t"}},
 
 		opt.FN_STRPOS: {
-			{opt.STRING, opt.STRING, "return int64(strings.Index(x, y)) + 1"}},
+			{meta.STRING, meta.STRING, "return int64(strings.Index(x, y)) + 1"}},
 
 		opt.FN_STARTS_WITH: {
-			{opt.STRING, opt.STRING, "return strings.HasPrefix(x, y)"}},
+			{meta.STRING, meta.STRING, "return strings.HasPrefix(x, y)"}},
 
 		opt.FN_ENDS_WITH: {
-			{opt.STRING, opt.STRING, "return strings.HasSuffix(x, y)"}},
+			{meta.STRING, meta.STRING, "return strings.HasSuffix(x, y)"}},
 
 		opt.FN_SUBSTR: {
-			{opt.STRING, opt.INT64, "return substr2(x, y)"}},
+			{meta.STRING, meta.INT64, "return substr2(x, y)"}},
 
 		opt.FN_TRIM: {
-			{opt.STRING, opt.STRING, "return strings.Trim(x, y)"}},
+			{meta.STRING, meta.STRING, "return strings.Trim(x, y)"}},
 
 		opt.FN_LTRIM: {
-			{opt.STRING, opt.STRING, "return strings.TrimLeft(x, y)"}},
+			{meta.STRING, meta.STRING, "return strings.TrimLeft(x, y)"}},
 
 		opt.FN_RTRIM: {
-			{opt.STRING, opt.STRING, "return strings.TrimRight(x, y)"}},
+			{meta.STRING, meta.STRING, "return strings.TrimRight(x, y)"}},
 
 		opt.FN_REGEXP_EXTRACT: {
-			{opt.STRING, opt.STRING, "match, isNull := regexpExtract(x, y); if isNull { return nil }; return match"}},
+			{meta.STRING, meta.STRING, "match, isNull := regexpExtract(x, y); if isNull { return nil }; return match"}},
 
 		opt.FN_REGEXP_EXTRACT_ALL: {
-			{opt.STRING, opt.STRING, "return regexpExtractAll(x, y)"}},
+			{meta.STRING, meta.STRING, "return regexpExtractAll(x, y)"}},
 
 		opt.FN_SPLIT: {
-			{opt.STRING, opt.STRING, "return strings.Split(x, y)"}},
+			{meta.STRING, meta.STRING, "return strings.Split(x, y)"}},
 
 		opt.FN_REGEXP_CONTAINS: {
-			{opt.STRING, opt.STRING, "return regexp.MustCompile(y).MatchString(x)"}},
+			{meta.STRING, meta.STRING, "return regexp.MustCompile(y).MatchString(x)"}},
 
 		opt.FN_LPAD: {
-			{opt.STRING, opt.INT64, "return leftPad(x, y, \" \")"}},
+			{meta.STRING, meta.INT64, "return leftPad(x, y, \" \")"}},
 
 		opt.FN_RPAD: {
-			{opt.STRING, opt.INT64, "return rightPad(x, y, \" \")"}},
+			{meta.STRING, meta.INT64, "return rightPad(x, y, \" \")"}},
 
 		opt.FN_REPEAT: {
-			{opt.STRING, opt.INT64, "return strings.Repeat(x, int(y))"}},
+			{meta.STRING, meta.INT64, "return strings.Repeat(x, int(y))"}},
 
 		opt.FN_ROUND: {
-			{opt.DOUBLE, opt.INT64, "return math.Round(x * math.Pow10(int(y))) / math.Pow10(int(y))"},
-			{opt.NUMERIC, opt.INT64, "z, err := numericRound(x, y, true); if err != nil { panic(err) }; return z"}},
+			{meta.DOUBLE, meta.INT64, "return math.Round(x * math.Pow10(int(y))) / math.Pow10(int(y))"},
+			{meta.NUMERIC, meta.INT64, "z, err := numericRound(x, y, true); if err != nil { panic(err) }; return z"}},
 
 		opt.FN_TRUNC: {
-			{opt.DOUBLE, opt.INT64, "return math.Trunc(x * math.Pow10(int(y))) / math.Pow10(int(y))"},
-			{opt.NUMERIC, opt.INT64, "z, err := numericRound(x, y, false); if err != nil { panic(err) }; return z"}},
+			{meta.DOUBLE, meta.INT64, "return math.Trunc(x * math.Pow10(int(y))) / math.Pow10(int(y))"},
+			{meta.NUMERIC, meta.INT64, "z, err := numericRound(x, y, false); if err != nil { panic(err) }; return z"}},
 	},
 	Function2Null: map[opt.Function][]function2{
 		opt.FN_IFNULL: {
-			{opt.INT64, opt.INT64, "if x != nil { return x } else { return y }"},
-			{opt.BOOL, opt.BOOL, "if x != nil { return x } else { return y }"},
-			{opt.DOUBLE, opt.DOUBLE, "if x != nil { return x } else { return y }"},
-			{opt.STRING, opt.STRING, "if x != nil { return x } else { return y }"},
-			{opt.BYTES, opt.BYTES, "if x != nil { return x } else { return y }"},
-			{opt.DATE, opt.DATE, "if x != nil { return x } else { return y }"},
-			{opt.TIMESTAMP, opt.TIMESTAMP, "if x != nil { return x } else { return y }"},
-			{opt.ENUM, opt.ENUM, "if x != nil { return x } else { return y }"},
-			{opt.ARRAY, opt.ARRAY, "if x != nil { return x } else { return y }"},
-			{opt.STRUCT, opt.STRUCT, "if x != nil { return x } else { return y }"},
-			{opt.PROTO, opt.PROTO, "if x != nil { return x } else { return y }"},
-			{opt.NUMERIC, opt.NUMERIC, "if x != nil { return x } else { return y }"}},
+			{meta.INT64, meta.INT64, "if x != nil { return x } else { return y }"},
+			{meta.BOOL, meta.BOOL, "if x != nil { return x } else { return y }"},
+			{meta.DOUBLE, meta.DOUBLE, "if x != nil { return x } else { return y }"},
+			{meta.STRING, meta.STRING, "if x != nil { return x } else { return y }"},
+			{meta.BYTES, meta.BYTES, "if x != nil { return x } else { return y }"},
+			{meta.DATE, meta.DATE, "if x != nil { return x } else { return y }"},
+			{meta.TIMESTAMP, meta.TIMESTAMP, "if x != nil { return x } else { return y }"},
+			{meta.ENUM, meta.ENUM, "if x != nil { return x } else { return y }"},
+			{meta.ARRAY, meta.ARRAY, "if x != nil { return x } else { return y }"},
+			{meta.STRUCT, meta.STRUCT, "if x != nil { return x } else { return y }"},
+			{meta.PROTO, meta.PROTO, "if x != nil { return x } else { return y }"},
+			{meta.NUMERIC, meta.NUMERIC, "if x != nil { return x } else { return y }"}},
 	},
 	Function3: map[opt.Function][]function3{
 		opt.FN_BETWEEN: {
-			{opt.INT64, opt.INT64, opt.INT64, "return y <= x && x <= z"},
-			{opt.BOOL, opt.BOOL, opt.BOOL, "return y == x || x == z"},
-			{opt.DOUBLE, opt.DOUBLE, opt.DOUBLE, "return y <= x && x <= z"},
-			{opt.STRING, opt.STRING, opt.STRING, "return y <= x && x <= z"},
-			{opt.BYTES, opt.BYTES, opt.BYTES, "return bytes.Compare(y, x) <= 0 && bytes.Compare(x, z) <= 0"},
-			{opt.DATE, opt.DATE, opt.DATE, "return (y.Before(x) || y.Equal(x)) && (x.Before(z) || x.Equal(z))"},
-			{opt.TIMESTAMP, opt.TIMESTAMP, opt.TIMESTAMP, "return (y.Before(x) || y.Equal(x)) && (x.Before(z) || x.Equal(z))"},
-			{opt.ENUM, opt.ENUM, opt.ENUM, "return y <= x && x <= z"},
-			{opt.NUMERIC, opt.NUMERIC, opt.NUMERIC, "return y.Cmp(x) <= 0 && x.Cmp(z) <= 0"}},
+			{meta.INT64, meta.INT64, meta.INT64, "return y <= x && x <= z"},
+			{meta.BOOL, meta.BOOL, meta.BOOL, "return y == x || x == z"},
+			{meta.DOUBLE, meta.DOUBLE, meta.DOUBLE, "return y <= x && x <= z"},
+			{meta.STRING, meta.STRING, meta.STRING, "return y <= x && x <= z"},
+			{meta.BYTES, meta.BYTES, meta.BYTES, "return bytes.Compare(y, x) <= 0 && bytes.Compare(x, z) <= 0"},
+			{meta.DATE, meta.DATE, meta.DATE, "return (y.Before(x) || y.Equal(x)) && (x.Before(z) || x.Equal(z))"},
+			{meta.TIMESTAMP, meta.TIMESTAMP, meta.TIMESTAMP, "return (y.Before(x) || y.Equal(x)) && (x.Before(z) || x.Equal(z))"},
+			{meta.ENUM, meta.ENUM, meta.ENUM, "return y <= x && x <= z"},
+			{meta.NUMERIC, meta.NUMERIC, meta.NUMERIC, "return y.Cmp(x) <= 0 && x.Cmp(z) <= 0"}},
 
 		opt.FN_DATE_ADD: {
-			{opt.DATE, opt.INT64, opt.ENUM, "return timestampAdd(x, y, z)"}},
+			{meta.DATE, meta.INT64, meta.ENUM, "return timestampAdd(x, y, z)"}},
 
 		opt.FN_TIMESTAMP_ADD: {
-			{opt.TIMESTAMP, opt.INT64, opt.ENUM, "return timestampAdd(x, y, z)"}},
+			{meta.TIMESTAMP, meta.INT64, meta.ENUM, "return timestampAdd(x, y, z)"}},
 
 		opt.FN_DATE_SUB: {
-			{opt.DATE, opt.INT64, opt.ENUM, "return timestampAdd(x, -y, z)"}},
+			{meta.DATE, meta.INT64, meta.ENUM, "return timestampAdd(x, -y, z)"}},
 
 		opt.FN_TIMESTAMP_SUB: {
-			{opt.TIMESTAMP, opt.INT64, opt.ENUM, "return timestampAdd(x, -y, z)"}},
+			{meta.TIMESTAMP, meta.INT64, meta.ENUM, "return timestampAdd(x, -y, z)"}},
 
 		opt.FN_DATE_DIFF: {
-			{opt.DATE, opt.DATE, opt.ENUM, "return timestampDiff(x, y, z)"}},
+			{meta.DATE, meta.DATE, meta.ENUM, "return timestampDiff(x, y, z)"}},
 
 		opt.FN_TIMESTAMP_DIFF: {
-			{opt.TIMESTAMP, opt.TIMESTAMP, opt.ENUM, "return timestampDiff(x, y, z)"}},
+			{meta.TIMESTAMP, meta.TIMESTAMP, meta.ENUM, "return timestampDiff(x, y, z)"}},
 
 		opt.FN_DATE: {
-			{opt.INT64, opt.INT64, opt.INT64, "return time.Date(int(x), time.Month(y), int(z), 0, 0, 0, 0, time.UTC)"}},
+			{meta.INT64, meta.INT64, meta.INT64, "return time.Date(int(x), time.Month(y), int(z), 0, 0, 0, 0, time.UTC)"}},
 
 		opt.FN_SUBSTR: {
-			{opt.STRING, opt.INT64, opt.INT64, "return substr3(x, y, z)"}},
+			{meta.STRING, meta.INT64, meta.INT64, "return substr3(x, y, z)"}},
 
 		opt.FN_REPLACE: {
-			{opt.STRING, opt.STRING, opt.STRING, "return strings.Replace(x, y, z, -1)"}},
+			{meta.STRING, meta.STRING, meta.STRING, "return strings.Replace(x, y, z, -1)"}},
 
 		opt.FN_REGEXP_REPLACE: {
-			{opt.STRING, opt.STRING, opt.STRING, "return regexpReplace(x, y, z)"}},
+			{meta.STRING, meta.STRING, meta.STRING, "return regexpReplace(x, y, z)"}},
 
 		opt.FN_LPAD: {
-			{opt.STRING, opt.INT64, opt.STRING, "return leftPad(x, y, z)"}},
+			{meta.STRING, meta.INT64, meta.STRING, "return leftPad(x, y, z)"}},
 
 		opt.FN_RPAD: {
-			{opt.STRING, opt.INT64, opt.STRING, "return rightPad(x, y, z)"}},
+			{meta.STRING, meta.INT64, meta.STRING, "return rightPad(x, y, z)"}},
 
 		opt.FN_IF: {
-			{opt.BOOL, opt.INT64, opt.INT64, "if x { return y } else { return z }"},
-			{opt.BOOL, opt.BOOL, opt.BOOL, "if x { return y } else { return z }"},
-			{opt.BOOL, opt.DOUBLE, opt.DOUBLE, "if x { return y } else { return z }"},
-			{opt.BOOL, opt.STRING, opt.STRING, "if x { return y } else { return z }"},
-			{opt.BOOL, opt.BYTES, opt.BYTES, "if x { return y } else { return z }"},
-			{opt.BOOL, opt.DATE, opt.DATE, "if x { return y } else { return z }"},
-			{opt.BOOL, opt.TIMESTAMP, opt.TIMESTAMP, "if x { return y } else { return z }"},
-			{opt.BOOL, opt.ENUM, opt.ENUM, "if x { return y } else { return z }"},
-			{opt.BOOL, opt.ARRAY, opt.ARRAY, "if x { return y } else { return z }"},
-			{opt.BOOL, opt.STRUCT, opt.STRUCT, "if x { return y } else { return z }"},
-			{opt.BOOL, opt.PROTO, opt.PROTO, "if x { return y } else { return z }"},
-			{opt.BOOL, opt.NUMERIC, opt.NUMERIC, "if x { return y } else { return z }"}},
+			{meta.BOOL, meta.INT64, meta.INT64, "if x { return y } else { return z }"},
+			{meta.BOOL, meta.BOOL, meta.BOOL, "if x { return y } else { return z }"},
+			{meta.BOOL, meta.DOUBLE, meta.DOUBLE, "if x { return y } else { return z }"},
+			{meta.BOOL, meta.STRING, meta.STRING, "if x { return y } else { return z }"},
+			{meta.BOOL, meta.BYTES, meta.BYTES, "if x { return y } else { return z }"},
+			{meta.BOOL, meta.DATE, meta.DATE, "if x { return y } else { return z }"},
+			{meta.BOOL, meta.TIMESTAMP, meta.TIMESTAMP, "if x { return y } else { return z }"},
+			{meta.BOOL, meta.ENUM, meta.ENUM, "if x { return y } else { return z }"},
+			{meta.BOOL, meta.ARRAY, meta.ARRAY, "if x { return y } else { return z }"},
+			{meta.BOOL, meta.STRUCT, meta.STRUCT, "if x { return y } else { return z }"},
+			{meta.BOOL, meta.PROTO, meta.PROTO, "if x { return y } else { return z }"},
+			{meta.BOOL, meta.NUMERIC, meta.NUMERIC, "if x { return y } else { return z }"}},
 	},
 	FunctionN: map[opt.Function][]functionN{
 		opt.FN_IN: {
-			{opt.INT64, "for i := 1; i < len(args); i++ { if args[0] == args[i] { return true } }; return false"},
-			{opt.BOOL, "for i := 1; i < len(args); i++ { if args[0] == args[i] { return true } }; return false"},
-			{opt.DOUBLE, "for i := 1; i < len(args); i++ { if args[0] == args[i] { return true } }; return false"},
-			{opt.STRING, "for i := 1; i < len(args); i++ { if args[0] == args[i] { return true } }; return false"},
-			{opt.BYTES, "for i := 1; i < len(args); i++ { if bytes.Equal(args[0], args[i]) { return true } }; return false"},
-			{opt.DATE, "for i := 1; i < len(args); i++ { if args[0].Equal(args[i]) { return true } }; return false"},
-			{opt.TIMESTAMP, "for i := 1; i < len(args); i++ { if args[0].Equal(args[i]) { return true } }; return false"},
-			{opt.ENUM, "for i := 1; i < len(args); i++ { if args[0] == args[i] { return true } }; return false"},
-			{opt.NUMERIC, "for i := 1; i < len(args); i++ { if args[0].Cmp(args[i]) == 0 { return true } }; return false"}},
+			{meta.INT64, "for i := 1; i < len(args); i++ { if args[0] == args[i] { return true } }; return false"},
+			{meta.BOOL, "for i := 1; i < len(args); i++ { if args[0] == args[i] { return true } }; return false"},
+			{meta.DOUBLE, "for i := 1; i < len(args); i++ { if args[0] == args[i] { return true } }; return false"},
+			{meta.STRING, "for i := 1; i < len(args); i++ { if args[0] == args[i] { return true } }; return false"},
+			{meta.BYTES, "for i := 1; i < len(args); i++ { if bytes.Equal(args[0], args[i]) { return true } }; return false"},
+			{meta.DATE, "for i := 1; i < len(args); i++ { if args[0].Equal(args[i]) { return true } }; return false"},
+			{meta.TIMESTAMP, "for i := 1; i < len(args); i++ { if args[0].Equal(args[i]) { return true } }; return false"},
+			{meta.ENUM, "for i := 1; i < len(args); i++ { if args[0] == args[i] { return true } }; return false"},
+			{meta.NUMERIC, "for i := 1; i < len(args); i++ { if args[0].Cmp(args[i]) == 0 { return true } }; return false"}},
 
 		opt.FN_AND: {
-			{opt.BOOL, "for _, x := range args { if !x { return false } }; return true"}},
+			{meta.BOOL, "for _, x := range args { if !x { return false } }; return true"}},
 
 		opt.FN_OR: {
-			{opt.BOOL, "for _, x := range args { if x { return true } }; return false"}},
+			{meta.BOOL, "for _, x := range args { if x { return true } }; return false"}},
 
 		opt.FN_CONCAT: {
-			{opt.STRING, "var s strings.Builder; for _, x := range args { s.WriteString(x) }; return s.String()"}},
+			{meta.STRING, "var s strings.Builder; for _, x := range args { s.WriteString(x) }; return s.String()"}},
 
 		opt.FN_GREATEST: {
-			{opt.INT64, "greatest := args[0]; for _, x := range args[1:] { if x > greatest { greatest = x } }; return greatest"},
-			{opt.BOOL, "greatest := args[0]; for _, x := range args[1:] { if !greatest { greatest = x } }; return greatest"},
-			{opt.DOUBLE, "greatest := args[0]; for _, x := range args[1:] { if x > greatest { greatest = x } }; return greatest"},
-			{opt.STRING, "greatest := args[0]; for _, x := range args[1:] { if strings.Compare(x, greatest) > 0 { greatest = x } }; return greatest"},
-			{opt.BYTES, "greatest := args[0]; for _, x := range args[1:] { if bytes.Compare(x, greatest) > 0 { greatest = x } }; return greatest"},
-			{opt.DATE, "greatest := args[0]; for _, x := range args[1:] { if x.After(greatest) { greatest = x } }; return greatest"},
-			{opt.TIMESTAMP, "greatest := args[0]; for _, x := range args[1:] { if x.After(greatest) { greatest = x } }; return greatest"},
-			{opt.ENUM, "greatest := args[0]; for _, x := range args[1:] { if x > greatest { greatest = x } }; return greatest"},
-			{opt.NUMERIC, "greatest := args[0]; for _, x := range args[1:] { if x.Cmp(greatest) > 0 { greatest = x } }; return greatest"}},
+			{meta.INT64, "greatest := args[0]; for _, x := range args[1:] { if x > greatest { greatest = x } }; return greatest"},
+			{meta.BOOL, "greatest := args[0]; for _, x := range args[1:] { if !greatest { greatest = x } }; return greatest"},
+			{meta.DOUBLE, "greatest := args[0]; for _, x := range args[1:] { if x > greatest { greatest = x } }; return greatest"},
+			{meta.STRING, "greatest := args[0]; for _, x := range args[1:] { if strings.Compare(x, greatest) > 0 { greatest = x } }; return greatest"},
+			{meta.BYTES, "greatest := args[0]; for _, x := range args[1:] { if bytes.Compare(x, greatest) > 0 { greatest = x } }; return greatest"},
+			{meta.DATE, "greatest := args[0]; for _, x := range args[1:] { if x.After(greatest) { greatest = x } }; return greatest"},
+			{meta.TIMESTAMP, "greatest := args[0]; for _, x := range args[1:] { if x.After(greatest) { greatest = x } }; return greatest"},
+			{meta.ENUM, "greatest := args[0]; for _, x := range args[1:] { if x > greatest { greatest = x } }; return greatest"},
+			{meta.NUMERIC, "greatest := args[0]; for _, x := range args[1:] { if x.Cmp(greatest) > 0 { greatest = x } }; return greatest"}},
 
 		opt.FN_LEAST: {
-			{opt.INT64, "greatest := args[0]; for _, x := range args[1:] { if x < greatest { greatest = x } }; return greatest"},
-			{opt.BOOL, "greatest := args[0]; for _, x := range args[1:] { if greatest { greatest = x } }; return greatest"},
-			{opt.DOUBLE, "greatest := args[0]; for _, x := range args[1:] { if x < greatest { greatest = x } }; return greatest"},
-			{opt.STRING, "greatest := args[0]; for _, x := range args[1:] { if strings.Compare(x, greatest) < 0 { greatest = x } }; return greatest"},
-			{opt.BYTES, "greatest := args[0]; for _, x := range args[1:] { if bytes.Compare(x, greatest) < 0 { greatest = x } }; return greatest"},
-			{opt.DATE, "greatest := args[0]; for _, x := range args[1:] { if x.Before(greatest) { greatest = x } }; return greatest"},
-			{opt.TIMESTAMP, "greatest := args[0]; for _, x := range args[1:] { if x.Before(greatest) { greatest = x } }; return greatest"},
-			{opt.ENUM, "greatest := args[0]; for _, x := range args[1:] { if x < greatest { greatest = x } }; return greatest"},
-			{opt.NUMERIC, "greatest := args[0]; for _, x := range args[1:] { if x.Cmp(greatest) < 0 { greatest = x } }; return greatest"}},
+			{meta.INT64, "greatest := args[0]; for _, x := range args[1:] { if x < greatest { greatest = x } }; return greatest"},
+			{meta.BOOL, "greatest := args[0]; for _, x := range args[1:] { if greatest { greatest = x } }; return greatest"},
+			{meta.DOUBLE, "greatest := args[0]; for _, x := range args[1:] { if x < greatest { greatest = x } }; return greatest"},
+			{meta.STRING, "greatest := args[0]; for _, x := range args[1:] { if strings.Compare(x, greatest) < 0 { greatest = x } }; return greatest"},
+			{meta.BYTES, "greatest := args[0]; for _, x := range args[1:] { if bytes.Compare(x, greatest) < 0 { greatest = x } }; return greatest"},
+			{meta.DATE, "greatest := args[0]; for _, x := range args[1:] { if x.Before(greatest) { greatest = x } }; return greatest"},
+			{meta.TIMESTAMP, "greatest := args[0]; for _, x := range args[1:] { if x.Before(greatest) { greatest = x } }; return greatest"},
+			{meta.ENUM, "greatest := args[0]; for _, x := range args[1:] { if x < greatest { greatest = x } }; return greatest"},
+			{meta.NUMERIC, "greatest := args[0]; for _, x := range args[1:] { if x.Cmp(greatest) < 0 { greatest = x } }; return greatest"}},
 	},
-	EqTypes: map[opt.Type]string{
-		opt.INT64:     "x == y",
-		opt.BOOL:      "x == y",
-		opt.DOUBLE:    "x == y",
-		opt.STRING:    "x == y",
-		opt.BYTES:     "bytes.Compare(x, y) == 0",
-		opt.DATE:      "x == y",
-		opt.TIMESTAMP: "x == y",
-		opt.ENUM:      "x == y",
-		opt.NUMERIC:   "x == y",
+	EqTypes: map[meta.Type]string{
+		meta.INT64:     "x == y",
+		meta.BOOL:      "x == y",
+		meta.DOUBLE:    "x == y",
+		meta.STRING:    "x == y",
+		meta.BYTES:     "bytes.Compare(x, y) == 0",
+		meta.DATE:      "x == y",
+		meta.TIMESTAMP: "x == y",
+		meta.ENUM:      "x == y",
+		meta.NUMERIC:   "x == y",
 	},
 }
 
@@ -584,6 +585,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/opt"
 )
 
@@ -696,7 +698,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			case opt.{{$function}}:
 				switch node.Types[0] {
 				{{range $index, $signature := $signatures -}}
-				case opt.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}(frame)
+				case meta.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}(frame)
 				{{end -}}
 				default: panic(node.Types[0])
 				}
@@ -706,7 +708,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			case opt.{{$function}}:
 				switch node.Types[0] {
 				{{range $index, $signature := $signatures -}}
-				case opt.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}(frame)
+				case meta.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}(frame)
 				{{end -}}
 				default: panic(node.Types[0])
 				}
@@ -719,7 +721,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			case opt.{{$function}}:
 				switch node.Types[0] {
 				{{range $index, $signature := $signatures -}}
-				case opt.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}_{{$signature.Y}}(frame)
+				case meta.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}_{{$signature.Y}}(frame)
 				{{end -}}
 				default: panic(node.Types[0])
 				}
@@ -729,7 +731,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			case opt.{{$function}}:
 				switch node.Types[0] {
 				{{range $index, $signature := $signatures -}}
-				case opt.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}_{{$signature.Y}}(frame)
+				case meta.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}_{{$signature.Y}}(frame)
 				{{end -}}
 				default: panic(node.Types[0])
 				}
@@ -742,7 +744,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			case opt.{{$function}}:
 				switch node.Types[1] {
 				{{range $index, $signature := $signatures -}}
-				case opt.{{$signature.Y}}: return node.{{$function}}_{{$signature.X}}_{{$signature.Y}}_{{$signature.Z}}(frame)
+				case meta.{{$signature.Y}}: return node.{{$function}}_{{$signature.X}}_{{$signature.Y}}_{{$signature.Z}}(frame)
 				{{end -}}
 				default: panic(node.Types[1])
 				}
@@ -755,7 +757,7 @@ func (node Call) Execute(frame Frame) interface{} {
 		case opt.{{$function}}:
 			switch node.Types[0] {
 			{{range $index, $signature := $signatures -}}
-			case opt.{{$signature.Type}}: return node.{{$function}}_{{$signature.Type}}N(frame)
+			case meta.{{$signature.Type}}: return node.{{$function}}_{{$signature.Type}}N(frame)
 			{{end -}}
 			default: panic(node.Types[0])
 			}
@@ -766,7 +768,7 @@ func (node Call) Execute(frame Frame) interface{} {
 		case opt.FN_CASE_WITH_VALUE: 
 			switch node.Types[0] {
 			{{range $type, $eq := $.EqTypes -}}
-			case opt.{{$type}}:
+			case meta.{{$type}}:
 				return node.CASE_WITH_VALUE_{{$type}}(frame)
 			{{end -}}
 			default: 

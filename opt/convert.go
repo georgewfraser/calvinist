@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
@@ -405,7 +406,7 @@ func (conv *converter) convertExpr(e *zetasql.AnyResolvedExprProto, outer *Opera
 }
 
 func (conv *converter) convertLiteral(e *zetasql.ResolvedLiteralProto) ScalarExpr {
-	return Literal{goValue(e.Value.Value), TypeOf(e.Value.Type)}
+	return Literal{goValue(e.Value.Value), meta.TypeOf(e.Value.Type)}
 }
 
 func goValue(e *zetasql.ValueProto) interface{} {
@@ -481,18 +482,18 @@ func (conv *converter) convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBas
 func (conv *converter) convertScalarFunctionCall(e *zetasql.ResolvedFunctionCallProto, outer *OperatorExpr) ScalarExpr {
 	fn := parseBuiltInFn(*e.Parent.Function.Name)
 	args := conv.convertExprList(e.Parent.ArgumentList, outer)
-	types := make([]Type, len(e.Parent.Signature.Argument))
+	types := make([]meta.Type, len(e.Parent.Signature.Argument))
 	for i, t := range e.Parent.Signature.Argument {
-		types[i] = TypeOf(t.Type)
+		types[i] = meta.TypeOf(t.Type)
 	}
-	returns := TypeOf(e.Parent.Signature.ReturnType.Type)
+	returns := meta.TypeOf(e.Parent.Signature.ReturnType.Type)
 	return Call{fn, args, types, returns}
 }
 
 func (conv *converter) convertCast(e *zetasql.ResolvedCastProto, outer *OperatorExpr) ScalarExpr {
 	value := conv.convertExpr(e.Expr, outer)
 	from := value.Type()
-	to := TypeOf(e.Parent.Type)
+	to := meta.TypeOf(e.Parent.Type)
 	return Cast{value, from, to}
 }
 
@@ -515,8 +516,8 @@ func (conv *converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 		in := conv.convertExpr(e.InExpr, outer)
 		sel := Column{singleColumn(e.Subquery)}
 		args := []ScalarExpr{in, sel}
-		types := []Type{BOOL, TypeOf(sel.Column.Type)}
-		equals := Call{FN_EQUAL, args, types, BOOL}
+		types := []meta.Type{meta.BOOL, meta.TypeOf(sel.Column.Type)}
+		equals := Call{FN_EQUAL, args, types, meta.BOOL}
 		predicates := []ScalarExpr{equals}
 		*outer = makeExpr(LogicalJoin{MarkJoinType, predicates, mark}, corr, *outer)
 		return Column{mark}
@@ -704,20 +705,6 @@ func (conv *converter) convertCreateTableBase(q *zetasql.ResolvedCreateTableStmt
 			create.PrimaryKey = append(create.PrimaryKey, int(c))
 		}
 	}
-	for _, key := range q.ForeignKeyList {
-		var fk ForeignKeyConstraint
-		fk.Name = *key.ConstraintName
-		fk.Table = *key.ReferencedTable.FullName
-		for _, c := range key.ReferencingColumnOffsetList {
-			fk.From = append(fk.From, int(c))
-		}
-		for _, c := range key.ReferencedColumnOffsetList {
-			fk.To = append(fk.To, int(c))
-		}
-		// TODO fail if enforced, not going to support that for now
-		fk.Enforced = *key.Enforced
-		create.ForeignKeys = append(create.ForeignKeys, fk)
-	}
 	indexOf := func(target *zetasql.ResolvedColumnProto) int {
 		for i, candidate := range q.ColumnDefinitionList {
 			if *candidate.Column.ColumnId == *target.ColumnId {
@@ -742,15 +729,12 @@ func (conv *converter) convertCreateTableBase(q *zetasql.ResolvedCreateTableStmt
 	return create
 }
 
-func (conv *converter) convertColumnDefinition(c *zetasql.ResolvedColumnDefinitionProto) ColumnDefinition {
-	var column ColumnDefinition
+func (conv *converter) convertColumnDefinition(c *zetasql.ResolvedColumnDefinitionProto) meta.Column {
+	var column meta.Column
 	column.Name = *c.Column.Name
-	column.Type = TypeOf(c.Type)
+	column.Type = meta.TypeOf(c.Type)
 	if c.Annotations != nil {
 		column.NotNull = *c.Annotations.NotNull
-	}
-	if c.GeneratedColumnInfo != nil {
-		column.Default = conv.convertExpr(c.GeneratedColumnInfo.Expression, nil)
 	}
 	return column
 }

@@ -5,6 +5,8 @@ import (
 	"hash"
 	"reflect"
 	"strings"
+
+	"github.com/georgewfraser/calvinist/meta"
 )
 
 type DML interface {
@@ -17,12 +19,10 @@ type (
 		Name []string
 	}
 	CreateTable struct {
-		Name                   []string
-		Columns                []ColumnDefinition
-		PrimaryKey             []int
-		ForeignKeys            []ForeignKeyConstraint
-		PartitionBy, ClusterBy []int
-		ReplaceIfNotExists     bool
+		Name                               []string
+		Columns                            []meta.Column
+		PrimaryKey, PartitionBy, ClusterBy []int
+		ReplaceIfNotExists                 bool
 	}
 	CreateIndex struct {
 		Name    []string
@@ -75,28 +75,6 @@ func (op CreateTable) String() string {
 			s.WriteString(fmt.Sprintf(" %d", c))
 		}
 		s.WriteString(")")
-	}
-	if op.ForeignKeys != nil {
-		s.WriteString(" (ForeignKey [")
-		for _, fk := range op.ForeignKeys {
-			for i, c := range fk.From {
-				s.WriteString(fmt.Sprintf("%d", c))
-				if i < len(fk.From)-1 {
-					s.WriteRune(' ')
-				}
-			}
-			s.WriteString("] ")
-			s.WriteString(fk.Table)
-			s.WriteString(" [")
-			for i, c := range fk.To {
-				s.WriteString(fmt.Sprintf("%d", c))
-				if i < len(fk.To)-1 {
-					s.WriteRune(' ')
-				}
-			}
-			s.WriteString("])")
-		}
-		s.WriteRune(')')
 	}
 	if op.PartitionBy != nil {
 		s.WriteString(" (PartitionBy")
@@ -189,37 +167,6 @@ type Index struct {
 	Descending bool
 }
 
-type ColumnDefinition struct {
-	Name    string
-	Type    Type
-	NotNull bool
-	Default ScalarExpr
-}
-
-func (c ColumnDefinition) String() string {
-	var s strings.Builder
-	s.WriteString(c.Name)
-	s.WriteRune(' ')
-	s.WriteString(c.Type.String())
-	if c.NotNull {
-		s.WriteString(" NotNull")
-	}
-	if c.Default != nil {
-		s.WriteString(" (Default ")
-		s.WriteString(c.Default.String())
-		s.WriteRune(')')
-	}
-	return s.String()
-}
-
-type ForeignKeyConstraint struct {
-	Name     string
-	From     []int
-	Table    string
-	To       []int
-	Enforced bool
-}
-
 type ObjectType int
 
 const (
@@ -251,7 +198,7 @@ type AlterAction interface {
 
 type (
 	AddColumn struct {
-		Column               ColumnDefinition
+		Column               meta.Column
 		DoNothingIfNotExists bool
 	}
 	DropColumn struct {

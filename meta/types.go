@@ -1,4 +1,4 @@
-package opt
+package meta
 
 import (
 	"math/big"
@@ -119,5 +119,44 @@ func TypeOf(t *zetasql.TypeProto) Type {
 		return NUMERIC
 	default:
 		panic(t.TypeKind)
+	}
+}
+
+func (t Type) ZetaKind() zetasql.TypeKind {
+	switch t {
+	case INT64:
+		return zetasql.TypeKind_TYPE_INT64
+	case BOOL:
+		return zetasql.TypeKind_TYPE_BOOL
+	case DOUBLE:
+		return zetasql.TypeKind_TYPE_DOUBLE
+	case STRING:
+		return zetasql.TypeKind_TYPE_STRING
+	case BYTES:
+		return zetasql.TypeKind_TYPE_BYTES
+	case DATE:
+		return zetasql.TypeKind_TYPE_DATE
+	case TIMESTAMP:
+		return zetasql.TypeKind_TYPE_TIMESTAMP
+	case ENUM:
+		return zetasql.TypeKind_TYPE_ENUM
+	case ARRAY:
+		return zetasql.TypeKind_TYPE_ARRAY
+	case STRUCT:
+		return zetasql.TypeKind_TYPE_STRUCT
+	case PROTO:
+		return zetasql.TypeKind_TYPE_PROTO
+	case NUMERIC:
+		return zetasql.TypeKind_TYPE_NUMERIC
+	default:
+		panic(t)
+	}
+}
+
+func (t Type) ZetaType() *zetasql.TypeProto {
+	kind := t.ZetaKind()
+	return &zetasql.TypeProto{
+		TypeKind: &kind,
+		// TODO arrays and structs needs additional info
 	}
 }

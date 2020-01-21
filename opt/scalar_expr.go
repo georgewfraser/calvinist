@@ -8,12 +8,13 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 type ScalarExpr interface {
 	exprNode()
-	Type() Type
+	Type() meta.Type
 	used() Schema
 	correlated(inputs []Schema) bool
 	hash(hash.Hash32)
@@ -23,7 +24,7 @@ type ScalarExpr interface {
 
 type Literal struct {
 	Value  interface{}
-	AsType Type
+	AsType meta.Type
 }
 
 type Column struct {
@@ -33,13 +34,13 @@ type Column struct {
 type Call struct {
 	Function Function
 	Args     []ScalarExpr
-	Types    []Type
-	Returns  Type
+	Types    []meta.Type
+	Returns  meta.Type
 }
 
 type Cast struct {
 	Value    ScalarExpr
-	From, To Type
+	From, To meta.Type
 }
 
 func (Literal) exprNode() {}
@@ -47,10 +48,10 @@ func (Column) exprNode()  {}
 func (Call) exprNode()    {}
 func (Cast) exprNode()    {}
 
-func (e Literal) Type() Type { return e.AsType }
-func (e Column) Type() Type  { return TypeOf(e.Column.Type) }
-func (e Call) Type() Type    { return e.Returns }
-func (e Cast) Type() Type    { return e.To }
+func (e Literal) Type() meta.Type { return e.AsType }
+func (e Column) Type() meta.Type  { return meta.TypeOf(e.Column.Type) }
+func (e Call) Type() meta.Type    { return e.Returns }
+func (e Cast) Type() meta.Type    { return e.To }
 
 func (e Literal) used() Schema {
 	return emptySchema
@@ -144,7 +145,7 @@ func (e Cast) equal(that ScalarExpr) bool {
 
 func (e Literal) String() string {
 	switch e.AsType {
-	case NUMERIC:
+	case meta.NUMERIC:
 		i := e.Value.(*big.Int)
 		f := new(big.Float).SetInt(i)
 		f.Quo(f, big.NewFloat(1e9))

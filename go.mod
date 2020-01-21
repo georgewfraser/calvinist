@@ -34,6 +34,7 @@ require (
 	go.etcd.io/etcd v3.3.17+incompatible
 	golang.org/x/exp v0.0.0-20190426190305-956cc1757749
 	golang.org/x/time v0.0.0-20191024005414-555d28b269f0 // indirect
+	golang.org/x/tools v0.0.0-20200119215504-eb0d8dd85bcc // indirect
 	google.golang.org/grpc v1.19.0
 	sigs.k8s.io/yaml v1.1.0 // indirect
 )

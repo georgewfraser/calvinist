@@ -35,23 +35,23 @@ func (cost Cost) String() string {
 // computeLowerBoundCost estimates a minimum possible physical cost for mexpr,
 // based on a hypothetical idealized query plan that only has to pay
 // the cost of joins and reading from disk.
-func computeLowerBoundCost(stats meta.Stats, mexpr *multiExpr, g group) Cost {
+func computeLowerBoundCost(cat meta.Catalog, mexpr *multiExpr, g group) Cost {
 	var total Cost
 	// TODO estimate a lower-bound for joins
-	total += fetchingCost(stats, g.props)
+	total += fetchingCost(cat, g.props)
 	return total
 }
 
-func fetchingCost(stats meta.Stats, cost logicalProps) Cost {
+func fetchingCost(cat meta.Catalog, cost logicalProps) Cost {
 	var total Cost
-	tableMaxCuCard := tableMaxCuCards(stats, cost)
+	tableMaxCuCard := tableMaxCuCards(cat, cost)
 	for table := range tableMaxCuCard {
 		total += Cost(tableMaxCuCard[table] * costReadBlock)
 	}
 	return total
 }
 
-func tableMaxCuCards(stats meta.Stats, cost logicalProps) map[string]int64 {
+func tableMaxCuCards(cat meta.Catalog, cost logicalProps) map[string]int64 {
 	max := make(map[string]int64)
 	for _, c := range cost.schema {
 		if cost.columnUniqueCardinality[*c.ColumnId] >= max[*c.TableName] {

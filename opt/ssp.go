@@ -22,8 +22,9 @@ type sspace struct {
 	groups []*group
 	// root is the top of the query we're currently optimizing.
 	root groupID
-	// stats stores what we know about each table.
-	stats meta.Stats
+	// cat stores what we know about each table.
+	// TODO this is really ugly, it makes the zero value of sspace invalid.
+	cat meta.Catalog
 	// withs tracks the groupID of every with-subquery.
 	withs map[string]groupID
 }
@@ -44,7 +45,7 @@ func (ss *sspace) newGroup(expr OperatorExpr) *multiExpr {
 	g.id = groupID(len(ss.groups))
 	g.add(mexpr)
 	g.props = ss.logicalProps(mexpr)
-	g.lowerBound = computeLowerBoundCost(ss.stats, mexpr, g)
+	g.lowerBound = computeLowerBoundCost(ss.cat, mexpr, g)
 	g.upperBound = Cost(math.MaxFloat64)
 	ss.groups = append(ss.groups, &g)
 	mexpr.parent = g.id
@@ -180,10 +181,12 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 			return props
 		}
 		props.schema = makeSchema(op.Table.Parent.ColumnList...)
-		props.cardinality = ss.stats.Cardinality(op.Table.Table)
+		table := ss.cat.TableFromRef(op.Table.Table)
+		props.cardinality = ss.cat.Cardinality(table)
 		props.columnUniqueCardinality = make(map[int64]int64)
 		for _, c := range props.schema {
-			props.columnUniqueCardinality[*c.ColumnId] = ss.stats.ColumnUniqueCardinality(c)
+			_, column := ss.cat.ColumnFromRef(c)
+			props.columnUniqueCardinality[*c.ColumnId] = ss.cat.ColumnUniqueCardinality(table, column)
 		}
 		return props
 	case LogicalFilter:
@@ -366,7 +369,7 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 	case TableFreeScan:
 		return Cost(0)
 	case SeqScan:
-		length := ss.stats.Cardinality(op.Table.Table)
+		length := ss.cat.Cardinality(ss.cat.TableFromRef(op.Table.Table))
 		blocks := max(1, length*tupleSize/blockSize)
 		total := Cost(blocks) * costReadBlock
 		return total

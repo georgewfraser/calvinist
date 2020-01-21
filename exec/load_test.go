@@ -3,11 +3,13 @@ package exec
 import (
 	"context"
 	"io/ioutil"
+	"math/rand"
 	"testing"
+	"time"
 
+	"github.com/georgewfraser/calvinist/store"
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
-	"github.com/golang/protobuf/proto"
 )
 
 func TestLoadDB(t *testing.T) {
@@ -17,6 +19,7 @@ func TestLoadDB(t *testing.T) {
 	}
 	contents := string(file)
 	sql := zclient.MockZetaSql()
+	store := store.Mock()
 	since := int32(0)
 	for since < int32(len(contents)) {
 		// Figure out the boundaries of the next statement
@@ -25,11 +28,17 @@ func TestLoadDB(t *testing.T) {
 			println(err.Error())
 		}
 		// Analyze the next statement
-		analyze, err := analyzeStatement(sql, contents[since:until])
+		stmt, err := analyzeStatement(sql, contents[since:until])
 		if err != nil {
 			println(err.Error())
 		}
-		println(proto.MarshalTextString(analyze))
+		// Optimize and execute
+		optimized := optimizeQuery(store, stmt)
+		interpreter := interpret(optimized)
+		frame := mockFrame{time.Date(2020, 1, 1, 2, 3, 4, 0, time.UTC), rand.New(rand.NewSource(0)), make(map[Slot]interface{})}
+		interpreter.Execute(frame, store, func(frame Frame) {
+			// Nothing to do, we are executing for side-effects on store
+		})
 		// Advance to the next statement
 		since = until
 	}
@@ -47,9 +56,13 @@ func nextStatement(sql zetasql.ZetaSqlLocalServiceClient, contents string, since
 	return until, nil
 }
 
-func analyzeStatement(sql zetasql.ZetaSqlLocalServiceClient, stmt string) (*zetasql.AnalyzeResponse, error) {
+func analyzeStatement(sql zetasql.ZetaSqlLocalServiceClient, stmt string) (*zetasql.AnyResolvedStatementProto, error) {
 	var req zetasql.AnalyzeRequest
 	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: stmt}
 	req.Options = zclient.DefaultAnalyzerOptions()
-	return sql.Analyze(context.Background(), &req)
+	analyze, err := sql.Analyze(context.Background(), &req)
+	if err != nil {
+		return nil, err
+	}
+	return analyze.GetResolvedStatement(), nil
 }

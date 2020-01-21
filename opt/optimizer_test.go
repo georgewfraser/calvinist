@@ -7,13 +7,16 @@ import (
 	"testing"
 
 	"github.com/georgewfraser/calvinist/meta"
+	"github.com/georgewfraser/calvinist/store"
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 func TestOptimize(t *testing.T) {
 	sql := zclient.MockZetaSql()
-	schema, stats := meta.AdventureWorks()
+	store := store.Mock()
+	cat := meta.New(store)
+	meta.AdventureWorks(cat)
 	out, err := os.OpenFile("./optimizer_test.x.toml", os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0666)
 	if err != nil {
 		t.Fatal(err)
@@ -23,15 +26,15 @@ func TestOptimize(t *testing.T) {
 		var req zetasql.AnalyzeRequest
 		req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: tt.Query}
 		req.Options = zclient.DefaultAnalyzerOptions()
-		req.SimpleCatalog = schema
+		req.SimpleCatalog = cat.SimpleCatalog()
 		resp, err := sql.Analyze(context.Background(), &req)
 		if err != nil {
 			panic(err)
 		}
-		var opt Optimizer
+		opt := New(store)
 		opt.rules = optimizationRules
 		expr := Convert(resp.GetResolvedStatement())
-		optimized, _ := opt.Optimize(expr, stats)
+		optimized, _ := opt.Optimize(expr)
 		var s strings.Builder
 		optimized.explain(0, &s)
 		expect := strings.TrimSpace(tt.Expect)

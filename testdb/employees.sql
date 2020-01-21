@@ -22,7 +22,9 @@
 --  Any similarity to existing people is purely coincidental.
 -- 
 
-CREATE TABLE employees (
+CREATE DATABASE test;
+
+CREATE TABLE test.employees (
     emp_no      INT64 NOT NULL,
     birth_date  DATE NOT NULL,
     first_name  STRING NOT NULL,
@@ -32,46 +34,40 @@ CREATE TABLE employees (
     PRIMARY KEY (emp_no)
 );
 
-CREATE TABLE departments (
+CREATE TABLE test.departments (
     dept_no     STRING NOT NULL,
     dept_name   STRING NOT NULL,
     PRIMARY KEY (dept_no),
 );
 
-CREATE TABLE dept_manager (
+CREATE TABLE test.dept_manager (
    emp_no       INT64 NOT NULL,
    dept_no      STRING NOT NULL,
    from_date    DATE NOT NULL,
    to_date      DATE NOT NULL,
-   FOREIGN KEY (emp_no) REFERENCES employees (emp_no) ON DELETE CASCADE,
-   FOREIGN KEY (dept_no) REFERENCES departments (dept_no) ON DELETE CASCADE,
    PRIMARY KEY (emp_no,dept_no)
 ); 
 
-CREATE TABLE dept_emp (
+CREATE TABLE test.dept_emp (
     emp_no      INT64 NOT NULL,
     dept_no     STRING NOT NULL,
     from_date   DATE NOT NULL,
     to_date     DATE NOT NULL,
-    FOREIGN KEY (emp_no) REFERENCES employees   (emp_no) ON DELETE CASCADE,
-    FOREIGN KEY (dept_no) REFERENCES departments (dept_no) ON DELETE CASCADE,
     PRIMARY KEY (emp_no,dept_no)
 );
 
-CREATE TABLE titles (
+CREATE TABLE test.titles (
     emp_no      INT64 NOT NULL,
     title       STRING NOT NULL,
     from_date   DATE NOT NULL,
     to_date     DATE,
-    FOREIGN KEY (emp_no) REFERENCES employees (emp_no) ON DELETE CASCADE,
     PRIMARY KEY (emp_no,title, from_date)
 ); 
 
-CREATE TABLE salaries (
+CREATE TABLE test.salaries (
     emp_no      INT64 NOT NULL,
     salary      INT64 NOT NULL,
     from_date   DATE NOT NULL,
     to_date     DATE NOT NULL,
-    FOREIGN KEY (emp_no) REFERENCES employees (emp_no) ON DELETE CASCADE,
     PRIMARY KEY (emp_no, from_date)
 );

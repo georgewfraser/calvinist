@@ -6,13 +6,15 @@ import (
 	"math/rand"
 	"time"
 
+	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/opt"
+	"github.com/georgewfraser/calvinist/store"
 )
 
 type Callback func(Frame)
 
 type Iterator interface {
-	Execute(Frame, Store, Callback)
+	Execute(Frame, store.Interface, Callback)
 }
 
 type Frame interface {
@@ -22,11 +24,6 @@ type Frame interface {
 	Set(Slot, interface{})
 	IsNull(Slot) bool
 	SetNull(Slot)
-}
-
-type Store interface {
-	Get([]byte) []byte
-	Next([]byte) (key, value []byte)
 }
 
 type (
@@ -40,7 +37,7 @@ type (
 		Parent Iterator
 		Table  int
 		Slots  []Slot
-		Types  []opt.Type
+		Types  []meta.Type
 	}
 
 	IndexScan struct {
@@ -49,7 +46,7 @@ type (
 		Equals Node
 		Table  int
 		Slots  []Slot
-		Types  []opt.Type
+		Types  []meta.Type
 	}
 
 	Filter struct {
@@ -61,7 +58,7 @@ type (
 		Parent  Iterator
 		Compute []Node
 		Slots   []Slot
-		Types   []opt.Type
+		Types   []meta.Type
 	}
 
 	NestedLoop struct {
@@ -152,13 +149,13 @@ type (
 	}
 )
 
-func (it Output) Execute(frame Frame, store Store, then Callback) {
+func (it Output) Execute(frame Frame, store store.Interface, then Callback) {
 	then(frame)
 }
-func (it TableFreeScan) Execute(frame Frame, store Store, then Callback) {
+func (it TableFreeScan) Execute(frame Frame, store store.Interface, then Callback) {
 	it.Parent.Execute(frame, store, then)
 }
-func (it SeqScan) Execute(frame Frame, store Store, then Callback) {
+func (it SeqScan) Execute(frame Frame, store store.Interface, then Callback) {
 	from, until := make([]byte, 4), make([]byte, 4)
 	binary.LittleEndian.PutUint32(from[:], uint32(it.Table))
 	binary.LittleEndian.PutUint32(until[:], uint32(it.Table+1))
@@ -169,7 +166,7 @@ func (it SeqScan) Execute(frame Frame, store Store, then Callback) {
 		it.Parent.Execute(frame, store, then)
 	}
 }
-func (it IndexScan) Execute(frame Frame, store Store, then Callback) {
+func (it IndexScan) Execute(frame Frame, store store.Interface, then Callback) {
 	find := it.Equals.Execute(frame)
 	prefix := encodeKey(it.Index, find)
 	from := prefix
@@ -184,18 +181,18 @@ func (it IndexScan) Execute(frame Frame, store Store, then Callback) {
 		}
 	}
 }
-func (it Filter) Execute(frame Frame, store Store, then Callback) {
+func (it Filter) Execute(frame Frame, store store.Interface, then Callback) {
 	if it.Predicate.Execute(frame).(bool) {
 		it.Parent.Execute(frame, store, then)
 	}
 }
-func (it Project) Execute(frame Frame, store Store, then Callback) {
+func (it Project) Execute(frame Frame, store store.Interface, then Callback) {
 	for i := range it.Compute {
 		frame.Set(it.Slots[i], it.Compute[i].Execute(frame))
 	}
 	it.Parent.Execute(frame, store, then)
 }
-func (it NestedLoop) Execute(frame Frame, store Store, then Callback) {
+func (it NestedLoop) Execute(frame Frame, store store.Interface, then Callback) {
 	// TODO deal with outer join cases
 	it.Right.Execute(frame, store, func(frame Frame) {
 		it.Left.Execute(frame, store, func(frame Frame) {
@@ -206,7 +203,7 @@ func (it NestedLoop) Execute(frame Frame, store Store, then Callback) {
 		})
 	})
 }
-func (it IndexLoop) Execute(frame Frame, store Store, then Callback) {
+func (it IndexLoop) Execute(frame Frame, store store.Interface, then Callback) {
 	// TODO deal with outer join cases
 	it.Right.Execute(frame, store, func(frame Frame) {
 		it.Left.Execute(frame, store, func(frame Frame) {
@@ -217,47 +214,61 @@ func (it IndexLoop) Execute(frame Frame, store Store, then Callback) {
 		})
 	})
 }
-func (it HashJoin) Execute(frame Frame, store Store, then Callback) {
+func (it HashJoin) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
 }
-func (it Aggregate) Execute(frame Frame, store Store, then Callback) {
+func (it Aggregate) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
 }
-func (it Limit) Execute(frame Frame, store Store, then Callback) {
+func (it Limit) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
 }
-func (it Sort) Execute(frame Frame, store Store, then Callback) {
+func (it Sort) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
 }
-func (it SetOperation) Execute(frame Frame, store Store, then Callback) {
+func (it SetOperation) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
 }
-func (it CreateTempTable) Execute(frame Frame, store Store, then Callback) {
+func (it CreateTempTable) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
 }
-func (it GetTempTable) Execute(frame Frame, store Store, then Callback) {
+func (it GetTempTable) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
 }
-func (it Insert) Execute(frame Frame, store Store, then Callback) {
+func (it Insert) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
 }
-func (it Values) Execute(frame Frame, store Store, then Callback) {
+func (it Values) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
 }
-func (it Update) Execute(frame Frame, store Store, then Callback) {
+func (it Update) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
 }
-func (it Delete) Execute(frame Frame, store Store, then Callback) {
+func (it Delete) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
 }
-func (it ExecuteDML) Execute(frame Frame, store Store, then Callback) {
-	panic("TODO")
+func (it ExecuteDML) Execute(frame Frame, store store.Interface, then Callback) {
+	switch dml := it.DML.(type) {
+	case opt.CreateDatabase:
+		meta.New(store).CreateDatabase(dml.Name...)
+	case opt.CreateTable:
+		meta.New(store).CreateTable(dml.Name, dml.Columns, dml.PrimaryKey, dml.PartitionBy, dml.ClusterBy)
+	case opt.CreateIndex:
+		panic("TODO")
+	case opt.AlterTable:
+		panic("TODO")
+	case opt.Drop:
+		panic("TODO")
+	case opt.Rename:
+		panic("TODO")
+	}
+	then(frame)
 }
-func (it CreateTableAs) Execute(frame Frame, store Store, then Callback) {
+func (it CreateTableAs) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
 }
 
-func decodeTuple(value []byte, types []opt.Type, frame Frame, slots []Slot) {
+func decodeTuple(value []byte, types []meta.Type, frame Frame, slots []Slot) {
 	panic("TODO")
 }
 

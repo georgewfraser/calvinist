@@ -1,9 +1,15 @@
 package opt
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/georgewfraser/calvinist/meta"
+	"github.com/georgewfraser/calvinist/store"
+)
 
 func TestBindSimple(t *testing.T) {
 	var ssp sspace
+	ssp.cat = meta.New(store.Mock())
 	expr := makeExpr(LogicalGet{})
 	mexpr := ssp.newGroup(expr)
 	pat := makePattern(LogicalGetType)
@@ -15,6 +21,7 @@ func TestBindSimple(t *testing.T) {
 
 func TestBindNested(t *testing.T) {
 	var ssp sspace
+	ssp.cat = meta.New(store.Mock())
 	expr := makeExpr(LogicalProject{}, makeExpr(LogicalGet{}))
 	mexpr := ssp.newGroup(expr)
 	pat := makePattern(LogicalProjectType, makePattern(LeafType))
@@ -26,6 +33,7 @@ func TestBindNested(t *testing.T) {
 
 func TestBindLeaf(t *testing.T) {
 	var ssp sspace
+	ssp.cat = meta.New(store.Mock())
 	expr := makeExpr(LogicalGet{})
 	mexpr := ssp.newGroup(expr)
 	pat := makePattern(LeafType)

@@ -17,54 +17,21 @@ import (
 	"github.com/BurntSushi/toml"
 	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/opt"
+	"github.com/georgewfraser/calvinist/store"
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-type MockFrame struct {
-	now   time.Time
-	rand  *rand.Rand
-	slots map[Slot]interface{}
-}
-
-func (frame MockFrame) Now() time.Time {
-	return frame.now
-}
-
-func (frame MockFrame) Rand() *rand.Rand {
-	return frame.rand
-}
-
-func (frame MockFrame) Get(i Slot) interface{} {
-	return frame.slots[i]
-}
-func (frame MockFrame) Set(i Slot, v interface{}) {
-	frame.slots[i] = v
-}
-func (frame MockFrame) IsNull(i Slot) bool {
-	return frame.slots[i] == nil
-}
-func (frame MockFrame) SetNull(i Slot) {
-	frame.slots[i] = nil
-}
-
-type MockStore []struct{ key, value []byte }
-
-func (store MockStore) Get([]byte) []byte {
-	panic("TODO")
-}
-func (store MockStore) Next([]byte) (key, value []byte) {
-	panic("TODO")
-}
-
 func TestInterpreter(t *testing.T) {
 	sql := zclient.MockZetaSql()
-	schema, stats := meta.AdventureWorks()
+	store := store.Mock()
+	cat := meta.New(store)
+	meta.AdventureWorks(cat)
 	var actual testFile
 	for _, tt := range parseTestCases("./interpreter_test.toml") {
-		query := analyzeQuery(sql, schema, tt.Query)
-		optimized := optimizeQuery(stats, query)
-		tuple := interpretQuery(query, optimized)
+		query := analyzeQuery(sql, cat, tt.Query)
+		optimized := optimizeQuery(store, query)
+		tuple := interpretQuery(store, optimized, query.GetResolvedQueryStmtNode().OutputColumnList)
 		normalizeExpect(tt.Expect)
 		if !reflect.DeepEqual(tt.Expect, tuple) {
 			t.Log(tt.Query)
@@ -75,11 +42,11 @@ func TestInterpreter(t *testing.T) {
 	writeActual(actual, "./interpreter_test.x.toml")
 }
 
-func analyzeQuery(sql zetasql.ZetaSqlLocalServiceClient, schema *zetasql.SimpleCatalogProto, query string) *zetasql.AnyResolvedStatementProto {
+func analyzeQuery(sql zetasql.ZetaSqlLocalServiceClient, cat meta.Catalog, query string) *zetasql.AnyResolvedStatementProto {
 	var req zetasql.AnalyzeRequest
 	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: query}
 	req.Options = zclient.DefaultAnalyzerOptions()
-	req.SimpleCatalog = schema
+	req.SimpleCatalog = cat.SimpleCatalog()
 	resp, err := sql.Analyze(context.Background(), &req)
 	if err != nil {
 		panic(err)
@@ -87,22 +54,20 @@ func analyzeQuery(sql zetasql.ZetaSqlLocalServiceClient, schema *zetasql.SimpleC
 	return resp.GetResolvedStatement()
 }
 
-func optimizeQuery(stats meta.Stats, query *zetasql.AnyResolvedStatementProto) opt.OperatorExpr {
-	var optimizer opt.Optimizer
+func optimizeQuery(store store.Interface, query *zetasql.AnyResolvedStatementProto) opt.OperatorExpr {
+	optimizer := opt.New(store)
 	expr := opt.Convert(query)
-	optimized, _ := optimizer.Optimize(expr, stats)
+	optimized, _ := optimizer.Optimize(expr)
 	return optimized
 }
 
-func interpretQuery(query *zetasql.AnyResolvedStatementProto, optimized opt.OperatorExpr) []interface{} {
-	columns := query.Node.(*zetasql.AnyResolvedStatementProto_ResolvedQueryStmtNode).ResolvedQueryStmtNode.OutputColumnList
+func interpretQuery(store store.Interface, optimized opt.OperatorExpr, output []*zetasql.ResolvedOutputColumnProto) []interface{} {
 	interpreter := interpret(optimized)
-	frame := MockFrame{time.Date(2020, 1, 1, 2, 3, 4, 0, time.UTC), rand.New(rand.NewSource(0)), make(map[Slot]interface{})}
-	store := make(MockStore, 0)
+	frame := mockFrame{time.Date(2020, 1, 1, 2, 3, 4, 0, time.UTC), rand.New(rand.NewSource(0)), make(map[Slot]interface{})}
 	var tuple []interface{}
 	interpreter.Execute(frame, store, func(frame Frame) {
-		tuple = make([]interface{}, len(columns))
-		for i, c := range columns {
+		tuple = make([]interface{}, len(output))
+		for i, c := range output {
 			slot := Slot(*c.Column.ColumnId)
 			tuple[i] = frame.Get(slot)
 		}
