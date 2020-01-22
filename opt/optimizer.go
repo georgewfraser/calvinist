@@ -5,21 +5,26 @@ import (
 	"strings"
 
 	"github.com/georgewfraser/calvinist/meta"
-	"github.com/georgewfraser/calvinist/store"
 )
 
 var verbose = false
 var verboseTables = false
 var prune = true
 
-type Optimizer struct {
+func Optimize(expr OperatorExpr, cat meta.Catalog) (OperatorExpr, Cost) {
+	var opt optimizer
+	opt.ss.cat = cat
+	return opt.optimize(expr)
+}
+
+type optimizer struct {
 	ss    sspace
 	rules []rule
 }
 
-// Optimize explores the search space by applying transformation rules,
+// optimize explores the search space by applying transformation rules,
 // until we've comprehensively explored the space or we've reached maxSteps.
-func (opt *Optimizer) Optimize(expr OperatorExpr) (OperatorExpr, Cost) {
+func (opt *optimizer) optimize(expr OperatorExpr) (OperatorExpr, Cost) {
 	if len(opt.rules) == 0 {
 		opt.rules = optimizationRules
 	}
@@ -40,7 +45,7 @@ func (opt *Optimizer) Optimize(expr OperatorExpr) (OperatorExpr, Cost) {
 	return opt.ss.winner(opt.ss.root)
 }
 
-func (opt *Optimizer) bottomUpRewrite(expr OperatorExpr) OperatorExpr {
+func (opt *optimizer) bottomUpRewrite(expr OperatorExpr) OperatorExpr {
 	var rewrite rewrite
 	rewrite.ss.cat = opt.ss.cat
 	rewrite.rules = bottomUpRules
@@ -48,16 +53,10 @@ func (opt *Optimizer) bottomUpRewrite(expr OperatorExpr) OperatorExpr {
 	return rewrite.bottomUpRewrite(mexpr)
 }
 
-func (opt *Optimizer) topDownRewrite(expr OperatorExpr) OperatorExpr {
+func (opt *optimizer) topDownRewrite(expr OperatorExpr) OperatorExpr {
 	var rewrite rewrite
 	rewrite.ss.cat = opt.ss.cat
 	rewrite.rules = topDownRules
 	mexpr := rewrite.ss.newGroup(expr)
 	return rewrite.topDownRewrite(mexpr)
-}
-
-func New(store store.Interface) Optimizer {
-	var opt Optimizer
-	opt.ss.cat = meta.New(store)
-	return opt
 }

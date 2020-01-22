@@ -1,7 +1,6 @@
 package zclient_test
 
 import (
-	"context"
 	"testing"
 
 	"github.com/georgewfraser/calvinist/zclient"
@@ -9,43 +8,101 @@ import (
 	"github.com/golang/protobuf/proto"
 )
 
-func TestFormatSqlRequest(t *testing.T) {
-	sql := zclient.MockZetaSql()
-	var req zetasql.FormatSqlRequest
-	query := "select * from customer, store where customer.customer_id = 1 and store.store_id = 1"
-	req.Sql = &query
-	resp, err := sql.FormatSql(context.Background(), &req)
+func TestSplit(t *testing.T) {
+	stmts, err := zclient.Split("select 1; select 2")
 	if err != nil {
-		panic(err)
+		t.Error(err)
 	}
-	println(*resp.Sql)
+	if len(stmts) != 2 {
+		t.Error(stmts)
+	}
+}
+
+func TestNonDefaultFunction(t *testing.T) {
+	_, err := zclient.Analyze(`select -numeric '1.0'`, zclient.EmptyCatalog())
+	if err != nil {
+		t.Error(err)
+	}
 }
 
 func TestAnalyze(t *testing.T) {
-	sql := zclient.MockZetaSql()
-	var req zetasql.AnalyzeRequest
-	query := `select first_name like 'A%', count(*) from person group by 1`
-	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: query}
-	req.SimpleCatalog = AdventureWorks()
-	req.Options = zclient.DefaultAnalyzerOptions()
-	ctx := context.Background()
-	resp, err := sql.Analyze(ctx, &req)
+	resp, err := zclient.Analyze(`select first_name like 'A%', count(*) from person group by 1`, AdventureWorks())
 	if err != nil {
-		panic(err)
+		t.Error(err)
 	}
 	println(proto.MarshalTextString(resp))
 }
 
-func TestEvaluate(t *testing.T) {
-	sql := zclient.MockZetaSql()
-	var req zetasql.EvaluateRequest
-	query := "1 + 1"
-	req.Sql = &query
-	resp, err := sql.Evaluate(context.Background(), &req)
-	if err != nil {
-		panic(err)
+func TestIdAssignment(t *testing.T) {
+	fooId, barId := int64(100), int64(200)
+	foo, bar, id := "foo", "bar", "id"
+	cat := &zetasql.SimpleCatalogProto{
+		Table: []*zetasql.SimpleTableProto{
+			&zetasql.SimpleTableProto{
+				Name:            &foo,
+				SerializationId: &fooId,
+				Column: []*zetasql.SimpleColumnProto{
+					&zetasql.SimpleColumnProto{
+						Name: &id,
+						Type: &zetasql.TypeProto{TypeKind: zetasql.TypeKind_TYPE_INT64.Enum()},
+					},
+				},
+			},
+			&zetasql.SimpleTableProto{
+				Name:            &bar,
+				SerializationId: &barId,
+				Column: []*zetasql.SimpleColumnProto{
+					&zetasql.SimpleColumnProto{
+						Name: &id,
+						Type: &zetasql.TypeProto{TypeKind: zetasql.TypeKind_TYPE_INT64.Enum()},
+					},
+				},
+			},
+		},
 	}
-	println(resp.String())
+	// ZetaSQL seems to assign columns ids that are unique *within* the current query
+	stmt, err := zclient.Analyze(`select foo1.id, foo2.id, bar.id from foo foo1, foo foo2, bar`, cat)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	columns := stmt.GetResolvedQueryStmtNode().OutputColumnList
+	one, two, three := columns[0].GetColumn().GetColumnId(), columns[1].GetColumn().GetColumnId(), columns[2].GetColumn().GetColumnId()
+	if one != 1 {
+		t.Error(one)
+	}
+	if two != 2 {
+		t.Error(two)
+	}
+	if three != 3 {
+		t.Error(three)
+	}
+	// Table ids are *not* unique within the query
+	join1 := stmt.GetResolvedQueryStmtNode().GetQuery().GetResolvedProjectScanNode().GetInputScan().GetResolvedJoinScanNode()
+	join2 := join1.GetLeftScan().GetResolvedJoinScanNode()
+	foo1 := join2.GetLeftScan().GetResolvedTableScanNode().GetTable().GetSerializationId()
+	foo2 := join2.GetRightScan().GetResolvedTableScanNode().GetTable().GetSerializationId()
+	bar1 := join1.GetRightScan().GetResolvedTableScanNode().GetTable().GetSerializationId()
+	if foo1 != 100 {
+		t.Error(foo1)
+	}
+	if foo2 != 100 {
+		t.Error(foo1)
+	}
+	if bar1 != 200 {
+		t.Error(foo1)
+	}
+	// In a new query, the counter resets, so bar is now 1 instead of 3
+	stmt, err = zclient.Analyze(`select id from bar`, cat)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	columns = stmt.GetResolvedQueryStmtNode().OutputColumnList
+	one = columns[0].GetColumn().GetColumnId()
+	if one != 1 {
+		t.Error(one)
+	}
 }
 
 func AdventureWorks() *zetasql.SimpleCatalogProto {
@@ -62,20 +119,9 @@ func AdventureWorks() *zetasql.SimpleCatalogProto {
 	person := table("person", personID, firstName, lastName, modifiedDate)
 	store := table("store", storeID, name, modifiedDate)
 
-	schema := catalog("example", customer, person, store)
+	schema := zclient.DefaultCatalog("aw", customer, person, store)
 
 	return schema
-}
-
-func catalog(name string, tables ...*zetasql.SimpleTableProto) *zetasql.SimpleCatalogProto {
-	return &zetasql.SimpleCatalogProto{
-		Name:  &name,
-		Table: tables,
-		BuiltinFunctionOptions: &zetasql.ZetaSQLBuiltinFunctionOptionsProto{
-			LanguageOptions:    zclient.DefaultAnalyzerOptions().LanguageOptions,
-			IncludeFunctionIds: zclient.AllFns(),
-		},
-	}
 }
 
 var tableCount int64 = 0

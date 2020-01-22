@@ -35,7 +35,7 @@ type (
 
 	SeqScan struct {
 		Parent Iterator
-		Table  int
+		Table  int64
 		Slots  []Slot
 		Types  []meta.Type
 	}
@@ -44,7 +44,7 @@ type (
 		Parent Iterator
 		Index  int
 		Equals Node
-		Table  int
+		Table  int64
 		Slots  []Slot
 		Types  []meta.Type
 	}
@@ -120,7 +120,7 @@ type (
 
 	Insert struct {
 		Parent Iterator
-		Table  int
+		Table  int64
 	}
 
 	Values struct {
@@ -136,7 +136,7 @@ type (
 
 	Delete struct {
 		Parent Iterator
-		Table  int
+		Table  int64
 	}
 
 	ExecuteDML struct {

@@ -1,7 +1,6 @@
 package exec
 
 import (
-	"context"
 	"encoding/base64"
 	"fmt"
 	"io/ioutil"
@@ -19,19 +18,32 @@ import (
 	"github.com/georgewfraser/calvinist/opt"
 	"github.com/georgewfraser/calvinist/store"
 	"github.com/georgewfraser/calvinist/zclient"
-	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 func TestInterpreter(t *testing.T) {
-	sql := zclient.MockZetaSql()
-	store := store.Mock()
-	cat := meta.New(store)
-	meta.AdventureWorks(cat)
 	var actual testFile
+	store := store.Mock()
+	cat := meta.AdventureWorks(store)
 	for _, tt := range parseTestCases("./interpreter_test.toml") {
-		query := analyzeQuery(sql, cat, tt.Query)
-		optimized := optimizeQuery(store, query)
-		tuple := interpretQuery(store, optimized, query.GetResolvedQueryStmtNode().OutputColumnList)
+		stmt, err := zclient.Analyze(tt.Query, cat.SimpleCatalog())
+		if err != nil {
+			t.Error(err)
+			continue
+		}
+		optimized, _ := opt.Optimize(opt.Convert(stmt), cat)
+		interpreter := interpret(optimized, cat)
+		var tuple []interface{}
+		output := stmt.GetResolvedQueryStmtNode().OutputColumnList
+		frame := mockFrame{time.Date(2020, 1, 1, 2, 3, 4, 0, time.UTC), rand.New(rand.NewSource(0)), make(map[Slot]interface{})}
+		interpreter.Execute(frame, store, func(frame Frame) {
+			tuple = make([]interface{}, len(output))
+			for i, c := range output {
+				slot := Slot(*c.Column.ColumnId)
+				tuple[i] = frame.Get(slot)
+			}
+		})
+		normalizeTypes(tuple)
+		validateTuple(tuple)
 		normalizeExpect(tt.Expect)
 		if !reflect.DeepEqual(tt.Expect, tuple) {
 			t.Log(tt.Query)
@@ -40,41 +52,6 @@ func TestInterpreter(t *testing.T) {
 		actual.Test = append(actual.Test, testCase{tt.Query, tuple})
 	}
 	writeActual(actual, "./interpreter_test.x.toml")
-}
-
-func analyzeQuery(sql zetasql.ZetaSqlLocalServiceClient, cat meta.Catalog, query string) *zetasql.AnyResolvedStatementProto {
-	var req zetasql.AnalyzeRequest
-	req.Target = &zetasql.AnalyzeRequest_SqlStatement{SqlStatement: query}
-	req.Options = zclient.DefaultAnalyzerOptions()
-	req.SimpleCatalog = cat.SimpleCatalog()
-	resp, err := sql.Analyze(context.Background(), &req)
-	if err != nil {
-		panic(err)
-	}
-	return resp.GetResolvedStatement()
-}
-
-func optimizeQuery(store store.Interface, query *zetasql.AnyResolvedStatementProto) opt.OperatorExpr {
-	optimizer := opt.New(store)
-	expr := opt.Convert(query)
-	optimized, _ := optimizer.Optimize(expr)
-	return optimized
-}
-
-func interpretQuery(store store.Interface, optimized opt.OperatorExpr, output []*zetasql.ResolvedOutputColumnProto) []interface{} {
-	interpreter := interpret(optimized)
-	frame := mockFrame{time.Date(2020, 1, 1, 2, 3, 4, 0, time.UTC), rand.New(rand.NewSource(0)), make(map[Slot]interface{})}
-	var tuple []interface{}
-	interpreter.Execute(frame, store, func(frame Frame) {
-		tuple = make([]interface{}, len(output))
-		for i, c := range output {
-			slot := Slot(*c.Column.ColumnId)
-			tuple[i] = frame.Get(slot)
-		}
-	})
-	normalizeTypes(tuple)
-	validateTuple(tuple)
-	return tuple
 }
 
 func writeActual(actual interface{}, file string) {

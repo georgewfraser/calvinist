@@ -13,33 +13,90 @@ import (
 	"google.golang.org/grpc"
 )
 
-func DefaultAnalyzerOptions() *zetasql.AnalyzerOptionsProto {
-	defaultTimeZone := "UTC"
-	return &zetasql.AnalyzerOptionsProto{
-		DefaultTimezone: &defaultTimeZone,
-		LanguageOptions: DefaultLanguageOptions(),
+func EmptyCatalog() *zetasql.SimpleCatalogProto {
+	return &zetasql.SimpleCatalogProto{
+		BuiltinFunctionOptions: &zetasql.ZetaSQLBuiltinFunctionOptionsProto{
+			IncludeFunctionIds: allFns(),
+			LanguageOptions: &zetasql.LanguageOptionsProto{
+				EnabledLanguageFeatures: allFeatures(),
+			},
+		},
 	}
 }
 
-func DefaultLanguageOptions() *zetasql.LanguageOptionsProto {
-	return &zetasql.LanguageOptionsProto{
-		EnabledLanguageFeatures: allFeatures(),
-	}
+// TODO it would be better if there was just 1 way
+func DefaultCatalog(name string, tables ...*zetasql.SimpleTableProto) *zetasql.SimpleCatalogProto {
+	cat := EmptyCatalog()
+	cat.Name = &name
+	cat.Table = tables
+	return cat
 }
 
-var globalSql zetasql.ZetaSqlLocalServiceClient
+func Split(sqlScript string) ([]string, error) {
+	var stmts []string
+	var since int32
+	for since < int32(len(sqlScript)) {
+		until, err := nextStatement(sqlScript, since)
+		if err != nil {
+			return nil, err
+		}
+		stmts = append(stmts, sqlScript[since:until])
+		since = until
+	}
+	return stmts, nil
+}
 
-func MockZetaSql() zetasql.ZetaSqlLocalServiceClient {
-	if globalSql == nil {
+func nextStatement(sqlScript string, since int32) (int32, error) {
+	resp, err := singleton().ExtractTableNamesFromNextStatement(context.Background(), &zetasql.ExtractTableNamesFromNextStatementRequest{
+		ParseResumeLocation: &zetasql.ParseResumeLocationProto{
+			Input:        &sqlScript,
+			BytePosition: &since,
+		},
+		Options: &zetasql.LanguageOptionsProto{
+			EnabledLanguageFeatures: allFeatures(),
+		},
+	})
+	if err != nil {
+		return since, err
+	}
+	return *resp.ResumeBytePosition, nil
+}
+
+func Analyze(sql string, cat *zetasql.SimpleCatalogProto) (*zetasql.AnyResolvedStatementProto, error) {
+	// TODO use SupportedStatementKinds to reject unsupported features
+	resp, err := singleton().Analyze(context.Background(), &zetasql.AnalyzeRequest{
+		SimpleCatalog: cat,
+		Options: &zetasql.AnalyzerOptionsProto{
+			DefaultTimezone: &defaultTimeZone,
+			LanguageOptions: &zetasql.LanguageOptionsProto{
+				EnabledLanguageFeatures: allFeatures(),
+			},
+		},
+		Target: &zetasql.AnalyzeRequest_SqlStatement{
+			SqlStatement: sql,
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	return resp.GetResolvedStatement(), nil
+}
+
+var defaultTimeZone = "UTC"
+
+var sqlSingleton zetasql.ZetaSqlLocalServiceClient
+
+func singleton() zetasql.ZetaSqlLocalServiceClient {
+	if sqlSingleton == nil {
 		docker := dockerClient()
 		createZetaSqlServer(docker)
 		conn, err := grpc.Dial("localhost:50051", grpc.WithInsecure(), grpc.WithBlock())
 		if err != nil {
 			panic(err)
 		}
-		globalSql = zetasql.NewZetaSqlLocalServiceClient(conn)
+		sqlSingleton = zetasql.NewZetaSqlLocalServiceClient(conn)
 	}
-	return globalSql
+	return sqlSingleton
 }
 
 func allFeatures() []zetasql.LanguageFeature {
@@ -65,7 +122,7 @@ func allFeatures() []zetasql.LanguageFeature {
 	}
 }
 
-func AllFns() []zetasql.FunctionSignatureId {
+func allFns() []zetasql.FunctionSignatureId {
 	return []zetasql.FunctionSignatureId{
 		zetasql.FunctionSignatureId_FN_ADD_DOUBLE,
 		zetasql.FunctionSignatureId_FN_ADD_INT64,
@@ -296,6 +353,9 @@ func alreadyRunning(docker *client.Client) string {
 		panic(err)
 	}
 	for _, container := range existing {
+		if container.State != "running" {
+			docker.ContainerRestart(context.Background(), container.ID, nil)
+		}
 		return container.ID
 	}
 	return ""

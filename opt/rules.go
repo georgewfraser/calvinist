@@ -209,7 +209,7 @@ func (r rule) pattern() pattern {
 func (r rule) outputIsPhysical() bool {
 	return implementationRulesMask.has(r)
 }
-func (r rule) promise(opt *Optimizer) int {
+func (r rule) promise(opt *optimizer) int {
 	if r.outputIsPhysical() {
 		return 2
 	}

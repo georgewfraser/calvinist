@@ -40,9 +40,4 @@ func TestCatalog(t *testing.T) {
 		cat.CreateTable([]string{"db", "table2"}, []Column{Column{"column", INT64, false}}, []int{0}, []int{0}, []int{})
 		cat.Table("db", "table2")
 	})
-
-	t.Run("AdventureWorks", func(t *testing.T) {
-		AdventureWorks(cat)
-		cat.Table("customer")
-	})
 }

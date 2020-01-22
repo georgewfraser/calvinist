@@ -180,7 +180,7 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 			return props
 		}
 		props.schema = makeSchema(op.Table.Parent.ColumnList...)
-		table := ss.cat.TableFromRef(op.Table.Table)
+		table := *op.Table.Table.SerializationId
 		props.cardinality = ss.cat.Cardinality(table)
 		props.columnUniqueCardinality = make(map[int64]int64)
 		for _, c := range props.schema {
@@ -368,7 +368,7 @@ func (ss *sspace) physicalCost(mexpr *multiExpr) Cost {
 	case TableFreeScan:
 		return Cost(0)
 	case SeqScan:
-		length := ss.cat.Cardinality(ss.cat.TableFromRef(op.Table.Table))
+		length := ss.cat.Cardinality(*op.Table.Table.SerializationId)
 		blocks := max(1, length*tupleSize/blockSize)
 		total := Cost(blocks) * costReadBlock
 		return total

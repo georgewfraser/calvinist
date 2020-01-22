@@ -1,6 +1,10 @@
 package meta
 
-func AdventureWorks(cat Catalog) {
+import "github.com/georgewfraser/calvinist/store"
+
+func AdventureWorks(store store.Interface) Catalog {
+	cat := New(store)
+
 	accountNumber := mkColumn("account_number", INT64)
 	customerID := mkColumn("customer_id", INT64)
 	firstName := mkColumn("first_name", STRING)
@@ -10,13 +14,11 @@ func AdventureWorks(cat Catalog) {
 	personID := mkColumn("person_id", INT64)
 	storeID := mkColumn("store_id", INT64)
 
-	cat.CreateDatabase()
-
 	mkTable(cat, "customer", customerID, personID, storeID, accountNumber, modifiedDate)
 	mkTable(cat, "person", personID, firstName, lastName, modifiedDate)
 	mkTable(cat, "store", storeID, name, modifiedDate)
 
-	var table int
+	var table int64
 	table = cat.Table("customer")
 	cat.PutTableCardinality(table, 1000000)
 	cat.PutColumnUniqueCardinality(table, cat.Column(table, "customer_id"), 1000000)
@@ -35,10 +37,12 @@ func AdventureWorks(cat Catalog) {
 	cat.PutColumnUniqueCardinality(table, cat.Column(table, "store_id"), 1000)
 	cat.PutColumnUniqueCardinality(table, cat.Column(table, "name"), 1000)
 	cat.PutColumnUniqueCardinality(table, cat.Column(table, "modified_date"), 1000)
+
+	return cat
 }
 
-func Calcite(cat Catalog) {
-	cat.CreateDatabase("sales")
+func Calcite(store store.Interface) Catalog {
+	cat := New(store)
 
 	// Register "EMP" table.
 	mkTable(cat, "emp",
@@ -149,6 +153,8 @@ func Calcite(cat Catalog) {
 	cat.PutTableCardinality(cat.Table("products"), 200)
 	cat.PutTableCardinality(cat.Table("products_temporal"), 200)
 	cat.PutTableCardinality(cat.Table("suppliers"), 10)
+
+	return cat
 }
 
 func mkTable(cat Catalog, name string, columns ...Column) {

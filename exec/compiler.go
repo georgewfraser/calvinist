@@ -11,8 +11,8 @@ import (
 )
 
 // Compile a SQL query into a Go plugin.
-func Compile(query opt.OperatorExpr) Iterator {
-	general := interpret(query)
+func Compile(query opt.OperatorExpr, cat meta.Catalog) Iterator {
+	general := interpret(query, cat)
 	code, _ := parser.ParseExpr(fmt.Sprintf("%#v", general))
 	special := specialize(code)
 	return compile(special)
@@ -24,8 +24,8 @@ func Compile(query opt.OperatorExpr) Iterator {
 //   select 10 + 10
 // would be compiled into
 //   Set{0, Call{FN_ADD, {Literal{10}, Literal{10}}, {INT32, INT32}, INT32}}
-func interpret(query opt.OperatorExpr) Iterator {
-	var comp compiler
+func interpret(query opt.OperatorExpr, cat meta.Catalog) Iterator {
+	comp := compiler{cat: cat}
 	it := comp.compileOperator(query, Output{})
 	for i, s := range comp.unassigned {
 		*s = Slot(comp.slots + i + 1)
@@ -61,11 +61,11 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	case opt.SeqScan:
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
 		types := comp.compileTypes(op.Table.Parent.ColumnList)
-		return SeqScan{parent, comp.cat.TableFromRef(op.Table.Table), slots, types}
+		return SeqScan{parent, *op.Table.Table.SerializationId, slots, types}
 	case opt.IndexScan:
 		index := comp.cat.IndexFromRef(op.Index)
 		equals := comp.compileNode(op.Equals)
-		table := comp.cat.TableFromRef(op.Table.Table)
+		table := *op.Table.Table.SerializationId
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
 		types := comp.compileTypes(op.Table.Parent.ColumnList)
 		return IndexScan{parent, index, equals, table, slots, types}
@@ -88,7 +88,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	case opt.IndexLoop:
 		index := comp.cat.IndexFromRef(op.Index)
 		equals := comp.compileNode(op.Equals)
-		table := comp.cat.TableFromRef(op.Table.Table)
+		table := *op.Table.Table.SerializationId
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
 		types := comp.compileTypes(op.Table.Parent.ColumnList)
 		left := IndexScan{Output{}, index, equals, table, slots, types}
@@ -126,7 +126,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	case opt.GetTempTable:
 		return GetTempTable{*op.With.WithQueryName}
 	case opt.Insert:
-		parent = Insert{parent, comp.cat.TableFromRef(op.Table.Table)}
+		parent = Insert{parent, *op.Table.Table.SerializationId}
 		return comp.compileOperator(e.Inputs[0], parent)
 	case opt.Values:
 		rows := make([][]Node, len(op.Rows))
@@ -138,7 +138,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 		parent = Update{parent, comp.compileOffsets(op.Targets), comp.compileOffsets(op.Values)}
 		return comp.compileOperator(e.Inputs[0], parent)
 	case opt.Delete:
-		parent = Delete{parent, comp.cat.TableFromRef(op.Table)}
+		parent = Delete{parent, *op.Table.SerializationId}
 		return comp.compileOperator(e.Inputs[0], parent)
 	case opt.ExecuteDML:
 		return ExecuteDML{op.DML}

@@ -11,7 +11,7 @@ import (
 // we use ordinary functions and recursion rather than task objects and a stack of pending tasks.
 // However, the logic and the order of invocation should be exactly the same.
 
-func (opt *Optimizer) optimizeGroup(gid groupID) {
+func (opt *optimizer) optimizeGroup(gid groupID) {
 	g := opt.ss.groups[gid]
 	if prune && g.lowerBound >= g.upperBound || g.winner != nil {
 		return
@@ -24,7 +24,7 @@ func (opt *Optimizer) optimizeGroup(gid groupID) {
 	}
 }
 
-func (opt *Optimizer) optimizeExpr(mexpr *multiExpr, explore bool) {
+func (opt *optimizer) optimizeExpr(mexpr *multiExpr, explore bool) {
 	var promising todoList
 	for _, rule := range opt.rules {
 		// Have we already applied this rule to this multi-expression?
@@ -72,7 +72,7 @@ func (list todoList) Len() int           { return len(list) }
 func (list todoList) Less(i, j int) bool { return list[i].promise > list[j].promise }
 func (list todoList) Swap(i, j int)      { list[i], list[j] = list[j], list[i] }
 
-func (opt *Optimizer) applyRule(rule rule, mexpr *multiExpr, explore bool) {
+func (opt *optimizer) applyRule(rule rule, mexpr *multiExpr, explore bool) {
 	if mexpr.fired.has(rule) {
 		return
 	}
@@ -110,7 +110,7 @@ func (opt *Optimizer) applyRule(rule rule, mexpr *multiExpr, explore bool) {
 	mexpr.fired.set(rule)
 }
 
-func (opt *Optimizer) exploreGroup(gid groupID) {
+func (opt *optimizer) exploreGroup(gid groupID) {
 	g := opt.ss.groups[gid]
 	if g.explored {
 		return
@@ -121,7 +121,7 @@ func (opt *Optimizer) exploreGroup(gid groupID) {
 	g.explored = true
 }
 
-func (opt *Optimizer) optimizeInputs(mexpr *multiExpr) {
+func (opt *optimizer) optimizeInputs(mexpr *multiExpr) {
 	// Initially, physicalCost is the actual physical cost of the operator at the head of the multi-expression,
 	// and inputCosts are the total physical cost of the winning strategy for each input group.
 	// If we don't yet have a winner for an inputGroup, we use the lower bound.
@@ -146,7 +146,7 @@ func (opt *Optimizer) optimizeInputs(mexpr *multiExpr) {
 	opt.tryToDeclareWinner(mexpr, physicalCost, inputCosts)
 }
 
-func (opt *Optimizer) stopEarly(mexpr *multiExpr, physicalCost Cost, inputCosts []Cost) bool {
+func (opt *optimizer) stopEarly(mexpr *multiExpr, physicalCost Cost, inputCosts []Cost) bool {
 	lowerBound := costSoFar(physicalCost, inputCosts)
 	upperBound := opt.ss.groups[mexpr.parent].upperBound
 	stop := prune && lowerBound >= upperBound
@@ -158,7 +158,7 @@ func (opt *Optimizer) stopEarly(mexpr *multiExpr, physicalCost Cost, inputCosts 
 	return stop
 }
 
-func (opt *Optimizer) tryToDeclareWinner(mexpr *multiExpr, physicalCost Cost, inputCosts []Cost) {
+func (opt *optimizer) tryToDeclareWinner(mexpr *multiExpr, physicalCost Cost, inputCosts []Cost) {
 	g := opt.ss.groups[mexpr.parent]
 	costSoFar := costSoFar(physicalCost, inputCosts)
 	newWinner := g.winner == nil || costSoFar < g.winner.cost
@@ -178,7 +178,7 @@ func (opt *Optimizer) tryToDeclareWinner(mexpr *multiExpr, physicalCost Cost, in
 	}
 }
 
-func (opt *Optimizer) initCostsUsingLowerBound(mexpr *multiExpr) (physicalCost Cost, inputCosts []Cost) {
+func (opt *optimizer) initCostsUsingLowerBound(mexpr *multiExpr) (physicalCost Cost, inputCosts []Cost) {
 	physicalCost = opt.ss.physicalCost(mexpr)
 	inputCosts = make([]Cost, len(mexpr.inputs))
 	for i, gid := range mexpr.inputs {

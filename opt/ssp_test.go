@@ -1,7 +1,6 @@
 package opt
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/georgewfraser/calvinist/meta"
@@ -9,36 +8,43 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-func fakeTable(id int64, cat meta.Catalog) *zetasql.ResolvedTableScanProto {
-	var t zetasql.ResolvedTableScanProto
-	name := fmt.Sprintf("fake%d", id)
-	t.Parent = &zetasql.ResolvedScanProto{
-		ColumnList: []*zetasql.ResolvedColumnProto{
-			fakeColumn(name, id, cat),
-		},
-	}
-	t.Table = &zetasql.TableRefProto{
-		Name:     &name,
-		FullName: &name,
-	}
-	t.Table.SerializationId = &id
-	cat.CreateTable([]string{name}, []meta.Column{meta.Column{Name: name, Type: meta.INT64}}, []int{0}, []int{0}, []int{})
-	cat.PutTableCardinality(cat.Table(name), 1)
-	cat.PutColumnUniqueCardinality(cat.Table(name), cat.Column(cat.Table(name), name), 1)
-	return &t
+func createFakeSchema() meta.Catalog {
+	cat := meta.New(store.Mock())
+	createFakeTable("fake_table_1", cat)
+	createFakeTable("fake_table_2", cat)
+	return cat
 }
-func fakeColumn(tableName string, id int64, cat meta.Catalog) *zetasql.ResolvedColumnProto {
-	name := fmt.Sprintf("fake%d", id)
-	return &zetasql.ResolvedColumnProto{
-		TableName: &tableName,
-		Name:      &name,
-		ColumnId:  &id,
+
+func createFakeTable(name string, cat meta.Catalog) {
+	cat.CreateTable([]string{name}, []meta.Column{meta.Column{Name: "fake_column", Type: meta.INT64}}, []int{0}, []int{0}, []int{})
+	cat.PutTableCardinality(cat.Table(name), 1)
+	cat.PutColumnUniqueCardinality(cat.Table(name), cat.Column(cat.Table(name), "fake_column"), 1)
+}
+
+func createFakeScan(tableName string, cat meta.Catalog) *zetasql.ResolvedTableScanProto {
+	columnName := "fake_column"
+	tableId := cat.Table(tableName)
+	return &zetasql.ResolvedTableScanProto{
+		Parent: &zetasql.ResolvedScanProto{
+			ColumnList: []*zetasql.ResolvedColumnProto{
+				&zetasql.ResolvedColumnProto{
+					TableName: &tableName,
+					Name:      &columnName,
+					ColumnId:  &tableId, // This is a weird hack but OK for this test
+				},
+			},
+		},
+		Table: &zetasql.TableRefProto{
+			Name:            &tableName,
+			FullName:        &tableName,
+			SerializationId: &tableId,
+		},
 	}
 }
 
 func TestCopyInSame(t *testing.T) {
 	var ssp sspace
-	ssp.cat = meta.New(store.Mock())
+	ssp.cat = createFakeSchema()
 	// (LogicalGet)
 	a := ssp.newGroup(makeExpr(LogicalGet{}))
 	b := ssp.newGroup(makeExpr(LogicalGet{}))
@@ -49,7 +55,7 @@ func TestCopyInSame(t *testing.T) {
 		t.Error(len(ssp.groups))
 	}
 	// (LogicalGet 1)
-	t1, t2 := fakeTable(1, ssp.cat), fakeTable(1, ssp.cat)
+	t1, t2 := createFakeScan("fake_table_1", ssp.cat), createFakeScan("fake_table_1", ssp.cat)
 	a = ssp.newGroup(makeExpr(LogicalGet{t1}))
 	b = ssp.newGroup(makeExpr(LogicalGet{t2}))
 	if a.parent != b.parent {
@@ -71,9 +77,9 @@ func TestCopyInSame(t *testing.T) {
 
 func TestCopyInDifferent(t *testing.T) {
 	var ssp sspace
-	ssp.cat = meta.New(store.Mock())
+	ssp.cat = createFakeSchema()
 	// (LogicalProject (LogicalGet 1)) <> (LogicalProject (LogicalGet 2))
-	t1, t2 := fakeTable(1, ssp.cat), fakeTable(2, ssp.cat)
+	t1, t2 := createFakeScan("fake_table_1", ssp.cat), createFakeScan("fake_table_2", ssp.cat)
 	a := ssp.newGroup(makeExpr(LogicalGet{t1}))
 	b := ssp.newGroup(makeExpr(LogicalGet{t2}))
 	if a.parent == b.parent {
