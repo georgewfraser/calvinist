@@ -119,9 +119,12 @@ func AdventureWorks() *zetasql.SimpleCatalogProto {
 	person := table("person", personID, firstName, lastName, modifiedDate)
 	store := table("store", storeID, name, modifiedDate)
 
-	schema := zclient.DefaultCatalog("aw", customer, person, store)
+	schemaName := "aw"
+	cat := zclient.EmptyCatalog()
+	cat.Name = &schemaName
+	cat.Table = []*zetasql.SimpleTableProto{customer, person, store}
 
-	return schema
+	return cat
 }
 
 var tableCount int64 = 0

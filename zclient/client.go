@@ -24,14 +24,6 @@ func EmptyCatalog() *zetasql.SimpleCatalogProto {
 	}
 }
 
-// TODO it would be better if there was just 1 way
-func DefaultCatalog(name string, tables ...*zetasql.SimpleTableProto) *zetasql.SimpleCatalogProto {
-	cat := EmptyCatalog()
-	cat.Name = &name
-	cat.Table = tables
-	return cat
-}
-
 func Split(sqlScript string) ([]string, error) {
 	var stmts []string
 	var since int32

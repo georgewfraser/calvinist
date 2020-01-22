@@ -160,16 +160,19 @@ func (cat Catalog) SimpleCatalog() *zetasql.SimpleCatalogProto {
 }
 
 func addTable(root *zetasql.SimpleCatalogProto, name []string, table *zetasql.SimpleTableProto) {
+	// If there is no parent path, add the table to root.
 	if len(name) == 1 {
 		root.Table = append(root.Table, table)
 		return
 	}
+	// If the parent path refers to a catalog that already exists, add the table to that catalog.
 	for _, cat := range root.Catalog {
 		if *cat.Name == name[0] {
 			addTable(cat, name[1:], table)
 			return
 		}
 	}
+	// Otherwise, create a new catalog and add the table to it.
 	cat := zclient.EmptyCatalog()
 	cat.Name = &name[0]
 	root.Catalog = append(root.Catalog, cat)
