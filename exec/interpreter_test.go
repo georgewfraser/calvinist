@@ -31,10 +31,13 @@ func TestInterpreter(t *testing.T) {
 			continue
 		}
 		optimized, _ := opt.Optimize(opt.Convert(stmt), cat)
-		interpreter := interpret(optimized, cat)
-		var tuple []interface{}
+		interpreter, types := interpret(optimized, cat)
+		slots := make([]interface{}, len(types))
+		now := time.Date(2020, 1, 1, 2, 3, 4, 0, time.UTC)
+		seed := rand.New(rand.NewSource(0))
 		output := stmt.GetResolvedQueryStmtNode().OutputColumnList
-		frame := mockFrame{time.Date(2020, 1, 1, 2, 3, 4, 0, time.UTC), rand.New(rand.NewSource(0)), make(map[Slot]interface{})}
+		frame := mockFrame{now, seed, slots, types}
+		var tuple []interface{}
 		interpreter.Execute(frame, store, func(frame Frame) {
 			tuple = make([]interface{}, len(output))
 			for i, c := range output {

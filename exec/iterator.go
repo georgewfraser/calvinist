@@ -3,6 +3,7 @@ package exec
 import (
 	"bytes"
 	"encoding/binary"
+	"math/big"
 	"math/rand"
 	"time"
 
@@ -24,6 +25,7 @@ type Frame interface {
 	Set(Slot, interface{})
 	IsNull(Slot) bool
 	SetNull(Slot)
+	Type(Slot) meta.Type
 }
 
 type (
@@ -42,11 +44,10 @@ type (
 
 	IndexScan struct {
 		Parent Iterator
-		Index  int
+		Index  int64
 		Equals Node
 		Table  int64
 		Slots  []Slot
-		Types  []meta.Type
 	}
 
 	Filter struct {
@@ -121,6 +122,8 @@ type (
 	Insert struct {
 		Parent Iterator
 		Table  int64
+		// Value[i] == -1 indicates position i in the tuple is nil
+		Key, Value []Slot
 	}
 
 	Values struct {
@@ -162,23 +165,25 @@ func (it SeqScan) Execute(frame Frame, store store.Interface, then Callback) {
 	var value []byte
 	for bytes.Compare(from, until) < 0 {
 		from, value = store.Next(from)
-		decodeTuple(value, it.Types, frame, it.Slots)
+		put(frame, it.Slots, value)
 		it.Parent.Execute(frame, store, then)
 	}
 }
 func (it IndexScan) Execute(frame Frame, store store.Interface, then Callback) {
-	find := it.Equals.Execute(frame)
-	prefix := encodeKey(it.Index, find)
-	from := prefix
-	until := nextKey(from)
-	for bytes.Compare(from, until) < 0 {
-		from, _ = store.Next(from)
-		suffix := decodeIndex(prefix, from)
-		value := store.Get(suffix)
-		if value != nil {
-			decodeTuple(value, it.Types, frame, it.Slots)
-			it.Parent.Execute(frame, store, then)
-		}
+	// The index is a map (indexId, indexColumn, clusterByColumns, otherPrimaryKeyColumns) -> nil
+	// The table is a map (tableId, clusterByColumns, otherPrimaryKeyColumns) -> value
+	indexColumn := marshal(it.Equals.Execute(frame))
+	indexPrefix := make([]byte, len(indexColumn)+8)
+	binary.LittleEndian.PutUint64(indexPrefix, uint64(it.Table))
+	copy(indexPrefix[8:], indexColumn)
+	indexKey, _ := store.Next(indexPrefix)
+	for bytes.HasPrefix(indexKey, indexPrefix) {
+		tableKey := make([]byte, len(indexKey)-len(indexPrefix)+8)
+		binary.LittleEndian.PutUint64(tableKey, uint64(it.Table))
+		copy(tableKey[8:], indexKey[len(indexPrefix):])
+		put(frame, it.Slots, store.Get(tableKey))
+		it.Parent.Execute(frame, store, then)
+		indexKey, _ = store.Next(indexKey)
 	}
 }
 func (it Filter) Execute(frame Frame, store store.Interface, then Callback) {
@@ -236,10 +241,18 @@ func (it GetTempTable) Execute(frame Frame, store store.Interface, then Callback
 	panic("TODO")
 }
 func (it Insert) Execute(frame Frame, store store.Interface, then Callback) {
-	panic("TODO")
+	key := get(frame, it.Key)
+	value := get(frame, it.Value)
+	store.Put(key, value)
+	it.Parent.Execute(frame, store, then)
 }
 func (it Values) Execute(frame Frame, store store.Interface, then Callback) {
-	panic("TODO")
+	for _, row := range it.Rows {
+		for i, column := range row {
+			frame.Set(it.Slots[i], column.Execute(frame))
+		}
+		it.Parent.Execute(frame, store, then)
+	}
 }
 func (it Update) Execute(frame Frame, store store.Interface, then Callback) {
 	panic("TODO")
@@ -268,22 +281,63 @@ func (it CreateTableAs) Execute(frame Frame, store store.Interface, then Callbac
 	panic("TODO")
 }
 
-func decodeTuple(value []byte, types []meta.Type, frame Frame, slots []Slot) {
-	panic("TODO")
+func marshal(value interface{}) []byte {
+	var buf bytes.Buffer
+	binary.Write(&buf, binary.LittleEndian, value)
+	return buf.Bytes()
 }
 
-func encodeKey(table int, value interface{}) []byte {
-	panic("TODO")
+func get(frame Frame, slots []Slot) []byte {
+	var buf bytes.Buffer
+	for _, s := range slots {
+		// TODO deal with nulls somehow
+		binary.Write(&buf, binary.LittleEndian, frame.Get(s))
+	}
+	return buf.Bytes()
 }
 
-func encodeIndex(prefix, suffix []byte) []byte {
-	panic("TODO")
-}
-
-func decodeIndex(prefix, key []byte) []byte {
-	panic("TODO")
-}
-
-func nextKey(key []byte) []byte {
-	panic("TODO")
+func put(frame Frame, slots []Slot, tuple []byte) {
+	buf := bytes.NewReader(tuple)
+	for _, s := range slots {
+		switch frame.Type(s) {
+		case meta.INT64:
+			var cell int64
+			binary.Read(buf, binary.LittleEndian, &cell)
+			frame.Set(s, cell)
+		case meta.BOOL:
+			var cell bool
+			binary.Read(buf, binary.LittleEndian, &cell)
+			frame.Set(s, cell)
+		case meta.DOUBLE:
+			var cell float64
+			binary.Read(buf, binary.LittleEndian, &cell)
+			frame.Set(s, cell)
+		case meta.STRING:
+			var cell string
+			binary.Read(buf, binary.LittleEndian, &cell)
+			frame.Set(s, cell)
+		case meta.BYTES:
+			var cell []byte
+			binary.Read(buf, binary.LittleEndian, &cell)
+			frame.Set(s, cell)
+		case meta.DATE, meta.TIMESTAMP:
+			var cell time.Time
+			binary.Read(buf, binary.LittleEndian, &cell)
+			frame.Set(s, &cell)
+		case meta.ENUM:
+			var cell int32
+			binary.Read(buf, binary.LittleEndian, &cell)
+			frame.Set(s, cell)
+		case meta.ARRAY:
+			panic("TODO")
+		case meta.STRUCT:
+			panic("TODO")
+		case meta.PROTO:
+			panic("TODO")
+		case meta.NUMERIC:
+			var cell big.Int
+			binary.Read(buf, binary.LittleEndian, &cell)
+			frame.Set(s, &cell)
+		}
+	}
 }

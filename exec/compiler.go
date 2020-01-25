@@ -12,7 +12,7 @@ import (
 
 // Compile a SQL query into a Go plugin.
 func Compile(query opt.OperatorExpr, cat meta.Catalog) Iterator {
-	general := interpret(query, cat)
+	general, _ := interpret(query, cat)
 	code, _ := parser.ParseExpr(fmt.Sprintf("%#v", general))
 	special := specialize(code)
 	return compile(special)
@@ -24,13 +24,14 @@ func Compile(query opt.OperatorExpr, cat meta.Catalog) Iterator {
 //   select 10 + 10
 // would be compiled into
 //   Set{0, Call{FN_ADD, {Literal{10}, Literal{10}}, {INT32, INT32}, INT32}}
-func interpret(query opt.OperatorExpr, cat meta.Catalog) Iterator {
+func interpret(query opt.OperatorExpr, cat meta.Catalog) (main Iterator, slots []meta.Type) {
 	comp := compiler{cat: cat}
 	it := comp.compileOperator(query, Output{})
-	for i, s := range comp.unassigned {
-		*s = Slot(comp.slots + i + 1)
+	for _, slot := range comp.unassigned {
+		comp.slots = append(comp.slots, slot.slot)
+		*slot.reference = Slot(len(comp.slots))
 	}
-	return it
+	return it, comp.slots
 }
 
 // specialize an interpreter using partial evaluation.
@@ -50,8 +51,13 @@ func compile(program ast.Expr) Iterator {
 
 type compiler struct {
 	cat        meta.Catalog
-	slots      int
-	unassigned []*Slot
+	slots      []meta.Type
+	unassigned []unassigned
+}
+
+type unassigned struct {
+	reference *Slot
+	slot      meta.Type
 }
 
 func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Iterator {
@@ -67,8 +73,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 		equals := comp.compileNode(op.Equals)
 		table := *op.Table.Table.SerializationId
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
-		types := comp.compileTypes(op.Table.Parent.ColumnList)
-		return IndexScan{parent, index, equals, table, slots, types}
+		return IndexScan{parent, index, equals, table, slots}
 	case opt.Filter:
 		predicate := comp.compilePredicate(op.Predicates)
 		parent = Filter{parent, predicate}
@@ -90,8 +95,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 		equals := comp.compileNode(op.Equals)
 		table := *op.Table.Table.SerializationId
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
-		types := comp.compileTypes(op.Table.Parent.ColumnList)
-		left := IndexScan{Output{}, index, equals, table, slots, types}
+		left := IndexScan{Output{}, index, equals, table, slots}
 		right := comp.compileOperator(e.Inputs[0], Output{})
 		predicate := comp.compilePredicate(op.Predicates)
 		mark := comp.compileOffset(op.Mark)
@@ -126,7 +130,9 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	case opt.GetTempTable:
 		return GetTempTable{*op.With.WithQueryName}
 	case opt.Insert:
-		parent = Insert{parent, *op.Table.Table.SerializationId}
+		key := comp.compileOffsets(comp.tableKey(op.Table, op.Columns))
+		value := comp.compileOffsets(comp.tableValue(op.Table, op.Columns))
+		parent = Insert{parent, *op.Table.Table.SerializationId, key, value}
 		return comp.compileOperator(e.Inputs[0], parent)
 	case opt.Values:
 		rows := make([][]Node, len(op.Rows))
@@ -153,9 +159,10 @@ func (comp *compiler) compileOffset(c *zetasql.ResolvedColumnProto) Slot {
 	if c == nil {
 		return -1
 	}
-	if int(*c.ColumnId) > comp.slots {
-		comp.slots = int(*c.ColumnId)
+	for len(comp.slots) <= int(*c.ColumnId) {
+		comp.slots = append(comp.slots, -1)
 	}
+	comp.slots[*c.ColumnId] = meta.TypeOf(c.Type)
 	return Slot(*c.ColumnId)
 }
 
@@ -217,4 +224,29 @@ func (comp *compiler) compileNode(e opt.ScalarExpr) Node {
 	default:
 		panic(e)
 	}
+}
+
+func (comp *compiler) tableKey(table *zetasql.ResolvedTableScanProto, columns []*zetasql.ResolvedColumnProto) []*zetasql.ResolvedColumnProto {
+	var keyColumns []*zetasql.ResolvedColumnProto
+	for _, keyColumn := range comp.cat.Key(*table.Table.SerializationId) {
+		keyColumns = append(keyColumns, pick(columns, keyColumn))
+	}
+	return keyColumns
+}
+
+func (comp *compiler) tableValue(table *zetasql.ResolvedTableScanProto, columns []*zetasql.ResolvedColumnProto) []*zetasql.ResolvedColumnProto {
+	var tableColumns []*zetasql.ResolvedColumnProto
+	for _, tableColumn := range comp.cat.Columns(*table.Table.SerializationId) {
+		tableColumns = append(tableColumns, pick(columns, tableColumn))
+	}
+	return tableColumns
+}
+
+func pick(columns []*zetasql.ResolvedColumnProto, match meta.Column) *zetasql.ResolvedColumnProto {
+	for _, candidate := range columns {
+		if *candidate.Name == match.Name {
+			return candidate
+		}
+	}
+	return nil
 }

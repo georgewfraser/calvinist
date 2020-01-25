@@ -88,7 +88,7 @@ func (cat Catalog) Table(name ...string) int64 {
 	return b64i(cat.store.Get([]byte(key)))
 }
 
-func (cat Catalog) Columns(table int64) []Column {
+func (cat Catalog) layout(table int64) layout {
 	key := fmt.Sprintf("system.layouts.%d", table)
 	value := cat.store.Get([]byte(key))
 	if value == nil {
@@ -99,7 +99,11 @@ func (cat Catalog) Columns(table int64) []Column {
 	if err != nil {
 		panic(err)
 	}
-	return layout.Columns
+	return layout
+}
+
+func (cat Catalog) Columns(table int64) []Column {
+	return cat.layout(table).Columns
 }
 
 func (cat Catalog) Column(table int64, name string) int {
@@ -109,6 +113,24 @@ func (cat Catalog) Column(table int64, name string) int {
 		}
 	}
 	panic("no column " + name)
+}
+
+// Key is the conjunction (clusterByColumns, otherPrimaryKeyColumns).
+// This guarantees a unique key for every row, and it clusters related items together according to the user-specified clusterByKey.
+func (cat Catalog) Key(table int64) []Column {
+	var keyColumns []Column
+	layout := cat.layout(table)
+	alreadyUsed := make([]bool, len(layout.Columns))
+	for _, clusterByColumn := range layout.ClusterBy {
+		keyColumns = append(keyColumns, layout.Columns[clusterByColumn])
+		alreadyUsed[clusterByColumn] = true
+	}
+	for _, primaryKeyColumn := range layout.ClusterBy {
+		if !alreadyUsed[primaryKeyColumn] {
+			keyColumns = append(keyColumns, layout.Columns[primaryKeyColumn])
+		}
+	}
+	return keyColumns
 }
 
 func (cat Catalog) Index(table int64, name string) int {
@@ -121,7 +143,7 @@ func (cat Catalog) ColumnFromRef(name *zetasql.ResolvedColumnProto) (table int64
 	return
 }
 
-func (cat Catalog) IndexFromRef(name *zetasql.ResolvedColumnProto) int {
+func (cat Catalog) IndexFromRef(name *zetasql.ResolvedColumnProto) int64 {
 	panic("TODO")
 }
 

@@ -3,12 +3,15 @@ package exec
 import (
 	"math/rand"
 	"time"
+
+	"github.com/georgewfraser/calvinist/meta"
 )
 
 type mockFrame struct {
 	now   time.Time
 	rand  *rand.Rand
-	slots map[Slot]interface{}
+	slots []interface{}
+	types []meta.Type
 }
 
 func (frame mockFrame) Now() time.Time {
@@ -30,4 +33,7 @@ func (frame mockFrame) IsNull(i Slot) bool {
 }
 func (frame mockFrame) SetNull(i Slot) {
 	frame.slots[i] = nil
+}
+func (frame mockFrame) Type(i Slot) meta.Type {
+	return frame.types[i]
 }
