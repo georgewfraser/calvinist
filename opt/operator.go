@@ -408,8 +408,10 @@ func hashOperator(op Operator, h hash.Hash32) {
 	case LogicalValues:
 		binary.Write(h, binary.LittleEndian, op.Type())
 		hashColumns(op.Schema, h)
-		for _, row := range op.Rows {
-			hashExprs(row, h)
+		// For very large values expressions, only hash the first 1000 rows.
+		// Equality will still check all rows.
+		for i := 0; i < len(op.Rows) && i < 1000; i++ {
+			hashExprs(op.Rows[i], h)
 		}
 	case LogicalUpdate:
 		binary.Write(h, binary.LittleEndian, op.Type())
