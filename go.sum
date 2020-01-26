@@ -31,6 +31,8 @@ github.com/cespare/xxhash/v2 v2.1.0/go.mod h1:dgIUBU3pDso/gPgZ1osOZ0iQf77oPR28Tj
 github.com/client9/misspell v0.3.4/go.mod h1:qj6jICC3Q7zFZvVWo7KLAzC3yx5G7kyvSDkc90ppPyw=
 github.com/cockroachdb/pebble v0.0.0-20191017132535-9d80716063bb h1:HBhKaJ0XR0MWxebI6ZkBfURrDFImWf7LQF3fJr8UHZQ=
 github.com/cockroachdb/pebble v0.0.0-20191017132535-9d80716063bb/go.mod h1:twXYbyRT08hc2A/Biqg5F7ApFx4RescpK/JYjiGSzH8=
+github.com/cockroachdb/pebble v0.0.0-20200124143148-ea43a1af0543 h1:0aIYN6LkFwhG/9+gwfkuif8hVv/qJbGbf937AFjsHOk=
+github.com/cockroachdb/pebble v0.0.0-20200124143148-ea43a1af0543/go.mod h1:97dSg7Ku6fZIyYdu6XUrh31SaKMdnSUN3aDW2Fi8Zp8=
 github.com/codahale/hdrhistogram v0.0.0-20161010025455-3a0bb77429bd/go.mod h1:sE/e/2PUdi/liOCUjSTXgM1o87ZssimdTWN964YiIeI=
 github.com/coreos/bbolt v1.3.3 h1:n6AiVyVRKQFNb6mJlwESEvvLoDyiTzXX7ORAUlkeBdY=
 github.com/coreos/bbolt v1.3.3/go.mod h1:iRUV2dpdMOn7Bo10OQBFzIJO9kkE559Wcmn+qkEiiKk=
