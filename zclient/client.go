@@ -24,37 +24,7 @@ func EmptyCatalog() *zetasql.SimpleCatalogProto {
 	}
 }
 
-func Split(sqlScript string) ([]string, error) {
-	var stmts []string
-	var since int32
-	for since < int32(len(sqlScript)) {
-		until, err := nextStatement(sqlScript, since)
-		if err != nil {
-			return nil, err
-		}
-		stmts = append(stmts, sqlScript[since:until])
-		since = until
-	}
-	return stmts, nil
-}
-
-func nextStatement(sqlScript string, since int32) (int32, error) {
-	resp, err := singleton().ExtractTableNamesFromNextStatement(context.Background(), &zetasql.ExtractTableNamesFromNextStatementRequest{
-		ParseResumeLocation: &zetasql.ParseResumeLocationProto{
-			Input:        &sqlScript,
-			BytePosition: &since,
-		},
-		Options: &zetasql.LanguageOptionsProto{
-			EnabledLanguageFeatures: allFeatures(),
-		},
-	})
-	if err != nil {
-		return since, err
-	}
-	return *resp.ResumeBytePosition, nil
-}
-
-func Analyze(sql string, cat *zetasql.SimpleCatalogProto) (*zetasql.AnyResolvedStatementProto, error) {
+func Analyze(sql string, offset int32, cat *zetasql.SimpleCatalogProto) (*zetasql.AnyResolvedStatementProto, int32, error) {
 	// TODO use SupportedStatementKinds to reject unsupported features
 	resp, err := singleton().Analyze(context.Background(), &zetasql.AnalyzeRequest{
 		SimpleCatalog: cat,
@@ -64,14 +34,17 @@ func Analyze(sql string, cat *zetasql.SimpleCatalogProto) (*zetasql.AnyResolvedS
 				EnabledLanguageFeatures: allFeatures(),
 			},
 		},
-		Target: &zetasql.AnalyzeRequest_SqlStatement{
-			SqlStatement: sql,
+		Target: &zetasql.AnalyzeRequest_ParseResumeLocation{
+			ParseResumeLocation: &zetasql.ParseResumeLocationProto{
+				Input:        &sql,
+				BytePosition: &offset,
+			},
 		},
 	})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return resp.GetResolvedStatement(), nil
+	return resp.GetResolvedStatement(), resp.GetResumeBytePosition(), nil
 }
 
 var defaultTimeZone = "UTC"

@@ -10,12 +10,14 @@ import (
 	"github.com/georgewfraser/calvinist/opt"
 	"github.com/georgewfraser/calvinist/store"
 	"github.com/georgewfraser/calvinist/zclient"
+	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 func TestLoadDB(t *testing.T) {
 	store := store.Mock()
 	runFile("../testdb/employees.sql", store)
 	runFile("../testdb/load_departments.dump", store)
+	runFile("../testdb/load_dept_emp.dump", store)
 }
 
 func runFile(relative string, store store.Interface) {
@@ -24,14 +26,12 @@ func runFile(relative string, store store.Interface) {
 	if err != nil {
 		panic(err)
 	}
-	sqlScript := string(file)
-	stmts, err := zclient.Split(sqlScript)
-	if err != nil {
-		panic(err)
-	}
-	for _, sql := range stmts {
+	sql := string(file)
+	offset := int32(0)
+	for offset < int32(len(sql)) {
 		// Analyze the next statement
-		stmt, err := zclient.Analyze(sql, cat.SimpleCatalog())
+		var stmt *zetasql.AnyResolvedStatementProto
+		stmt, offset, err = zclient.Analyze(sql, offset, cat.SimpleCatalog())
 		if err != nil {
 			panic(err)
 		}
