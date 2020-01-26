@@ -22,7 +22,8 @@ import (
 
 func TestInterpreter(t *testing.T) {
 	var actual testFile
-	store := store.Mock()
+	store := store.Open(".rocksdb")
+	defer os.RemoveAll(".rocksdb")
 	cat := meta.AdventureWorks(store)
 	for _, tt := range parseTestCases("./interpreter_test.toml") {
 		stmt, _, err := zclient.Analyze(tt.Query, 0, cat.SimpleCatalog())

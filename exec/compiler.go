@@ -132,6 +132,9 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	case opt.Insert:
 		key := comp.compileOffsets(comp.tableKey(op.Table, op.Columns))
 		value := comp.compileOffsets(comp.tableValue(op.Table, op.Columns))
+		if len(key) == 0 {
+			panic("empty key")
+		}
 		parent = Insert{parent, *op.Table.Table.SerializationId, key, value}
 		return comp.compileOperator(e.Inputs[0], parent)
 	case opt.Values:

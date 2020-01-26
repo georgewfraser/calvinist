@@ -45,7 +45,7 @@ func TestGlobalGet(t *testing.T) {
 func mockServers() (clients [globals.P]*rpc.Client, storage [globals.P]Storage, cleanup func()) {
 	servers, clients, cleanup := mocks.Servers(mocks.StorePort)
 	for i := 0; i < globals.P; i++ {
-		storage[i] = New(i, mocks.RocksDir)
+		storage[i] = New(mocks.RocksDir)
 		servers[i].Register(storage[i])
 	}
 	return

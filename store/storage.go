@@ -11,14 +11,12 @@ import (
 
 // Storage provides a GoRPC-compatible wrapper around *pebble.DB.
 type Storage struct {
-	partition int
-	db        *pebble.DB
+	db *pebble.DB
 }
 
 // New connects to a local RocksDB stored in dir.
-func New(partition int, dir string) Storage {
+func New(dir string) Storage {
 	var s Storage
-	s.partition = partition
 	s.db = newDB(dir)
 	return s
 }

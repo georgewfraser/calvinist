@@ -241,9 +241,11 @@ func (it GetTempTable) Execute(frame Frame, store store.Interface, then Callback
 	panic("TODO")
 }
 func (it Insert) Execute(frame Frame, store store.Interface, then Callback) {
-	key := get(frame, it.Key)
-	value := get(frame, it.Value)
-	store.Put(key, value)
+	var key, value bytes.Buffer
+	binary.Write(&key, binary.LittleEndian, it.Table)
+	get(frame, it.Key, &key)
+	get(frame, it.Value, &value)
+	store.Put(key.Bytes(), value.Bytes())
 	it.Parent.Execute(frame, store, then)
 }
 func (it Values) Execute(frame Frame, store store.Interface, then Callback) {
@@ -287,13 +289,32 @@ func marshal(value interface{}) []byte {
 	return buf.Bytes()
 }
 
-func get(frame Frame, slots []Slot) []byte {
-	var buf bytes.Buffer
+func get(frame Frame, slots []Slot, buf *bytes.Buffer) {
 	for _, s := range slots {
 		// TODO deal with nulls somehow
-		binary.Write(&buf, binary.LittleEndian, frame.Get(s))
+		switch frame.Type(s) {
+		case meta.INT64, meta.BOOL, meta.DOUBLE, meta.ENUM:
+			binary.Write(buf, binary.LittleEndian, frame.Get(s))
+		case meta.NUMERIC:
+			bs := frame.Get(s).(*big.Int).Bytes()
+			writeBytes(buf, bs)
+		case meta.DATE, meta.TIMESTAMP:
+			bs, _ := frame.Get(s).(time.Time).MarshalBinary()
+			writeBytes(buf, bs)
+		case meta.STRING:
+			bs := []byte(frame.Get(s).(string))
+			writeBytes(buf, bs)
+		case meta.BYTES:
+			bs := frame.Get(s).([]byte)
+			writeBytes(buf, bs)
+		case meta.ARRAY:
+			panic("TODO")
+		case meta.STRUCT:
+			panic("TODO")
+		case meta.PROTO:
+			panic("TODO")
+		}
 	}
-	return buf.Bytes()
 }
 
 func put(frame Frame, slots []Slot, tuple []byte) {
@@ -312,21 +333,23 @@ func put(frame Frame, slots []Slot, tuple []byte) {
 			var cell float64
 			binary.Read(buf, binary.LittleEndian, &cell)
 			frame.Set(s, cell)
-		case meta.STRING:
-			var cell string
-			binary.Read(buf, binary.LittleEndian, &cell)
-			frame.Set(s, cell)
-		case meta.BYTES:
-			var cell []byte
-			binary.Read(buf, binary.LittleEndian, &cell)
-			frame.Set(s, cell)
-		case meta.DATE, meta.TIMESTAMP:
-			var cell time.Time
-			binary.Read(buf, binary.LittleEndian, &cell)
-			frame.Set(s, &cell)
 		case meta.ENUM:
 			var cell int32
 			binary.Read(buf, binary.LittleEndian, &cell)
+			frame.Set(s, cell)
+		case meta.NUMERIC:
+			var cell big.Int
+			new(big.Int).SetBytes(readBytes(buf))
+			frame.Set(s, &cell)
+		case meta.DATE, meta.TIMESTAMP:
+			var cell time.Time
+			cell.UnmarshalBinary(readBytes(buf))
+			frame.Set(s, &cell)
+		case meta.STRING:
+			cell := string(readBytes(buf))
+			frame.Set(s, cell)
+		case meta.BYTES:
+			cell := readBytes(buf)
 			frame.Set(s, cell)
 		case meta.ARRAY:
 			panic("TODO")
@@ -334,10 +357,34 @@ func put(frame Frame, slots []Slot, tuple []byte) {
 			panic("TODO")
 		case meta.PROTO:
 			panic("TODO")
-		case meta.NUMERIC:
-			var cell big.Int
-			binary.Read(buf, binary.LittleEndian, &cell)
-			frame.Set(s, &cell)
 		}
 	}
+}
+
+func writeBytes(buf *bytes.Buffer, bs []byte) {
+	err := binary.Write(buf, binary.LittleEndian, int32(len(bs)))
+	if err != nil {
+		panic(err)
+	}
+	n, err := buf.Write(bs)
+	if err != nil {
+		panic(err)
+	}
+	if n != len(bs) {
+		panic(n)
+	}
+}
+
+func readBytes(buf *bytes.Reader) []byte {
+	var length int32
+	binary.Read(buf, binary.LittleEndian, &length)
+	bs := make([]byte, length)
+	n, err := buf.Read(bs)
+	if err != nil {
+		panic(err)
+	}
+	if int32(n) != length {
+		panic(n)
+	}
+	return bs
 }

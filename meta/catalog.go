@@ -125,7 +125,7 @@ func (cat Catalog) Key(table int64) []Column {
 		keyColumns = append(keyColumns, layout.Columns[clusterByColumn])
 		alreadyUsed[clusterByColumn] = true
 	}
-	for _, primaryKeyColumn := range layout.ClusterBy {
+	for _, primaryKeyColumn := range layout.PrimaryKey {
 		if !alreadyUsed[primaryKeyColumn] {
 			keyColumns = append(keyColumns, layout.Columns[primaryKeyColumn])
 		}

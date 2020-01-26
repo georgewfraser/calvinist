@@ -1,8 +1,10 @@
 package exec
 
 import (
+	"fmt"
 	"io/ioutil"
 	"math/rand"
+	"os"
 	"testing"
 	"time"
 
@@ -13,37 +15,59 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-func TestLoadDB(t *testing.T) {
-	store := store.Mock()
-	runFile("../testdb/employees.sql", store)
-	runFile("../testdb/load_departments.dump", store)
-	runFile("../testdb/load_dept_emp.dump", store)
-}
-
-func runFile(relative string, store store.Interface) {
-	cat := meta.New(store)
-	file, err := ioutil.ReadFile(relative)
-	if err != nil {
-		panic(err)
+func employeesDB() store.Interface {
+	dir := "../testdb/.rocksdb"
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		return store.Open(dir)
 	}
-	sql := string(file)
-	offset := int32(0)
-	for offset < int32(len(sql)) {
-		// Analyze the next statement
-		var stmt *zetasql.AnyResolvedStatementProto
-		stmt, offset, err = zclient.Analyze(sql, offset, cat.SimpleCatalog())
+	store := store.Open(dir)
+	files := []string{
+		"../testdb/employees.sql",
+		"../testdb/load_departments.dump",
+		"../testdb/load_dept_emp.dump",
+		"../testdb/load_dept_manager.dump",
+		"../testdb/load_employees.dump",
+		"../testdb/load_salaries1.dump",
+		"../testdb/load_titles.dump",
+	}
+	for _, relative := range files {
+		cat := meta.New(store)
+		file, err := ioutil.ReadFile(relative)
 		if err != nil {
 			panic(err)
 		}
-		// Optimize and execute
-		optimized, _ := opt.Optimize(opt.Convert(stmt), cat)
-		interpreter, types := interpret(optimized, cat)
-		slots := make([]interface{}, len(types))
-		now := time.Date(2020, 1, 1, 2, 3, 4, 0, time.UTC)
-		seed := rand.New(rand.NewSource(0))
-		frame := mockFrame{now, seed, slots, types}
-		interpreter.Execute(frame, store, func(frame Frame) {
-			// Nothing to do, we are executing for side-effects on store
-		})
+		sql := string(file)
+		offset := int32(0)
+		for offset < int32(len(sql)) {
+			println(fmt.Sprintf("%s:%d", relative, offset))
+			// Analyze the next statement
+			var stmt *zetasql.AnyResolvedStatementProto
+			stmt, offset, err = zclient.Analyze(sql, offset, cat.SimpleCatalog())
+			if err != nil {
+				panic(err)
+			}
+			// Optimize and execute
+			optimized, _ := opt.Optimize(opt.Convert(stmt), cat)
+			interpreter, types := interpret(optimized, cat)
+			slots := make([]interface{}, len(types))
+			now := time.Date(2020, 1, 1, 2, 3, 4, 0, time.UTC)
+			seed := rand.New(rand.NewSource(0))
+			frame := mockFrame{now, seed, slots, types}
+			interpreter.Execute(frame, store, func(frame Frame) {
+				// Nothing to do, we are executing for side-effects on store
+			})
+		}
+	}
+	store.Flush()
+	return store
+}
+
+func TestTestDB(t *testing.T) {
+	store := employeesDB()
+	defer store.Close()
+	key, value := store.Next([]byte{})
+	for i := 0; i < 100; i++ {
+		println(string(key), string(value))
+		key, value = store.Next(key)
 	}
 }

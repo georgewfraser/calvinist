@@ -292,7 +292,7 @@ func createZetaSqlServer(docker *client.Client) string {
 		panic(err)
 	}
 	containerConfig := &container.Config{
-		Image:        "gcr.io/analog-delight-604/zetasql-server:dev",
+		Image:        "gcr.io/analog-delight-604/zetasql-server@sha256:93ba0c9ad4bbddd50a2b3ed1722fb81f31263afc8c28c23e7e7be61158b0e7ab",
 		ExposedPorts: exposedPorts,
 	}
 	hostConfig := &container.HostConfig{

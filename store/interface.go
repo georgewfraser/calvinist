@@ -9,4 +9,6 @@ type Interface interface {
 	Next([]byte) (key, value []byte)
 	Put(key, value []byte)
 	Delete([]byte)
+	Flush()
+	Close()
 }
