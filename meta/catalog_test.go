@@ -8,8 +8,9 @@ import (
 
 func TestStore(t *testing.T) {
 	store := store.Mock()
-	store.Put([]byte("foo"), []byte("bar"))
-	bar := string(store.Get([]byte("foo")))
+	store.Set([]byte("foo"), []byte("bar"))
+	value, _ := store.Get([]byte("foo"))
+	bar := string(value)
 	if bar != "bar" {
 		t.Error(bar)
 	}

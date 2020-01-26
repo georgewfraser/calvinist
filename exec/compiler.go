@@ -66,8 +66,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 		return TableFreeScan{parent}
 	case opt.SeqScan:
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
-		types := comp.compileTypes(op.Table.Parent.ColumnList)
-		return SeqScan{parent, *op.Table.Table.SerializationId, slots, types}
+		return SeqScan{parent, *op.Table.Table.SerializationId, slots}
 	case opt.IndexScan:
 		index := comp.cat.IndexFromRef(op.Index)
 		equals := comp.compileNode(op.Equals)
@@ -81,8 +80,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	case opt.Project:
 		compute := comp.compileNodes(op.Compute)
 		slots := comp.compileOffsets(op.As)
-		types := comp.compileTypes(op.As)
-		parent = Project{parent, compute, slots, types}
+		parent = Project{parent, compute, slots}
 		return comp.compileOperator(e.Inputs[0], parent)
 	case opt.NestedLoop:
 		left := comp.compileOperator(e.Inputs[0], Output{})
@@ -175,18 +173,6 @@ func (comp *compiler) compileOffsets(cs []*zetasql.ResolvedColumnProto) []Slot {
 		slots[i] = comp.compileOffset(c)
 	}
 	return slots
-}
-
-func (comp *compiler) compileType(c *zetasql.ResolvedColumnProto) meta.Type {
-	return meta.TypeOf(c.Type)
-}
-
-func (comp *compiler) compileTypes(cs []*zetasql.ResolvedColumnProto) []meta.Type {
-	types := make([]meta.Type, len(cs))
-	for i, c := range cs {
-		types[i] = comp.compileType(c)
-	}
-	return types
 }
 
 func (comp *compiler) compileNodes(es []opt.ScalarExpr) []Node {

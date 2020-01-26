@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"time"
 
+	"github.com/cockroachdb/pebble"
 	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/opt"
 	"github.com/georgewfraser/calvinist/store"
@@ -26,6 +27,7 @@ type Frame interface {
 	IsNull(Slot) bool
 	SetNull(Slot)
 	Type(Slot) meta.Type
+	String() string
 }
 
 type (
@@ -39,7 +41,6 @@ type (
 		Parent Iterator
 		Table  int64
 		Slots  []Slot
-		Types  []meta.Type
 	}
 
 	IndexScan struct {
@@ -59,7 +60,6 @@ type (
 		Parent  Iterator
 		Compute []Node
 		Slots   []Slot
-		Types   []meta.Type
 	}
 
 	NestedLoop struct {
@@ -159,31 +159,51 @@ func (it TableFreeScan) Execute(frame Frame, store store.Interface, then Callbac
 	it.Parent.Execute(frame, store, then)
 }
 func (it SeqScan) Execute(frame Frame, store store.Interface, then Callback) {
-	from, until := make([]byte, 4), make([]byte, 4)
-	binary.LittleEndian.PutUint32(from[:], uint32(it.Table))
-	binary.LittleEndian.PutUint32(until[:], uint32(it.Table+1))
-	var value []byte
-	for bytes.Compare(from, until) < 0 {
-		from, value = store.Next(from)
-		put(frame, it.Slots, value)
+	from, until := make([]byte, 8), make([]byte, 8)
+	binary.LittleEndian.PutUint64(from[:], uint64(it.Table))
+	binary.LittleEndian.PutUint64(until[:], uint64(it.Table+1))
+	iter := store.NewIter(&pebble.IterOptions{
+		LowerBound: from,
+		UpperBound: until,
+	})
+	defer iter.Close()
+	for iter.First(); iter.Valid(); iter.Next() {
+		put(frame, it.Slots, iter.Value())
 		it.Parent.Execute(frame, store, then)
 	}
 }
 func (it IndexScan) Execute(frame Frame, store store.Interface, then Callback) {
 	// The index is a map (indexId, indexColumn, clusterByColumns, otherPrimaryKeyColumns) -> nil
 	// The table is a map (tableId, clusterByColumns, otherPrimaryKeyColumns) -> value
+	// Compute (indexId, indexColumn)
 	indexColumn := marshal(it.Equals.Execute(frame))
 	indexPrefix := make([]byte, len(indexColumn)+8)
-	binary.LittleEndian.PutUint64(indexPrefix, uint64(it.Table))
+	binary.LittleEndian.PutUint64(indexPrefix, uint64(it.Index))
 	copy(indexPrefix[8:], indexColumn)
-	indexKey, _ := store.Next(indexPrefix)
-	for bytes.HasPrefix(indexKey, indexPrefix) {
+	// Iterate over the part of the tablespace with prefix (indexId, indexColumn), which is the index range we're interested in
+	iter := store.NewIter(&pebble.IterOptions{
+		LowerBound: indexPrefix,
+	})
+	defer iter.Close()
+	for iter.First(); iter.Valid(); iter.Next() {
+		indexKey := iter.Key()
+		if !bytes.HasPrefix(indexKey, indexPrefix) {
+			return
+		}
+		// Extract (clusterByColumns, otherPrimaryKeyColumns) from the index key
+		indexSuffix := indexKey[len(indexPrefix):]
+		// Compute (tableId, clusterByColumns, otherPrimaryKeyColumns)
 		tableKey := make([]byte, len(indexKey)-len(indexPrefix)+8)
 		binary.LittleEndian.PutUint64(tableKey, uint64(it.Table))
-		copy(tableKey[8:], indexKey[len(indexPrefix):])
-		put(frame, it.Slots, store.Get(tableKey))
+		copy(tableKey[8:], indexSuffix)
+		// Look up a row in the table
+		tableValue, err := store.Get(tableKey)
+		if err != nil {
+			panic(err)
+		}
+		// Execute the parent operator
+		put(frame, it.Slots, tableValue)
 		it.Parent.Execute(frame, store, then)
-		indexKey, _ = store.Next(indexKey)
 	}
 }
 func (it Filter) Execute(frame Frame, store store.Interface, then Callback) {
@@ -245,7 +265,7 @@ func (it Insert) Execute(frame Frame, store store.Interface, then Callback) {
 	binary.Write(&key, binary.LittleEndian, it.Table)
 	get(frame, it.Key, &key)
 	get(frame, it.Value, &value)
-	store.Put(key.Bytes(), value.Bytes())
+	store.Set(key.Bytes(), value.Bytes())
 	it.Parent.Execute(frame, store, then)
 }
 func (it Values) Execute(frame Frame, store store.Interface, then Callback) {

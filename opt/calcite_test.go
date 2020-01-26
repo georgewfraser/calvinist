@@ -852,7 +852,7 @@ func IgnoreTestCalcite(t *testing.T) {
 		if tt.skip {
 			continue
 		}
-		stmt, err := zclient.Analyze(tt.query, cat.SimpleCatalog())
+		stmt, _, err := zclient.Analyze(tt.query, 0, cat.SimpleCatalog())
 		if err != nil {
 			t.Errorf("calcite:\n\tinput:\t\t%s\n\terror:\n\t\t%s", tt.query, err)
 			return

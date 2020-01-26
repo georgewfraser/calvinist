@@ -9,24 +9,25 @@ import (
 )
 
 func TestSplit(t *testing.T) {
-	stmts, err := zclient.Split("select 1; select 2")
+	_, offset, err := zclient.Analyze("select 1; select 2", 0, zclient.EmptyCatalog())
 	if err != nil {
 		t.Error(err)
 	}
-	if len(stmts) != 2 {
-		t.Error(stmts)
+	_, offset, err = zclient.Analyze("select 1; select 2", offset, zclient.EmptyCatalog())
+	if err != nil {
+		t.Error(err)
 	}
 }
 
 func TestNonDefaultFunction(t *testing.T) {
-	_, err := zclient.Analyze(`select -numeric '1.0'`, zclient.EmptyCatalog())
+	_, _, err := zclient.Analyze(`select -numeric '1.0'`, 0, zclient.EmptyCatalog())
 	if err != nil {
 		t.Error(err)
 	}
 }
 
 func TestAnalyze(t *testing.T) {
-	resp, err := zclient.Analyze(`select first_name like 'A%', count(*) from person group by 1`, AdventureWorks())
+	resp, _, err := zclient.Analyze(`select first_name like 'A%', count(*) from person group by 1`, 0, AdventureWorks())
 	if err != nil {
 		t.Error(err)
 	}
@@ -61,7 +62,7 @@ func TestIdAssignment(t *testing.T) {
 		},
 	}
 	// ZetaSQL seems to assign columns ids that are unique *within* the current query
-	stmt, err := zclient.Analyze(`select foo1.id, foo2.id, bar.id from foo foo1, foo foo2, bar`, cat)
+	stmt, _, err := zclient.Analyze(`select foo1.id, foo2.id, bar.id from foo foo1, foo foo2, bar`, 0, cat)
 	if err != nil {
 		t.Error(err)
 		return
@@ -93,7 +94,7 @@ func TestIdAssignment(t *testing.T) {
 		t.Error(foo1)
 	}
 	// In a new query, the counter resets, so bar is now 1 instead of 3
-	stmt, err = zclient.Analyze(`select id from bar`, cat)
+	stmt, _, err = zclient.Analyze(`select id from bar`, 0, cat)
 	if err != nil {
 		t.Error(err)
 		return

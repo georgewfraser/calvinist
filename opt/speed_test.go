@@ -14,7 +14,7 @@ func BenchmarkOpt(b *testing.B) {
 	tests := parseTestCases("./optimizer_test.toml")
 	exprs := make([]OperatorExpr, len(tests))
 	for i, tt := range tests {
-		stmt, err := zclient.Analyze(tt.Query, cat.SimpleCatalog())
+		stmt, _, err := zclient.Analyze(tt.Query, 0, cat.SimpleCatalog())
 		if err != nil {
 			panic(err)
 		}

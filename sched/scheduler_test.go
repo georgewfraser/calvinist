@@ -22,7 +22,7 @@ func mockServers() (partitions [globals.P]testNode, cleanup func()) {
 	servers, clients, cleanup := mocks.Servers(mocks.SchedPort)
 	for i := 0; i < globals.P; i++ {
 		partitions[i].client = clients[i]
-		partitions[i].storage = store.New(i, mocks.RocksDir)
+		partitions[i].storage = store.New(mocks.RocksDir)
 		partitions[i].sequencer = seq.New(i, mocks.LogDir, clients)
 		partitions[i].scheduler = New(i, 0, partitions[i].storage, clients)
 		servers[i].Register(partitions[i].storage)

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/cockroachdb/pebble"
 	"github.com/georgewfraser/calvinist/store"
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
@@ -25,9 +26,9 @@ func (cat Catalog) CreateDatabase(name ...string) {
 	if len(name) == 0 {
 		return
 	}
-	value := int64(cat.countPrefix("system.databases."))
+	value := int64(cat.countPrefix([]byte("system.databases.")))
 	key := fmt.Sprintf("system.databases.%s", strings.Join(name, "."))
-	cat.store.Put([]byte(key), i64b(value))
+	cat.store.Set([]byte(key), i64b(value))
 }
 
 func (cat Catalog) CreateTable(name []string, columns []Column, primaryKey, partitionBy, clusterBy []int) int64 {
@@ -38,18 +39,18 @@ func (cat Catalog) CreateTable(name []string, columns []Column, primaryKey, part
 
 func (cat Catalog) PutTableCardinality(table int64, cardinality int64) {
 	key := fmt.Sprintf("system.stats.%d", table)
-	cat.store.Put([]byte(key), i64b(cardinality))
+	cat.store.Set([]byte(key), i64b(cardinality))
 }
 
 func (cat Catalog) PutColumnUniqueCardinality(table int64, column int, cardinality int64) {
 	key := fmt.Sprintf("system.stats.%d.%d", table, column)
-	cat.store.Put([]byte(key), i64b(cardinality))
+	cat.store.Set([]byte(key), i64b(cardinality))
 }
 
 func (cat Catalog) createTableName(name []string) int64 {
-	value := int64(cat.countPrefix("system.tables."))
+	value := int64(cat.countPrefix([]byte("system.tables.")))
 	key := fmt.Sprintf("system.tables.%s", strings.Join(name, "."))
-	cat.store.Put([]byte(key), i64b(value))
+	cat.store.Set([]byte(key), i64b(value))
 	return value
 }
 
@@ -57,45 +58,47 @@ func (cat Catalog) createLayout(table int64, columns []Column, primaryKey, parti
 	var value bytes.Buffer
 	gob.NewEncoder(&value).Encode(layout{columns, primaryKey, partitionBy, clusterBy})
 	key := fmt.Sprintf("system.layouts.%d", table)
-	cat.store.Put([]byte(key), value.Bytes())
+	cat.store.Set([]byte(key), value.Bytes())
 }
 
-func (cat Catalog) countPrefix(prefix string) int {
+func (cat Catalog) countPrefix(prefix []byte) int {
 	count := 0
-	key, _ := cat.store.Next([]byte(prefix))
-	for key != nil && bytes.HasPrefix(key, []byte(prefix)) {
+	iter := cat.store.NewIter(&pebble.IterOptions{
+		LowerBound: prefix,
+	})
+	defer iter.Close()
+	for iter.First(); iter.Valid() && bytes.HasPrefix(iter.Key(), prefix); iter.Next() {
 		count++
-		key, _ = cat.store.Next(key)
 	}
 	return count
 }
 
 func (cat Catalog) Database(name ...string) int64 {
 	key := fmt.Sprintf("system.databases.%s", strings.Join(name, "."))
-	value := cat.store.Get([]byte(key))
-	if value == nil {
-		panic("no database " + strings.Join(name, "."))
+	value, err := cat.store.Get([]byte(key))
+	if err != nil {
+		panic(err)
 	}
-	return b64i(cat.store.Get([]byte(key)))
+	return b64i(value)
 }
 
 func (cat Catalog) Table(name ...string) int64 {
 	key := fmt.Sprintf("system.tables.%s", strings.Join(name, "."))
-	value := cat.store.Get([]byte(key))
-	if value == nil {
-		panic("no table " + strings.Join(name, "."))
+	value, err := cat.store.Get([]byte(key))
+	if err != nil {
+		panic(err)
 	}
-	return b64i(cat.store.Get([]byte(key)))
+	return b64i(value)
 }
 
 func (cat Catalog) layout(table int64) layout {
 	key := fmt.Sprintf("system.layouts.%d", table)
-	value := cat.store.Get([]byte(key))
-	if value == nil {
-		panic(table)
+	value, err := cat.store.Get([]byte(key))
+	if err != nil {
+		panic(err)
 	}
 	var layout layout
-	err := gob.NewDecoder(bytes.NewReader(value)).Decode(&layout)
+	err = gob.NewDecoder(bytes.NewReader(value)).Decode(&layout)
 	if err != nil {
 		panic(err)
 	}
@@ -149,21 +152,34 @@ func (cat Catalog) IndexFromRef(name *zetasql.ResolvedColumnProto) int64 {
 
 func (cat Catalog) Cardinality(table int64) int64 {
 	key := fmt.Sprintf("system.stats.%d", table)
-	return b64i(cat.store.Get([]byte(key)))
+	value, err := cat.store.Get([]byte(key))
+	if err != nil {
+		panic(err)
+	}
+	return b64i(value)
 }
 
 func (cat Catalog) ColumnUniqueCardinality(table int64, column int) int64 {
 	key := fmt.Sprintf("system.stats.%d.%d", table, column)
-	return b64i(cat.store.Get([]byte(key)))
+	value, err := cat.store.Get([]byte(key))
+	if err != nil {
+		panic(err)
+	}
+	return b64i(value)
 }
 
 func (cat Catalog) SimpleCatalog() *zetasql.SimpleCatalogProto {
 	root := zclient.EmptyCatalog()
-	for key, value := cat.store.Next([]byte("system.tables.")); key != nil; key, value = cat.store.Next(key) {
-		name := string(key)
+	prefix := []byte("system.tables.")
+	iter := cat.store.NewIter(&pebble.IterOptions{
+		LowerBound: prefix,
+	})
+	defer iter.Close()
+	for iter.First(); iter.Valid() && bytes.HasPrefix(iter.Key(), prefix); iter.Next() {
+		name := string(iter.Key())
 		name = name[len("system.tables."):]
 		path := strings.Split(name, ".")
-		id := b64i(value)
+		id := b64i(iter.Value())
 		var columns []*zetasql.SimpleColumnProto
 		for _, column := range cat.Columns(id) {
 			name := column.Name

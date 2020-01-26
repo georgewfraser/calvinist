@@ -19,7 +19,7 @@ func TestRewrite(t *testing.T) {
 	}
 	defer out.Close()
 	for _, tt := range parseTestCases("./rewrite_test.toml") {
-		stmt, err := zclient.Analyze(tt.Query, cat.SimpleCatalog())
+		stmt, _, err := zclient.Analyze(tt.Query, 0, cat.SimpleCatalog())
 		if err != nil {
 			panic(err)
 		}
