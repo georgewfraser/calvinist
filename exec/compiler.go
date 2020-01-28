@@ -68,9 +68,9 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
 		return SeqScan{parent, *op.Table.Table.SerializationId, slots}
 	case opt.IndexScan:
-		index := comp.cat.IndexFromRef(op.Index)
-		equals := comp.compileNode(op.Equals)
 		table := *op.Table.Table.SerializationId
+		index := comp.cat.Index(table, *op.Index.Name)
+		equals := comp.compileNode(op.Equals)
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
 		return IndexScan{parent, index, equals, table, slots}
 	case opt.Filter:
@@ -89,9 +89,9 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 		mark := comp.compileOffset(op.Mark)
 		return NestedLoop{left, right, op.JoinType, predicate, mark}
 	case opt.IndexLoop:
-		index := comp.cat.IndexFromRef(op.Index)
-		equals := comp.compileNode(op.Equals)
 		table := *op.Table.Table.SerializationId
+		index := comp.cat.Index(table, *op.Index.Name)
+		equals := comp.compileNode(op.Equals)
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
 		left := IndexScan{Output{}, index, equals, table, slots}
 		right := comp.compileOperator(e.Inputs[0], Output{})

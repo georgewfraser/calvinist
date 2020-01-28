@@ -105,6 +105,19 @@ func (cat Catalog) layout(table int64) layout {
 	return layout
 }
 
+func (cat Catalog) Tables() []int64 {
+	prefix := []byte("system.tables.")
+	iter := cat.store.NewIter(&pebble.IterOptions{
+		LowerBound: prefix,
+	})
+	defer iter.Close()
+	var tables []int64
+	for iter.First(); iter.Valid() && bytes.HasPrefix(iter.Key(), prefix); iter.Next() {
+		tables = append(tables, int64(binary.LittleEndian.Uint64(iter.Value())))
+	}
+	return tables
+}
+
 func (cat Catalog) Columns(table int64) []Column {
 	return cat.layout(table).Columns
 }
@@ -136,17 +149,7 @@ func (cat Catalog) Key(table int64) []Column {
 	return keyColumns
 }
 
-func (cat Catalog) Index(table int64, name string) int {
-	panic("TODO")
-}
-
-func (cat Catalog) ColumnFromRef(name *zetasql.ResolvedColumnProto) (table int64, column int) {
-	table = cat.Table(strings.Split(*name.TableName, ".")...)
-	column = cat.Column(table, *name.Name)
-	return
-}
-
-func (cat Catalog) IndexFromRef(name *zetasql.ResolvedColumnProto) int64 {
+func (cat Catalog) Index(table int64, name string) int64 {
 	panic("TODO")
 }
 

@@ -184,7 +184,7 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		props.cardinality = ss.cat.Cardinality(table)
 		props.columnUniqueCardinality = make(map[int64]int64)
 		for _, c := range props.schema {
-			_, column := ss.cat.ColumnFromRef(c)
+			column := ss.cat.Column(table, *c.Name)
 			props.columnUniqueCardinality[*c.ColumnId] = ss.cat.ColumnUniqueCardinality(table, column)
 		}
 		return props

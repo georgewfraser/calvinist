@@ -1,7 +1,9 @@
 package exec
 
 import (
+	"fmt"
 	"math/rand"
+	"strings"
 	"time"
 
 	"github.com/georgewfraser/calvinist/meta"
@@ -36,4 +38,11 @@ func (frame mockFrame) SetNull(i Slot) {
 }
 func (frame mockFrame) Type(i Slot) meta.Type {
 	return frame.types[i]
+}
+func (frame mockFrame) String() string {
+	var acc strings.Builder
+	for _, s := range frame.slots {
+		acc.WriteString(fmt.Sprintf("%v ", s))
+	}
+	return acc.String()
 }

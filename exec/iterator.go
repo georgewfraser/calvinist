@@ -3,7 +3,6 @@ package exec
 import (
 	"bytes"
 	"encoding/binary"
-	"math/big"
 	"math/rand"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/opt"
 	"github.com/georgewfraser/calvinist/store"
+	"github.com/georgewfraser/calvinist/tuple"
 )
 
 type Callback func(Frame)
@@ -309,102 +309,15 @@ func marshal(value interface{}) []byte {
 	return buf.Bytes()
 }
 
-func get(frame Frame, slots []Slot, buf *bytes.Buffer) {
+func get(frame Frame, slots []Slot, out *bytes.Buffer) {
 	for _, s := range slots {
-		// TODO deal with nulls somehow
-		switch frame.Type(s) {
-		case meta.INT64, meta.BOOL, meta.DOUBLE, meta.ENUM:
-			binary.Write(buf, binary.LittleEndian, frame.Get(s))
-		case meta.NUMERIC:
-			bs := frame.Get(s).(*big.Int).Bytes()
-			writeBytes(buf, bs)
-		case meta.DATE, meta.TIMESTAMP:
-			bs, _ := frame.Get(s).(time.Time).MarshalBinary()
-			writeBytes(buf, bs)
-		case meta.STRING:
-			bs := []byte(frame.Get(s).(string))
-			writeBytes(buf, bs)
-		case meta.BYTES:
-			bs := frame.Get(s).([]byte)
-			writeBytes(buf, bs)
-		case meta.ARRAY:
-			panic("TODO")
-		case meta.STRUCT:
-			panic("TODO")
-		case meta.PROTO:
-			panic("TODO")
-		}
+		tuple.MarshalValue(frame.Get(s), frame.Type(s), out)
 	}
 }
 
-func put(frame Frame, slots []Slot, tuple []byte) {
-	buf := bytes.NewReader(tuple)
+func put(frame Frame, slots []Slot, value []byte) {
+	in := bytes.NewReader(value)
 	for _, s := range slots {
-		switch frame.Type(s) {
-		case meta.INT64:
-			var cell int64
-			binary.Read(buf, binary.LittleEndian, &cell)
-			frame.Set(s, cell)
-		case meta.BOOL:
-			var cell bool
-			binary.Read(buf, binary.LittleEndian, &cell)
-			frame.Set(s, cell)
-		case meta.DOUBLE:
-			var cell float64
-			binary.Read(buf, binary.LittleEndian, &cell)
-			frame.Set(s, cell)
-		case meta.ENUM:
-			var cell int32
-			binary.Read(buf, binary.LittleEndian, &cell)
-			frame.Set(s, cell)
-		case meta.NUMERIC:
-			var cell big.Int
-			new(big.Int).SetBytes(readBytes(buf))
-			frame.Set(s, &cell)
-		case meta.DATE, meta.TIMESTAMP:
-			var cell time.Time
-			cell.UnmarshalBinary(readBytes(buf))
-			frame.Set(s, &cell)
-		case meta.STRING:
-			cell := string(readBytes(buf))
-			frame.Set(s, cell)
-		case meta.BYTES:
-			cell := readBytes(buf)
-			frame.Set(s, cell)
-		case meta.ARRAY:
-			panic("TODO")
-		case meta.STRUCT:
-			panic("TODO")
-		case meta.PROTO:
-			panic("TODO")
-		}
+		frame.Set(s, tuple.UnmarshalValue(in, frame.Type(s)))
 	}
-}
-
-func writeBytes(buf *bytes.Buffer, bs []byte) {
-	err := binary.Write(buf, binary.LittleEndian, int32(len(bs)))
-	if err != nil {
-		panic(err)
-	}
-	n, err := buf.Write(bs)
-	if err != nil {
-		panic(err)
-	}
-	if n != len(bs) {
-		panic(n)
-	}
-}
-
-func readBytes(buf *bytes.Reader) []byte {
-	var length int32
-	binary.Read(buf, binary.LittleEndian, &length)
-	bs := make([]byte, length)
-	n, err := buf.Read(bs)
-	if err != nil {
-		panic(err)
-	}
-	if int32(n) != length {
-		panic(n)
-	}
-	return bs
 }
