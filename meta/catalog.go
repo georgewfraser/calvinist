@@ -149,8 +149,26 @@ func (cat Catalog) Key(table int64) []Column {
 	return keyColumns
 }
 
-func (cat Catalog) Index(table int64, name string) int64 {
-	panic("TODO")
+func (cat Catalog) CreateIndex(table int64, column int) int64 {
+	key := fmt.Sprintf("system.index.%d.%d", table, column)
+	value := int64(cat.countPrefix([]byte("system.index.")))
+	cat.store.Set([]byte(key), i64b(value))
+	return value
+}
+
+func (cat Catalog) IsIndex(table int64, column int) bool {
+	key := fmt.Sprintf("system.index.%d.%d", table, column)
+	value, _ := cat.store.Get([]byte(key))
+	return value != nil
+}
+
+func (cat Catalog) Index(table int64, column int) int64 {
+	key := fmt.Sprintf("system.index.%d.%d", table, column)
+	value, err := cat.store.Get([]byte(key))
+	if err != nil {
+		panic(err)
+	}
+	return int64(binary.LittleEndian.Uint64(value))
 }
 
 func (cat Catalog) Cardinality(table int64) int64 {

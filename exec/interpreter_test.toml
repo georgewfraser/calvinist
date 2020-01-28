@@ -825,3 +825,7 @@ Expect = [2020-01-01T02:03:04Z]
 [[Test]]
 Query = "select rand()"
 Expect = [0.9451961492941164]
+
+[[Test]]
+Query = "select first_name from test.employees where emp_no = 10001"
+Expect = ["Georgi"]

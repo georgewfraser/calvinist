@@ -287,6 +287,7 @@ func (it ExecuteDML) Execute(frame Frame, store store.Interface, then Callback) 
 	case opt.CreateDatabase:
 		meta.New(store).CreateDatabase(dml.Name...)
 	case opt.CreateTable:
+		// TODO implement ReplaceIfNotExists
 		meta.New(store).CreateTable(dml.Name, dml.Columns, dml.PrimaryKey, dml.PartitionBy, dml.ClusterBy)
 	case opt.CreateIndex:
 		panic("TODO")

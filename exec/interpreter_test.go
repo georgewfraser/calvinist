@@ -16,14 +16,12 @@ import (
 	"github.com/BurntSushi/toml"
 	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/opt"
-	"github.com/georgewfraser/calvinist/store"
 	"github.com/georgewfraser/calvinist/zclient"
 )
 
 func TestInterpreter(t *testing.T) {
 	var actual testFile
-	store := store.Open(".rocksdb")
-	defer os.RemoveAll(".rocksdb")
+	store := employeesDB()
 	cat := meta.AdventureWorks(store)
 	for _, tt := range parseTestCases("./interpreter_test.toml") {
 		stmt, _, err := zclient.Analyze(tt.Query, 0, cat.SimpleCatalog())

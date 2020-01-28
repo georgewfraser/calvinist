@@ -31,11 +31,11 @@ func (opt *rewrite) bottomUpRewrite(mexpr *multiExpr) OperatorExpr {
 		}
 		for _, before := range rule.pattern().bind(mexpr, &opt.ss) {
 			// Does this rule apply to this expr?
-			if !rule.condition(before) {
+			if !rule.condition(before, opt.ss.cat) {
 				continue
 			}
 			// Apply the rule:
-			after, ok := rule.substitute(before)
+			after, ok := rule.substitute(before, opt.ss.cat)
 			if !ok {
 				continue
 			}
@@ -74,11 +74,11 @@ func (opt *rewrite) topDownRewrite(mexpr *multiExpr) OperatorExpr {
 		}
 		for _, before := range rule.pattern().bind(mexpr, &opt.ss) {
 			// Does this rule apply to this expr?
-			if !rule.condition(before) {
+			if !rule.condition(before, opt.ss.cat) {
 				continue
 			}
 			// Apply the rule:
-			after, ok := rule.substitute(before)
+			after, ok := rule.substitute(before, opt.ss.cat)
 			if !ok {
 				continue
 			}

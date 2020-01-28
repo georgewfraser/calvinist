@@ -1,8 +1,6 @@
 package opt
 
 import (
-	"strings"
-
 	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
@@ -216,7 +214,7 @@ func (r rule) promise(opt *optimizer) int {
 	return 1
 }
 
-func (r rule) condition(op OperatorExpr) bool {
+func (r rule) condition(op OperatorExpr, cat meta.Catalog) bool {
 	switch r {
 	case rulePushImplicitFilterThroughJoin:
 		return len(op.Op.(LogicalJoin).Predicates) > 0
@@ -244,12 +242,12 @@ func (r rule) condition(op OperatorExpr) bool {
 	case ruleLogicalGetToSeqScan:
 		return op.Op.(LogicalGet).Table != nil
 	case ruleLogicalGetToIndexScan:
-		return canIndexScan(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalGet))
+		return canIndexScan(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalGet), cat)
 	case ruleLogicalJoinToIndexLoop:
 		join := op.Op.(LogicalJoin)
 		left := op.Inputs[0].Op.(LogicalGet)
 		right := op.Inputs[1]
-		return canIndexLoop(join, left, right)
+		return canIndexLoop(join, left, right, cat)
 	case ruleLogicalDMLToCreateTableAs:
 		_, ok := op.Op.(LogicalDML).Op.(CreateTable)
 		return ok
@@ -258,7 +256,7 @@ func (r rule) condition(op OperatorExpr) bool {
 	}
 }
 
-func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
+func (r rule) substitute(op OperatorExpr, cat meta.Catalog) (OperatorExpr, bool) {
 	switch r {
 	case rulePullFilterThroughJoin:
 		return pullFilterThroughJoin(op.Op.(LogicalJoin), op.Inputs[0].Op.(LogicalFilter), op.Inputs[0].Inputs[0], op.Inputs[1])
@@ -293,7 +291,9 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	case ruleLogicalGetToSeqScan:
 		return OperatorExpr{SeqScan{op.Op.(LogicalGet)}, op.Inputs, nil}, true
 	case ruleLogicalGetToIndexScan:
-		return indexScan(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalGet)), true
+		filter := op.Op.(LogicalFilter)
+		get := op.Inputs[0].Op.(LogicalGet)
+		return indexScan(filter, get, cat), true
 	case ruleLogicalFilterToFilter:
 		return OperatorExpr{Filter{op.Op.(LogicalFilter)}, op.Inputs, nil}, true
 	case ruleLogicalProjectToProject:
@@ -305,7 +305,7 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 		join := op.Op.(LogicalJoin)
 		left := op.Inputs[0].Op.(LogicalGet)
 		right := op.Inputs[1]
-		return indexLoop(join, left, right), true
+		return indexLoop(join, left, right, cat), true
 	case ruleLogicalJoinToHashJoin:
 		return logicalJoinToHashJoin(op.Op.(LogicalJoin), op.Inputs[0], op.Inputs[1])
 	case ruleLogicalAggregateToAggregateType:
@@ -337,36 +337,35 @@ func (r rule) substitute(op OperatorExpr) (OperatorExpr, bool) {
 	}
 }
 
-func canIndexScan(filter LogicalFilter, get LogicalGet) bool {
+func canIndexScan(filter LogicalFilter, get LogicalGet, cat meta.Catalog) bool {
 	if get.Table == nil {
 		return false
 	}
 	for _, p := range filter.Predicates {
-		if isIndexPredicate(p, get.Table) {
+		if isIndexPredicate(p, get.Table, cat) {
 			return true
 		}
 	}
 	return false
 }
-func isIndexPredicate(p ScalarExpr, table *zetasql.ResolvedTableScanProto) bool {
+func isIndexPredicate(p ScalarExpr, table *zetasql.ResolvedTableScanProto, cat meta.Catalog) bool {
 	if p, ok := p.(Call); ok {
-		return p.Function == FN_EQUAL && isIndexColumn(p.Args[0], table) || isIndexColumn(p.Args[1], table)
+		return p.Function == FN_EQUAL && isIndexColumn(p.Args[0], table, cat) || isIndexColumn(p.Args[1], table, cat)
 	}
 	return false
 }
-func unpackIndexPredicate(p ScalarExpr, table *zetasql.ResolvedTableScanProto) (*zetasql.ResolvedColumnProto, ScalarExpr) {
+func unpackIndexPredicate(p ScalarExpr, table *zetasql.ResolvedTableScanProto, cat meta.Catalog) (*zetasql.ResolvedColumnProto, ScalarExpr) {
 	left, right := p.(Call).Args[0], p.(Call).Args[1]
-	if isIndexColumn(left, table) {
+	if isIndexColumn(left, table, cat) {
 		return left.(Column).Column, right
-	} else if isIndexColumn(right, table) {
+	} else if isIndexColumn(right, table, cat) {
 		return right.(Column).Column, left
 	}
 	panic(p)
 }
-func isIndexColumn(c ScalarExpr, table *zetasql.ResolvedTableScanProto) bool {
+func isIndexColumn(c ScalarExpr, table *zetasql.ResolvedTableScanProto, cat meta.Catalog) bool {
 	if c, ok := c.(Column); ok {
-		// TODO this is a silly hack, we're assuming anything ending in 'id' is indexed.
-		return strings.HasSuffix(*c.Column.Name, "id") && inTable(c.Column, table)
+		return inTable(c.Column, table) && cat.IsIndex(*table.Table.SerializationId, cat.Column(*table.Table.SerializationId, *c.Column.Name))
 	}
 	return false
 }
@@ -378,18 +377,18 @@ func inTable(c *zetasql.ResolvedColumnProto, table *zetasql.ResolvedTableScanPro
 	}
 	return false
 }
-func indexScan(filter LogicalFilter, get LogicalGet) OperatorExpr {
-	index, equals, predicates := splitIndexPredicates(filter.Predicates, get.Table)
+func indexScan(filter LogicalFilter, get LogicalGet, cat meta.Catalog) OperatorExpr {
+	index, equals, predicates := splitIndexPredicates(filter.Predicates, get.Table, cat)
 	scan := makeExpr(IndexScan{get.Table, index, equals})
 	if len(predicates) == 0 {
 		return scan
 	}
 	return makeExpr(Filter{LogicalFilter{predicates}}, scan)
 }
-func splitIndexPredicates(predicates []ScalarExpr, table *zetasql.ResolvedTableScanProto) (index *zetasql.ResolvedColumnProto, equals ScalarExpr, other []ScalarExpr) {
+func splitIndexPredicates(predicates []ScalarExpr, table *zetasql.ResolvedTableScanProto, cat meta.Catalog) (index *zetasql.ResolvedColumnProto, equals ScalarExpr, other []ScalarExpr) {
 	for _, p := range predicates {
-		if index == nil && isIndexPredicate(p, table) {
-			index, equals = unpackIndexPredicate(p, table)
+		if index == nil && isIndexPredicate(p, table, cat) {
+			index, equals = unpackIndexPredicate(p, table, cat)
 		} else {
 			other = append(other, p)
 		}
@@ -397,11 +396,11 @@ func splitIndexPredicates(predicates []ScalarExpr, table *zetasql.ResolvedTableS
 	return
 }
 
-func canIndexLoop(join LogicalJoin, left LogicalGet, right OperatorExpr) bool {
-	return join.JoinType != OuterJoinType && canIndexScan(LogicalFilter{join.Predicates}, left)
+func canIndexLoop(join LogicalJoin, left LogicalGet, right OperatorExpr, cat meta.Catalog) bool {
+	return join.JoinType != OuterJoinType && canIndexScan(LogicalFilter{join.Predicates}, left, cat)
 }
-func indexLoop(join LogicalJoin, left LogicalGet, right OperatorExpr) OperatorExpr {
-	index, equals, predicates := splitIndexPredicates(join.Predicates, left.Table)
+func indexLoop(join LogicalJoin, left LogicalGet, right OperatorExpr, cat meta.Catalog) OperatorExpr {
+	index, equals, predicates := splitIndexPredicates(join.Predicates, left.Table, cat)
 	scan := IndexScan{left.Table, index, equals}
 	return makeExpr(IndexLoop{scan, join.JoinType, predicates, join.Mark}, right)
 }
