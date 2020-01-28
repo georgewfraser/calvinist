@@ -365,7 +365,9 @@ func unpackIndexPredicate(p ScalarExpr, table *zetasql.ResolvedTableScanProto, c
 }
 func isIndexColumn(c ScalarExpr, table *zetasql.ResolvedTableScanProto, cat meta.Catalog) bool {
 	if c, ok := c.(Column); ok {
-		return inTable(c.Column, table) && cat.IsIndex(*table.Table.SerializationId, cat.Column(*table.Table.SerializationId, *c.Column.Name))
+		tableID := *table.Table.SerializationId
+		columnID := cat.Column(*table.Table.SerializationId, *c.Column.Name)
+		return inTable(c.Column, table) && (cat.IsIndex(tableID, columnID) || cat.IsClusteredIndex(tableID, columnID))
 	}
 	return false
 }

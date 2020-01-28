@@ -43,6 +43,13 @@ type (
 		Slots  []Slot
 	}
 
+	ClusteredIndexScan struct {
+		Parent Iterator
+		Equals Node
+		Table  int64
+		Slots  []Slot
+	}
+
 	IndexScan struct {
 		Parent Iterator
 		Index  int64
@@ -169,6 +176,29 @@ func (it SeqScan) Execute(frame Frame, store store.Interface, then Callback) {
 	defer iter.Close()
 	for iter.First(); iter.Valid(); iter.Next() {
 		put(frame, it.Slots, iter.Value())
+		it.Parent.Execute(frame, store, then)
+	}
+}
+func (it ClusteredIndexScan) Execute(frame Frame, store store.Interface, then Callback) {
+	// The table is a map (tableId, clusterByColumns, otherPrimaryKeyColumns) -> value
+	// Compute (clusterByColumns, otherPrimaryKeyColumns)
+	clusterByColumns := marshal(it.Equals.Execute(frame))
+	clusterByPrefix := make([]byte, len(clusterByColumns)+8)
+	binary.LittleEndian.PutUint64(clusterByPrefix, uint64(it.Table))
+	copy(clusterByPrefix[8:], clusterByColumns)
+	// Iterate over the part of the tablespace with prefix (tableId, clusterByColumns, otherPrimaryKeyColumns), which is the index range we're interested in
+	iter := store.NewIter(&pebble.IterOptions{
+		LowerBound: clusterByPrefix,
+	})
+	defer iter.Close()
+	for iter.First(); iter.Valid(); iter.Next() {
+		tableKey := iter.Key()
+		if !bytes.HasPrefix(tableKey, clusterByPrefix) {
+			return
+		}
+		// Execute the parent operator
+		tableValue := iter.Value()
+		put(frame, it.Slots, tableValue)
 		it.Parent.Execute(frame, store, then)
 	}
 }

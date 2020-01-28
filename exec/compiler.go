@@ -69,10 +69,17 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 		return SeqScan{parent, *op.Table.Table.SerializationId, slots}
 	case opt.IndexScan:
 		table := *op.Table.Table.SerializationId
-		index := comp.cat.Index(table, comp.cat.Column(table, *op.Index.Name))
-		equals := comp.compileNode(op.Equals)
-		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
-		return IndexScan{parent, index, equals, table, slots}
+		column := comp.cat.Column(table, *op.Index.Name)
+		if comp.cat.IsClusteredIndex(table, column) {
+			equals := comp.compileNode(op.Equals)
+			slots := comp.compileOffsets(op.Table.Parent.ColumnList)
+			return ClusteredIndexScan{parent, equals, table, slots}
+		} else if comp.cat.IsIndex(table, column) {
+			index := comp.cat.Index(table, column)
+			equals := comp.compileNode(op.Equals)
+			slots := comp.compileOffsets(op.Table.Parent.ColumnList)
+			return IndexScan{parent, index, equals, table, slots}
+		}
 	case opt.Filter:
 		predicate := comp.compilePredicate(op.Predicates)
 		parent = Filter{parent, predicate}

@@ -171,6 +171,14 @@ func (cat Catalog) Index(table int64, column int) int64 {
 	return int64(binary.LittleEndian.Uint64(value))
 }
 
+func (cat Catalog) IsClusteredIndex(table int64, column int) bool {
+	layout := cat.layout(table)
+	if len(layout.ClusterBy) > 0 {
+		return column == layout.ClusterBy[0]
+	}
+	return column == layout.PrimaryKey[0]
+}
+
 func (cat Catalog) Cardinality(table int64) int64 {
 	key := fmt.Sprintf("system.stats.%d", table)
 	value, err := cat.store.Get([]byte(key))
