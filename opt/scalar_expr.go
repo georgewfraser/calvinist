@@ -8,13 +8,13 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/georgewfraser/calvinist/meta"
+	"github.com/georgewfraser/calvinist/tuple"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 type ScalarExpr interface {
 	exprNode()
-	Type() meta.Type
+	Type() tuple.Column
 	used() Schema
 	correlated(inputs []Schema) bool
 	hash(hash.Hash32)
@@ -23,8 +23,8 @@ type ScalarExpr interface {
 }
 
 type Literal struct {
-	Value  interface{}
-	AsType meta.Type
+	Value interface{}
+	As    tuple.Column
 }
 
 type Column struct {
@@ -34,13 +34,13 @@ type Column struct {
 type Call struct {
 	Function Function
 	Args     []ScalarExpr
-	Types    []meta.Type
-	Returns  meta.Type
+	Types    []tuple.Column
+	Returns  tuple.Column
 }
 
 type Cast struct {
 	Value    ScalarExpr
-	From, To meta.Type
+	From, To tuple.Column
 }
 
 func (Literal) exprNode() {}
@@ -48,10 +48,10 @@ func (Column) exprNode()  {}
 func (Call) exprNode()    {}
 func (Cast) exprNode()    {}
 
-func (e Literal) Type() meta.Type { return e.AsType }
-func (e Column) Type() meta.Type  { return meta.TypeOf(e.Column.Type) }
-func (e Call) Type() meta.Type    { return e.Returns }
-func (e Cast) Type() meta.Type    { return e.To }
+func (e Literal) Type() tuple.Column { return e.As }
+func (e Column) Type() tuple.Column  { return TypeOf(e.Column.Type) }
+func (e Call) Type() tuple.Column    { return e.Returns }
+func (e Cast) Type() tuple.Column    { return e.To }
 
 func (e Literal) used() Schema {
 	return emptySchema
@@ -91,7 +91,7 @@ func (e Cast) correlated(inputs []Schema) bool {
 
 func (e Literal) hash(h hash.Hash32) {
 	h.Write([]byte(fmt.Sprintf("%v", e.Value)))
-	h.Write([]byte(fmt.Sprintf("%v", e.AsType)))
+	h.Write([]byte(fmt.Sprintf("%v", e.As)))
 }
 func (e Column) hash(h hash.Hash32) {
 	binary.Write(h, binary.LittleEndian, *e.Column.ColumnId)
@@ -109,7 +109,7 @@ func (e Cast) hash(h hash.Hash32) {
 
 func (e Literal) equal(that ScalarExpr) bool {
 	if that, ok := that.(Literal); ok {
-		return reflect.DeepEqual(e.Value, that.Value) && reflect.DeepEqual(e.AsType, that.AsType)
+		return reflect.DeepEqual(e.Value, that.Value) && reflect.DeepEqual(e.As, that.As)
 	}
 	return false
 }
@@ -138,14 +138,14 @@ func (e Call) equal(that ScalarExpr) bool {
 }
 func (e Cast) equal(that ScalarExpr) bool {
 	if that, ok := that.(Cast); ok {
-		return e.Value.equal(that.Value) && e.From == that.From && e.To == that.To
+		return e.Value.equal(that.Value) && e.From.Equal(that.From) && e.To.Equal(that.To)
 	}
 	return false
 }
 
 func (e Literal) String() string {
-	switch e.AsType {
-	case meta.NUMERIC:
+	switch e.As.Type {
+	case tuple.NUMERIC:
 		i := e.Value.(*big.Int)
 		f := new(big.Float).SetInt(i)
 		f.Quo(f, big.NewFloat(1e9))

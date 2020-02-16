@@ -27,9 +27,11 @@ type (
 
 	// IndexScan implements LogicalGet using an index.
 	IndexScan struct {
-		Table  *zetasql.ResolvedTableScanProto
-		Index  *zetasql.ResolvedColumnProto
-		Equals ScalarExpr
+		Table *zetasql.ResolvedTableScanProto
+		// Index exactly matches one index of table, in order.
+		Index []*zetasql.ResolvedColumnProto
+		// Equals may be shorter than Index, in which case this is a prefix-scan.
+		Equals []ScalarExpr
 	}
 
 	// Filter is the canonical implementation of LogicalFilter.
@@ -185,9 +187,7 @@ func (op IndexScan) String() string {
 	s.WriteString(*op.Table.Table.FullName)
 	s.WriteRune(' ')
 	s.WriteRune('(')
-	s.WriteString(*op.Index.Name)
-	s.WriteString(" = ")
-	s.WriteString(op.Equals.String())
+	writeLookup(op.Index, op.Equals, &s)
 	s.WriteRune(')')
 	return s.String()
 }
@@ -209,9 +209,7 @@ func (op IndexLoop) String() string {
 	s.WriteString(*op.Table.Table.FullName)
 	s.WriteRune(' ')
 	s.WriteRune('(')
-	s.WriteString(*op.Index.Name)
-	s.WriteString(" = ")
-	s.WriteString(op.Equals.String())
+	writeLookup(op.Index, op.Equals, &s)
 	s.WriteRune(')')
 	return s.String()
 }

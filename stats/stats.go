@@ -1,7 +1,6 @@
 package stats
 
 import (
-	"bytes"
 	"encoding/binary"
 
 	hll "github.com/axiomhq/hyperloglog"
@@ -22,7 +21,7 @@ func Update(store store.Interface, table int64) {
 
 func collectStats(store store.Interface, table int64) (card int64, cucard []int64) {
 	cat := meta.New(store)
-	columns := cat.Columns(table)
+	columns, _, _, _, _ := cat.Schema(table)
 	// Allocate HLL counters
 	cucardEsts := make([]*hll.Sketch, len(columns))
 	for i := range columns {
@@ -36,18 +35,14 @@ func collectStats(store store.Interface, table int64) (card int64, cucard []int6
 		LowerBound: from,
 		UpperBound: until,
 	})
-	var out bytes.Buffer
 	for iter.First(); iter.Valid(); iter.Next() {
 		card++
-		in := bytes.NewReader(iter.Value())
-		for i, c := range columns {
-			// Convert bytes to value
-			value := tuple.UnmarshalValue(in, c.Type)
-			// Convert value back to bytes
-			tuple.MarshalValue(value, c.Type, &out)
-			// Add bytes to HLL counter
-			cucardEsts[i].Insert(out.Bytes())
-			out.Reset()
+		bss := tuple.Split(iter.Value())
+		for i, bs := range bss {
+			if bs != nil {
+				// Add bytes to HLL counter
+				cucardEsts[i].Insert(bs)
+			}
 		}
 	}
 	// Convert HLL counters to cardinality estimates

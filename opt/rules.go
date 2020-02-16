@@ -2,6 +2,7 @@ package opt
 
 import (
 	"github.com/georgewfraser/calvinist/meta"
+	"github.com/georgewfraser/calvinist/tuple"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
@@ -291,9 +292,7 @@ func (r rule) substitute(op OperatorExpr, cat meta.Catalog) (OperatorExpr, bool)
 	case ruleLogicalGetToSeqScan:
 		return OperatorExpr{SeqScan{op.Op.(LogicalGet)}, op.Inputs, nil}, true
 	case ruleLogicalGetToIndexScan:
-		filter := op.Op.(LogicalFilter)
-		get := op.Inputs[0].Op.(LogicalGet)
-		return indexScan(filter, get, cat), true
+		return indexScan(op.Op.(LogicalFilter), op.Inputs[0].Op.(LogicalGet), cat), true
 	case ruleLogicalFilterToFilter:
 		return OperatorExpr{Filter{op.Op.(LogicalFilter)}, op.Inputs, nil}, true
 	case ruleLogicalProjectToProject:
@@ -338,73 +337,111 @@ func (r rule) substitute(op OperatorExpr, cat meta.Catalog) (OperatorExpr, bool)
 }
 
 func canIndexScan(filter LogicalFilter, get LogicalGet, cat meta.Catalog) bool {
-	if get.Table == nil {
-		return false
-	}
-	for _, p := range filter.Predicates {
-		if isIndexPredicate(p, get.Table, cat) {
-			return true
-		}
-	}
-	return false
-}
-func isIndexPredicate(p ScalarExpr, table *zetasql.ResolvedTableScanProto, cat meta.Catalog) bool {
-	if p, ok := p.(Call); ok {
-		return p.Function == FN_EQUAL && isIndexColumn(p.Args[0], table, cat) || isIndexColumn(p.Args[1], table, cat)
-	}
-	return false
-}
-func unpackIndexPredicate(p ScalarExpr, table *zetasql.ResolvedTableScanProto, cat meta.Catalog) (*zetasql.ResolvedColumnProto, ScalarExpr) {
-	left, right := p.(Call).Args[0], p.(Call).Args[1]
-	if isIndexColumn(left, table, cat) {
-		return left.(Column).Column, right
-	} else if isIndexColumn(right, table, cat) {
-		return right.(Column).Column, left
-	}
-	panic(p)
-}
-func isIndexColumn(c ScalarExpr, table *zetasql.ResolvedTableScanProto, cat meta.Catalog) bool {
-	if c, ok := c.(Column); ok {
-		tableID := *table.Table.SerializationId
-		columnID := cat.Column(*table.Table.SerializationId, *c.Column.Name)
-		return inTable(c.Column, table) && (cat.IsIndex(tableID, columnID) || cat.IsClusteredIndex(tableID, columnID))
-	}
-	return false
-}
-func inTable(c *zetasql.ResolvedColumnProto, table *zetasql.ResolvedTableScanProto) bool {
-	for _, candidate := range table.Parent.ColumnList {
-		if *c.ColumnId == *candidate.ColumnId {
-			return true
-		}
-	}
-	return false
+	return chooseIndexScan(filter, get, cat) != nil
 }
 func indexScan(filter LogicalFilter, get LogicalGet, cat meta.Catalog) OperatorExpr {
-	index, equals, predicates := splitIndexPredicates(filter.Predicates, get.Table, cat)
+	index := chooseIndexScan(filter, get, cat)
+	equals, remaining := extractPrefixFilter(filter.Predicates, index)
 	scan := makeExpr(IndexScan{get.Table, index, equals})
-	if len(predicates) == 0 {
-		return scan
+	if len(remaining) > 0 {
+		scan = makeExpr(Filter{LogicalFilter{remaining}}, scan)
 	}
-	return makeExpr(Filter{LogicalFilter{predicates}}, scan)
+	return scan
 }
-func splitIndexPredicates(predicates []ScalarExpr, table *zetasql.ResolvedTableScanProto, cat meta.Catalog) (index *zetasql.ResolvedColumnProto, equals ScalarExpr, other []ScalarExpr) {
-	for _, p := range predicates {
-		if index == nil && isIndexPredicate(p, table, cat) {
-			index, equals = unpackIndexPredicate(p, table, cat)
-		} else {
-			other = append(other, p)
+func chooseIndexScan(filter LogicalFilter, get LogicalGet, cat meta.Catalog) []*zetasql.ResolvedColumnProto {
+	if index := clusteredIndex(get.Table, cat); isPrefixFilter(filter.Predicates, index) {
+		return index
+	}
+	for _, index := range regularIndex(get.Table, cat) {
+		if isPrefixFilter(filter.Predicates, index) {
+			return index
 		}
+	}
+	return nil
+}
+func clusteredIndex(table *zetasql.ResolvedTableScanProto, cat meta.Catalog) []*zetasql.ResolvedColumnProto {
+	var key []*zetasql.ResolvedColumnProto
+	columns, _, primaryKey, _, clusterBy := cat.Schema(*table.Table.SerializationId)
+	for _, i := range meta.KeyColumns(primaryKey, clusterBy) {
+		key = append(key, findColumn(table, columns[i]))
+	}
+	return key
+}
+func regularIndex(table *zetasql.ResolvedTableScanProto, cat meta.Catalog) [][]*zetasql.ResolvedColumnProto {
+	var keys [][]*zetasql.ResolvedColumnProto
+	columns, _, _, _, _ := cat.Schema(*table.Table.SerializationId)
+	for _, indexColumns := range cat.Indexes(*table.Table.SerializationId) {
+		var key []*zetasql.ResolvedColumnProto
+		for _, c := range indexColumns {
+			key = append(key, findColumn(table, columns[c]))
+		}
+		keys = append(keys, key)
+	}
+	return keys
+}
+func findColumn(table *zetasql.ResolvedTableScanProto, column tuple.Name) *zetasql.ResolvedColumnProto {
+	for _, candidate := range table.Parent.ColumnList {
+		if column.Name == *candidate.Name {
+			return candidate
+		}
+	}
+	panic(column)
+}
+func isPrefixFilter(predicates []ScalarExpr, key []*zetasql.ResolvedColumnProto) bool {
+	for _, k := range key {
+		if !containsKeyFilter(predicates, k) {
+			return false
+		}
+	}
+	return true
+}
+func extractPrefixFilter(predicates []ScalarExpr, key []*zetasql.ResolvedColumnProto) (equals []ScalarExpr, remaining []ScalarExpr) {
+	equals = make([]ScalarExpr, len(key))
+predicateLoop:
+	for _, p := range predicates {
+		for i, k := range key {
+			if equals[i] == nil && isKeyFilter(p, k) {
+				equals[i] = keyFilter(p, k)
+				continue predicateLoop
+			}
+		}
+		remaining = append(remaining, p)
 	}
 	return
 }
-
+func containsKeyFilter(predicates []ScalarExpr, k *zetasql.ResolvedColumnProto) bool {
+	for _, p := range predicates {
+		if isKeyFilter(p, k) {
+			return true
+		}
+	}
+	return false
+}
+func isKeyFilter(p ScalarExpr, k *zetasql.ResolvedColumnProto) bool {
+	if p, ok := p.(Call); ok && p.Function == FN_EQUAL {
+		return p.Args[0].equal(Column{k}) || p.Args[1].equal(Column{k})
+	}
+	return false
+}
+func keyFilter(p ScalarExpr, k *zetasql.ResolvedColumnProto) ScalarExpr {
+	if p, ok := p.(Call); ok && p.Function == FN_EQUAL {
+		if p.Args[0].equal(Column{k}) {
+			return p.Args[1]
+		}
+		if p.Args[1].equal(Column{k}) {
+			return p.Args[0]
+		}
+	}
+	panic(p)
+}
 func canIndexLoop(join LogicalJoin, left LogicalGet, right OperatorExpr, cat meta.Catalog) bool {
 	return join.JoinType != OuterJoinType && canIndexScan(LogicalFilter{join.Predicates}, left, cat)
 }
 func indexLoop(join LogicalJoin, left LogicalGet, right OperatorExpr, cat meta.Catalog) OperatorExpr {
-	index, equals, predicates := splitIndexPredicates(join.Predicates, left.Table, cat)
+	index := chooseIndexScan(LogicalFilter{join.Predicates}, left, cat)
+	equals, remaining := extractPrefixFilter(join.Predicates, index)
 	scan := IndexScan{left.Table, index, equals}
-	return makeExpr(IndexLoop{scan, join.JoinType, predicates, join.Mark}, right)
+	return makeExpr(IndexLoop{scan, join.JoinType, remaining, join.Mark}, right)
 }
 
 func pullFilterThroughJoin(join LogicalJoin, filterLeft LogicalFilter, left, right OperatorExpr) (OperatorExpr, bool) {
@@ -587,7 +624,7 @@ func usePredicatesInNestedLoop(predicates []ScalarExpr, left, right OperatorExpr
 
 func markJoinToSemiJoin(join LogicalJoin, left, right OperatorExpr) OperatorExpr {
 	var project LogicalProject
-	project.Compute = []ScalarExpr{Literal{true, meta.BOOL}}
+	project.Compute = []ScalarExpr{Literal{true, tuple.Column{Type: tuple.BOOL}}}
 	project.As = []*zetasql.ResolvedColumnProto{join.Mark}
 	if isSemiJoin(join) {
 		semi := makeExpr(LogicalJoin{SemiJoinType, removeMarkPredicate(join), join.Mark}, left, right)

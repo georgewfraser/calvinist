@@ -374,6 +374,17 @@ func (op LogicalSetOperation) cardinality(inputs []logicalProps) int64 {
 	}
 }
 
+func writeLookup(index []*zetasql.ResolvedColumnProto, lookup []ScalarExpr, s *strings.Builder) {
+	for i := range index {
+		s.WriteString(*index[i].Name)
+		s.WriteString(" = ")
+		s.WriteString(lookup[i].String())
+		if i < len(index)-1 {
+			s.WriteString(", ")
+		}
+	}
+}
+
 func writePredicates(ps []ScalarExpr, s *strings.Builder) {
 	for _, p := range ps {
 		s.WriteRune(' ')

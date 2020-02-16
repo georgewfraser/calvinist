@@ -6,14 +6,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgewfraser/calvinist/meta"
+	"github.com/georgewfraser/calvinist/tuple"
 )
 
 type mockFrame struct {
 	now   time.Time
 	rand  *rand.Rand
 	slots []interface{}
-	types []meta.Type
+	types []tuple.Column
 }
 
 func (frame mockFrame) Now() time.Time {
@@ -36,7 +36,7 @@ func (frame mockFrame) IsNull(i Slot) bool {
 func (frame mockFrame) SetNull(i Slot) {
 	frame.slots[i] = nil
 }
-func (frame mockFrame) Type(i Slot) meta.Type {
+func (frame mockFrame) Type(i Slot) tuple.Column {
 	return frame.types[i]
 }
 func (frame mockFrame) String() string {

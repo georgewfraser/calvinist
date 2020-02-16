@@ -1,14 +1,14 @@
 package meta
 
 import (
-	"bytes"
-	"encoding/binary"
-	"encoding/gob"
+	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/cockroachdb/pebble"
 	"github.com/georgewfraser/calvinist/store"
+	"github.com/georgewfraser/calvinist/tuple"
 	"github.com/georgewfraser/calvinist/zclient"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
@@ -17,245 +17,381 @@ type Catalog struct {
 	store store.Interface
 }
 
-type layout struct {
-	Columns                            []Column
+const (
+	RootDatabase  int64 = 0
+	NotFound            = -1
+	AlreadyExists       = -2
+)
+
+// Sequences
+const (
+	seqNames = 0
+)
+
+// Schemas
+var (
+	schemaInt = tuple.Schema{
+		tuple.Column{Type: tuple.INT64},
+	}
+	schemaString = tuple.Schema{
+		tuple.Column{Type: tuple.STRING},
+	}
+	schemaIndexed = tuple.Schema{
+		tuple.Column{Type: tuple.INT64},                                          // table
+		tuple.Column{Type: tuple.ARRAY, Array: &tuple.Column{Type: tuple.INT64}}, // columns
+	}
+)
+
+type jsonSchema struct {
+	Columns                            tuple.Names
+	Schema                             tuple.Schema
 	PrimaryKey, PartitionBy, ClusterBy []int
 }
 
-func (cat Catalog) CreateDatabase(name ...string) {
-	if len(name) == 0 {
-		return
+func (cat Catalog) CreateDatabase(name ...string) int64 {
+	parent := RootDatabase
+	for _, child := range name {
+		key := []byte(fmt.Sprintf("system.database.%d.%s", parent, child))
+		value, err := cat.store.Get(key)
+		if err == pebble.ErrNotFound {
+			parent = cat.next(seqNames, 1)
+			cat.store.Set(key, schemaInt.Marshal(parent))
+		} else {
+			schemaInt.Unmarshal(value, &parent)
+		}
 	}
-	value := int64(cat.countPrefix([]byte("system.databases.")))
-	key := fmt.Sprintf("system.databases.%s", strings.Join(name, "."))
-	cat.store.Set([]byte(key), i64b(value))
+	return parent
 }
 
-func (cat Catalog) CreateTable(name []string, columns []Column, primaryKey, partitionBy, clusterBy []int) int64 {
-	id := cat.createTableName(name)
-	cat.createLayout(id, columns, primaryKey, partitionBy, clusterBy)
-	return id
+func (cat Catalog) CreateTable(database int64, name string, columns tuple.Names, schema tuple.Schema, primaryKey, partitionBy, clusterBy []int) int64 {
+	// Check if key exists.
+	key := []byte(fmt.Sprintf("system.table.%d.%s", database, name))
+	_, err := cat.store.Get(key)
+	if err != pebble.ErrNotFound {
+		return AlreadyExists
+	}
+	// Create an ID for the table.
+	table := cat.next(seqNames, 0)
+	value := schemaInt.Marshal(table)
+	cat.store.Set(key, value)
+	// Serialize the schema into JSON.
+	jsonValue, err := json.Marshal(jsonSchema{columns, schema, primaryKey, partitionBy, clusterBy})
+	if err != nil {
+		panic(err)
+	}
+	// Store the schema of the table.
+	key = []byte(fmt.Sprintf("system.schema.%d", table))
+	value = schemaString.Marshal(string(jsonValue))
+	cat.store.Set(key, value)
+	return table
+}
+
+func (cat Catalog) CreateIndex(database int64, name string, table int64, columns []int) int64 {
+	// Check if key exists.
+	key := []byte(fmt.Sprintf("system.index.%d.%s", database, name))
+	_, err := cat.store.Get(key)
+	if err != pebble.ErrNotFound {
+		return AlreadyExists
+	}
+	// Create an ID for the index.
+	index := cat.next(seqNames, 0)
+	value := schemaInt.Marshal(index)
+	cat.store.Set(key, value)
+	// Store the list of indexed columns.
+	key = []byte(fmt.Sprintf("system.indexed.%d", index))
+	columnsI := make([]interface{}, len(columns))
+	for i, c := range columns {
+		columnsI[i] = int64(c)
+	}
+	value = schemaIndexed.Marshal(table, columnsI)
+	cat.store.Set(key, value)
+	return index
 }
 
 func (cat Catalog) PutTableCardinality(table int64, cardinality int64) {
-	key := fmt.Sprintf("system.stats.%d", table)
-	cat.store.Set([]byte(key), i64b(cardinality))
+	key := []byte(fmt.Sprintf("system.cardinality.%d", table))
+	value := schemaInt.Marshal(cardinality)
+	err := cat.store.Set(key, value)
+	if err != nil {
+		panic(err)
+	}
 }
 
 func (cat Catalog) PutColumnUniqueCardinality(table int64, column int, cardinality int64) {
-	key := fmt.Sprintf("system.stats.%d.%d", table, column)
-	cat.store.Set([]byte(key), i64b(cardinality))
-}
-
-func (cat Catalog) createTableName(name []string) int64 {
-	value := int64(cat.countPrefix([]byte("system.tables.")))
-	key := fmt.Sprintf("system.tables.%s", strings.Join(name, "."))
-	cat.store.Set([]byte(key), i64b(value))
-	return value
-}
-
-func (cat Catalog) createLayout(table int64, columns []Column, primaryKey, partitionBy, clusterBy []int) {
-	var value bytes.Buffer
-	gob.NewEncoder(&value).Encode(layout{columns, primaryKey, partitionBy, clusterBy})
-	key := fmt.Sprintf("system.layouts.%d", table)
-	cat.store.Set([]byte(key), value.Bytes())
-}
-
-func (cat Catalog) countPrefix(prefix []byte) int {
-	count := 0
-	iter := cat.store.NewIter(&pebble.IterOptions{
-		LowerBound: prefix,
-	})
-	defer iter.Close()
-	for iter.First(); iter.Valid() && bytes.HasPrefix(iter.Key(), prefix); iter.Next() {
-		count++
+	key := []byte(fmt.Sprintf("system.cucardinality.%d.%d", table, column))
+	value := schemaInt.Marshal(cardinality)
+	err := cat.store.Set(key, value)
+	if err != nil {
+		panic(err)
 	}
-	return count
 }
 
 func (cat Catalog) Database(name ...string) int64 {
-	key := fmt.Sprintf("system.databases.%s", strings.Join(name, "."))
-	value, err := cat.store.Get([]byte(key))
-	if err != nil {
-		panic(err)
+	parent := RootDatabase
+	for _, child := range name {
+		key := []byte(fmt.Sprintf("system.database.%d.%s", parent, child))
+		value, err := cat.store.Get(key)
+		if err == pebble.ErrNotFound {
+			return NotFound
+		} else {
+			schemaInt.Unmarshal(value, &parent)
+		}
 	}
-	return b64i(value)
+	return parent
 }
 
-func (cat Catalog) Table(name ...string) int64 {
-	key := fmt.Sprintf("system.tables.%s", strings.Join(name, "."))
-	value, err := cat.store.Get([]byte(key))
-	if err != nil {
-		panic(err)
-	}
-	return b64i(value)
-}
-
-func (cat Catalog) layout(table int64) layout {
-	key := fmt.Sprintf("system.layouts.%d", table)
-	value, err := cat.store.Get([]byte(key))
-	if err != nil {
-		panic(err)
-	}
-	var layout layout
-	err = gob.NewDecoder(bytes.NewReader(value)).Decode(&layout)
-	if err != nil {
-		panic(err)
-	}
-	return layout
-}
-
-func (cat Catalog) Tables() []int64 {
-	prefix := []byte("system.tables.")
+func (cat Catalog) Databases() []int64 {
+	dbs := []int64{RootDatabase}
 	iter := cat.store.NewIter(&pebble.IterOptions{
-		LowerBound: prefix,
+		LowerBound: []byte("system.database."),
 	})
 	defer iter.Close()
-	var tables []int64
-	for iter.First(); iter.Valid() && bytes.HasPrefix(iter.Key(), prefix); iter.Next() {
-		tables = append(tables, int64(binary.LittleEndian.Uint64(iter.Value())))
+	for iter.First(); iter.Valid(); iter.Next() {
+		key := string(iter.Key())
+		if !strings.HasPrefix(key, "system.database.") {
+			break
+		}
+		var db int64
+		schemaInt.Unmarshal(iter.Value(), &db)
+		dbs = append(dbs, db)
+	}
+	return dbs
+}
+
+func (cat Catalog) Table(database int64, name string) int64 {
+	key := []byte(fmt.Sprintf("system.table.%d.%s", database, name))
+	value, err := cat.store.Get(key)
+	if err == pebble.ErrNotFound {
+		return NotFound
+	}
+	if err != nil {
+		panic(err)
+	}
+	var table int64
+	schemaInt.Unmarshal(value, &table)
+	return table
+}
+
+func (cat Catalog) Schema(table int64) (columns tuple.Names, schema tuple.Schema, primaryKey, partitionBy, clusterBy []int) {
+	key := []byte(fmt.Sprintf("system.schema.%d", table))
+	value, err := cat.store.Get(key)
+	if err != nil {
+		panic(err)
+	}
+	var jsonString string
+	schemaString.Unmarshal(value, &jsonString)
+	var jsonValue jsonSchema
+	json.Unmarshal([]byte(jsonString), &jsonValue)
+	return jsonValue.Columns, jsonValue.Schema, jsonValue.PrimaryKey, jsonValue.PartitionBy, jsonValue.ClusterBy
+}
+
+func (cat Catalog) Tables(database int64) []int64 {
+	prefix := fmt.Sprintf("system.table.%d.", database)
+	tables := make([]int64, 0)
+	iter := cat.store.NewIter(&pebble.IterOptions{
+		LowerBound: []byte(prefix),
+	})
+	defer iter.Close()
+	for iter.First(); iter.Valid(); iter.Next() {
+		key := string(iter.Key())
+		if !strings.HasPrefix(key, prefix) {
+			break
+		}
+		var table int64
+		schemaInt.Unmarshal(iter.Value(), &table)
+		tables = append(tables, table)
 	}
 	return tables
 }
 
-func (cat Catalog) Columns(table int64) []Column {
-	return cat.layout(table).Columns
-}
-
-func (cat Catalog) Column(table int64, name string) int {
-	for i, c := range cat.Columns(table) {
-		if c.Name == name {
-			return i
-		}
-	}
-	panic("no column " + name)
-}
-
-// Key is the conjunction (clusterByColumns, otherPrimaryKeyColumns).
-// This guarantees a unique key for every row, and it clusters related items together according to the user-specified clusterByKey.
-func (cat Catalog) Key(table int64) []Column {
-	var keyColumns []Column
-	layout := cat.layout(table)
-	alreadyUsed := make([]bool, len(layout.Columns))
-	for _, clusterByColumn := range layout.ClusterBy {
-		keyColumns = append(keyColumns, layout.Columns[clusterByColumn])
-		alreadyUsed[clusterByColumn] = true
-	}
-	for _, primaryKeyColumn := range layout.PrimaryKey {
-		if !alreadyUsed[primaryKeyColumn] {
-			keyColumns = append(keyColumns, layout.Columns[primaryKeyColumn])
-		}
-	}
-	return keyColumns
-}
-
-func (cat Catalog) CreateIndex(table int64, column int) int64 {
-	key := fmt.Sprintf("system.index.%d.%d", table, column)
-	value := int64(cat.countPrefix([]byte("system.index.")))
-	cat.store.Set([]byte(key), i64b(value))
-	return value
-}
-
-func (cat Catalog) IsIndex(table int64, column int) bool {
-	key := fmt.Sprintf("system.index.%d.%d", table, column)
-	value, _ := cat.store.Get([]byte(key))
-	return value != nil
-}
-
-func (cat Catalog) Index(table int64, column int) int64 {
-	key := fmt.Sprintf("system.index.%d.%d", table, column)
-	value, err := cat.store.Get([]byte(key))
+func (cat Catalog) Index(index int64) (table int64, columns []int) {
+	key := []byte(fmt.Sprintf("system.indexed.%d", index))
+	value, err := cat.store.Get(key)
 	if err != nil {
 		panic(err)
 	}
-	return int64(binary.LittleEndian.Uint64(value))
+	var columnsI []interface{}
+	schemaIndexed.Unmarshal(value, &table, &columnsI)
+	columns = make([]int, len(columnsI))
+	for i, c := range columnsI {
+		columns[i] = int(c.(int64))
+	}
+	return
 }
 
-func (cat Catalog) IsClusteredIndex(table int64, column int) bool {
-	layout := cat.layout(table)
-	if len(layout.ClusterBy) > 0 {
-		return column == layout.ClusterBy[0]
+func (cat Catalog) Indexes(table int64) map[int64][]int {
+	indexes := make(map[int64][]int)
+	iter := cat.store.NewIter(&pebble.IterOptions{
+		LowerBound: []byte("system.indexed."),
+	})
+	defer iter.Close()
+	for iter.First(); iter.Valid(); iter.Next() {
+		key := string(iter.Key())
+		if !strings.HasPrefix(key, "system.indexed.") {
+			break
+		}
+		index, _ := strconv.ParseInt(key[len("system.indexed."):], 10, 64)
+		var foundTable int64
+		var foundColumns []interface{}
+		schemaIndexed.Unmarshal(iter.Value(), &foundTable, &foundColumns)
+		if foundTable == table {
+			columns := make([]int, len(foundColumns))
+			for i, c := range foundColumns {
+				columns[i] = int(c.(int64))
+			}
+			indexes[index] = columns
+		}
 	}
-	return column == layout.PrimaryKey[0]
+	return indexes
 }
 
 func (cat Catalog) Cardinality(table int64) int64 {
-	key := fmt.Sprintf("system.stats.%d", table)
-	value, err := cat.store.Get([]byte(key))
+	key := []byte(fmt.Sprintf("system.cardinality.%d", table))
+	value, err := cat.store.Get(key)
+	if err == pebble.ErrNotFound {
+		return NotFound
+	}
 	if err != nil {
 		panic(err)
 	}
-	return b64i(value)
+	var card int64
+	schemaInt.Unmarshal(value, &card)
+	return card
 }
 
 func (cat Catalog) ColumnUniqueCardinality(table int64, column int) int64 {
-	key := fmt.Sprintf("system.stats.%d.%d", table, column)
-	value, err := cat.store.Get([]byte(key))
+	key := []byte(fmt.Sprintf("system.cucardinality.%d.%d", table, column))
+	value, err := cat.store.Get(key)
+	if err == pebble.ErrNotFound {
+		return NotFound
+	}
 	if err != nil {
 		panic(err)
 	}
-	return b64i(value)
+	var card int64
+	schemaInt.Unmarshal(value, &card)
+	return card
 }
 
 func (cat Catalog) SimpleCatalog() *zetasql.SimpleCatalogProto {
 	root := zclient.EmptyCatalog()
-	prefix := []byte("system.tables.")
-	iter := cat.store.NewIter(&pebble.IterOptions{
-		LowerBound: prefix,
-	})
-	defer iter.Close()
-	for iter.First(); iter.Valid() && bytes.HasPrefix(iter.Key(), prefix); iter.Next() {
-		name := string(iter.Key())
-		name = name[len("system.tables."):]
-		path := strings.Split(name, ".")
-		id := b64i(iter.Value())
-		var columns []*zetasql.SimpleColumnProto
-		for _, column := range cat.Columns(id) {
-			name := column.Name
-			columns = append(columns, &zetasql.SimpleColumnProto{
-				Name: &name,
-				Type: column.Type.ZetaType(),
-			})
-		}
-		addTable(root, path, &zetasql.SimpleTableProto{
-			Name:            &path[len(path)-1],
-			SerializationId: &id,
-			Column:          columns,
-		})
-	}
+	root.Table = cat.simpleTables(RootDatabase)
+	root.Catalog = cat.simpleCatalogs(RootDatabase)
 	return root
 }
 
-func addTable(root *zetasql.SimpleCatalogProto, name []string, table *zetasql.SimpleTableProto) {
-	// If there is no parent path, add the table to root.
-	if len(name) == 1 {
-		root.Table = append(root.Table, table)
-		return
-	}
-	// If the parent path refers to a catalog that already exists, add the table to that catalog.
-	for _, cat := range root.Catalog {
-		if *cat.Name == name[0] {
-			addTable(cat, name[1:], table)
-			return
+func (cat Catalog) simpleTables(database int64) (tables []*zetasql.SimpleTableProto) {
+	prefix := fmt.Sprintf("system.table.%d.", database)
+	iter := cat.store.NewIter(&pebble.IterOptions{
+		LowerBound: []byte(prefix),
+	})
+	defer iter.Close()
+	for iter.First(); iter.Valid(); iter.Next() {
+		key := string(iter.Key())
+		if !strings.HasPrefix(key, prefix) {
+			break
 		}
+		var table int64
+		schemaInt.Unmarshal(iter.Value(), &table)
+		name := key[len(prefix):]
+		tables = append(tables, cat.simpleTable(table, name))
 	}
-	// Otherwise, create a new catalog and add the table to it.
-	cat := zclient.EmptyCatalog()
-	cat.Name = &name[0]
-	root.Catalog = append(root.Catalog, cat)
-	addTable(cat, name[1:], table)
+	return
 }
 
-func i64b(id int64) []byte {
-	var buf [8]byte
-	binary.LittleEndian.PutUint64(buf[:], uint64(id))
-	return buf[:]
+func (cat Catalog) simpleTable(table int64, name string) *zetasql.SimpleTableProto {
+	columns, schema, primaryKey, _, _ := cat.Schema(table)
+	return &zetasql.SimpleTableProto{
+		Name:                  &name,
+		SerializationId:       &table,
+		Column:                simpleColumns(columns, schema),
+		PrimaryKeyColumnIndex: simplePrimaryKey(primaryKey),
+	}
 }
 
-func b64i(bs []byte) int64 {
-	return int64(binary.LittleEndian.Uint64(bs))
+func simpleColumns(columns tuple.Names, schema tuple.Schema) []*zetasql.SimpleColumnProto {
+	cs := make([]*zetasql.SimpleColumnProto, len(columns))
+	for i := range columns {
+		cs[i] = simpleColumn(columns[i].Name, schema[i].ZetaType(columns[i]))
+	}
+	return cs
+}
+
+func simpleColumn(name string, column *zetasql.TypeProto) *zetasql.SimpleColumnProto {
+	return &zetasql.SimpleColumnProto{
+		Name: &name,
+		Type: column,
+	}
+}
+
+func simplePrimaryKey(primaryKey []int) []int32 {
+	copy := make([]int32, len(primaryKey))
+	for i, c := range primaryKey {
+		copy[i] = int32(c)
+	}
+	return copy
+}
+
+func (cat Catalog) simpleCatalogs(parent int64) (dbs []*zetasql.SimpleCatalogProto) {
+	prefix := fmt.Sprintf("system.database.%d.", parent)
+	iter := cat.store.NewIter(&pebble.IterOptions{
+		LowerBound: []byte(prefix),
+	})
+	defer iter.Close()
+	for iter.First(); iter.Valid(); iter.Next() {
+		key := string(iter.Key())
+		if !strings.HasPrefix(key, prefix) {
+			break
+		}
+		var database int64
+		schemaInt.Unmarshal(iter.Value(), &database)
+		name := key[len(prefix):]
+		dbs = append(dbs, cat.simpleCatalog(database, name))
+	}
+	return
+}
+
+func (cat Catalog) simpleCatalog(database int64, name string) *zetasql.SimpleCatalogProto {
+	root := zclient.EmptyCatalog()
+	root.Name = &name
+	root.Table = cat.simpleTables(database)
+	root.Catalog = cat.simpleCatalogs(database)
+	return root
 }
 
 func New(store store.Interface) Catalog {
 	return Catalog{store}
+}
+
+func KeyColumns(primaryKey, clusterBy []int) []int {
+	clusterByContains := func(c int) bool {
+		for _, x := range clusterBy {
+			if c == x {
+				return true
+			}
+		}
+		return false
+	}
+	var key []int
+	key = append(key, clusterBy...)
+	for _, c := range primaryKey {
+		if !clusterByContains(c) {
+			key = append(key, c)
+		}
+	}
+	return key
+}
+
+func (cat Catalog) next(seq, start int64) int64 {
+	key := []byte(fmt.Sprintf("system.sequence.%d", seq))
+	value, err := cat.store.Get(key)
+	if err == pebble.ErrNotFound {
+		cat.store.Set(key, schemaInt.Marshal(int64(start)))
+		return start
+	}
+	var next int64
+	schemaInt.Unmarshal(value, &next)
+	next++
+	cat.store.Set(key, schemaInt.Marshal(next))
+	return next
 }

@@ -60,8 +60,10 @@ func employeesDB() store.Interface {
 			})
 		}
 	}
-	for _, table := range cat.Tables() {
-		stats.Update(store, table)
+	for _, db := range cat.Databases() {
+		for _, table := range cat.Tables(db) {
+			stats.Update(store, table)
+		}
 	}
 	store.Flush()
 	return store

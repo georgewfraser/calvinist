@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/georgewfraser/calvinist/meta"
+	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 // sspace represents the space of possible plans that we're exploring.
@@ -183,9 +184,17 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		table := *op.Table.Table.SerializationId
 		props.cardinality = ss.cat.Cardinality(table)
 		props.columnUniqueCardinality = make(map[int64]int64)
+		names, _, _, _, _ := ss.cat.Schema(table)
+		column := func(find *zetasql.ResolvedColumnProto) int {
+			for i, candidate := range names {
+				if candidate.Name == *find.Name {
+					return i
+				}
+			}
+			panic(find)
+		}
 		for _, c := range props.schema {
-			column := ss.cat.Column(table, *c.Name)
-			props.columnUniqueCardinality[*c.ColumnId] = ss.cat.ColumnUniqueCardinality(table, column)
+			props.columnUniqueCardinality[*c.ColumnId] = ss.cat.ColumnUniqueCardinality(table, column(c))
 		}
 		return props
 	case LogicalFilter:

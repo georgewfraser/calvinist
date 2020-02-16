@@ -25,49 +25,49 @@
 CREATE DATABASE test;
 
 CREATE TABLE test.employees (
-    emp_no      INT64 NOT NULL,
-    birth_date  DATE NOT NULL,
-    first_name  STRING NOT NULL,
-    last_name   STRING NOT NULL,
-    gender      INT64 NOT NULL,    
-    hire_date   DATE NOT NULL,
+    emp_no      INT64,
+    birth_date  DATE,
+    first_name  STRING,
+    last_name   STRING,
+    gender      INT64,    
+    hire_date   DATE,
     PRIMARY KEY (emp_no)
 );
 
 CREATE TABLE test.departments (
-    dept_no     STRING NOT NULL,
-    dept_name   STRING NOT NULL,
+    dept_no     STRING,
+    dept_name   STRING,
     PRIMARY KEY (dept_no),
 );
 
 CREATE TABLE test.dept_manager (
-   emp_no       INT64 NOT NULL,
-   dept_no      STRING NOT NULL,
-   from_date    DATE NOT NULL,
-   to_date      DATE NOT NULL,
+   emp_no       INT64,
+   dept_no      STRING,
+   from_date    DATE,
+   to_date      DATE,
    PRIMARY KEY (emp_no,dept_no)
 ); 
 
 CREATE TABLE test.dept_emp (
-    emp_no      INT64 NOT NULL,
-    dept_no     STRING NOT NULL,
-    from_date   DATE NOT NULL,
-    to_date     DATE NOT NULL,
+    emp_no      INT64,
+    dept_no     STRING,
+    from_date   DATE,
+    to_date     DATE,
     PRIMARY KEY (emp_no,dept_no)
 );
 
 CREATE TABLE test.titles (
-    emp_no      INT64 NOT NULL,
-    title       STRING NOT NULL,
-    from_date   DATE NOT NULL,
+    emp_no      INT64,
+    title       STRING,
+    from_date   DATE,
     to_date     DATE,
     PRIMARY KEY (emp_no,title, from_date)
 ); 
 
 CREATE TABLE test.salaries (
-    emp_no      INT64 NOT NULL,
-    salary      INT64 NOT NULL,
-    from_date   DATE NOT NULL,
-    to_date     DATE NOT NULL,
+    emp_no      INT64,
+    salary      INT64,
+    from_date   DATE,
+    to_date     DATE,
     PRIMARY KEY (emp_no, from_date)
 );

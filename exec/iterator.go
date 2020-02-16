@@ -26,7 +26,7 @@ type Frame interface {
 	Set(Slot, interface{})
 	IsNull(Slot) bool
 	SetNull(Slot)
-	Type(Slot) meta.Type
+	Type(Slot) tuple.Column
 	String() string
 }
 
@@ -45,7 +45,7 @@ type (
 
 	ClusteredIndexScan struct {
 		Parent Iterator
-		Equals Node
+		Equals []Node
 		Table  int64
 		Slots  []Slot
 	}
@@ -53,7 +53,7 @@ type (
 	IndexScan struct {
 		Parent Iterator
 		Index  int64
-		Equals Node
+		Equals []Node
 		Table  int64
 		Slots  []Slot
 	}
@@ -77,11 +77,10 @@ type (
 	}
 
 	IndexLoop struct {
-		Left      IndexScan
-		Right     Iterator
-		JoinType  opt.JoinType
-		Predicate Node
-		Mark      Slot
+		Left, Right Iterator
+		JoinType    opt.JoinType
+		Predicate   Node
+		Mark        Slot
 	}
 
 	HashJoin struct {
@@ -175,17 +174,19 @@ func (it SeqScan) Execute(frame Frame, store store.Interface, then Callback) {
 	})
 	defer iter.Close()
 	for iter.First(); iter.Valid(); iter.Next() {
-		put(frame, it.Slots, iter.Value())
+		put(frame, it.Slots, iter.Key(), iter.Value())
 		it.Parent.Execute(frame, store, then)
 	}
 }
 func (it ClusteredIndexScan) Execute(frame Frame, store store.Interface, then Callback) {
 	// The table is a map (tableId, clusterByColumns, otherPrimaryKeyColumns) -> value
 	// Compute (clusterByColumns, otherPrimaryKeyColumns)
-	clusterByColumns := marshal(it.Equals.Execute(frame))
-	clusterByPrefix := make([]byte, len(clusterByColumns)+8)
-	binary.LittleEndian.PutUint64(clusterByPrefix, uint64(it.Table))
-	copy(clusterByPrefix[8:], clusterByColumns)
+	var buf bytes.Buffer
+	binary.Write(&buf, binary.LittleEndian, it.Table)
+	for _, e := range it.Equals {
+		e.Type(frame).Marshal(e.Execute(frame), &buf)
+	}
+	clusterByPrefix := buf.Bytes()
 	// Iterate over the part of the tablespace with prefix (tableId, clusterByColumns, otherPrimaryKeyColumns), which is the index range we're interested in
 	iter := store.NewIter(&pebble.IterOptions{
 		LowerBound: clusterByPrefix,
@@ -198,7 +199,7 @@ func (it ClusteredIndexScan) Execute(frame Frame, store store.Interface, then Ca
 		}
 		// Execute the parent operator
 		tableValue := iter.Value()
-		put(frame, it.Slots, tableValue)
+		put(frame, it.Slots, tableKey, tableValue)
 		it.Parent.Execute(frame, store, then)
 	}
 }
@@ -206,10 +207,12 @@ func (it IndexScan) Execute(frame Frame, store store.Interface, then Callback) {
 	// The index is a map (indexId, indexColumn, clusterByColumns, otherPrimaryKeyColumns) -> nil
 	// The table is a map (tableId, clusterByColumns, otherPrimaryKeyColumns) -> value
 	// Compute (indexId, indexColumn)
-	indexColumn := marshal(it.Equals.Execute(frame))
-	indexPrefix := make([]byte, len(indexColumn)+8)
-	binary.LittleEndian.PutUint64(indexPrefix, uint64(it.Index))
-	copy(indexPrefix[8:], indexColumn)
+	var buf bytes.Buffer
+	binary.Write(&buf, binary.LittleEndian, it.Table)
+	for _, e := range it.Equals {
+		e.Type(frame).Marshal(e.Execute(frame), &buf)
+	}
+	indexPrefix := buf.Bytes()
 	// Iterate over the part of the tablespace with prefix (indexId, indexColumn), which is the index range we're interested in
 	iter := store.NewIter(&pebble.IterOptions{
 		LowerBound: indexPrefix,
@@ -232,7 +235,7 @@ func (it IndexScan) Execute(frame Frame, store store.Interface, then Callback) {
 			panic(err)
 		}
 		// Execute the parent operator
-		put(frame, it.Slots, tableValue)
+		put(frame, it.Slots, tableKey, tableValue)
 		it.Parent.Execute(frame, store, then)
 	}
 }
@@ -318,7 +321,11 @@ func (it ExecuteDML) Execute(frame Frame, store store.Interface, then Callback) 
 		meta.New(store).CreateDatabase(dml.Name...)
 	case opt.CreateTable:
 		// TODO implement ReplaceIfNotExists
-		meta.New(store).CreateTable(dml.Name, dml.Columns, dml.PrimaryKey, dml.PartitionBy, dml.ClusterBy)
+		cat := meta.New(store)
+		databaseName := dml.Name[:len(dml.Name)-1]
+		tableName := dml.Name[len(dml.Name)-1]
+		database := cat.Database(databaseName...)
+		cat.CreateTable(database, tableName, dml.Names, dml.Schema, dml.PrimaryKey, dml.PartitionBy, dml.ClusterBy)
 	case opt.CreateIndex:
 		panic("TODO")
 	case opt.AlterTable:
@@ -334,21 +341,22 @@ func (it CreateTableAs) Execute(frame Frame, store store.Interface, then Callbac
 	panic("TODO")
 }
 
-func marshal(value interface{}) []byte {
-	var buf bytes.Buffer
-	binary.Write(&buf, binary.LittleEndian, value)
-	return buf.Bytes()
-}
-
 func get(frame Frame, slots []Slot, out *bytes.Buffer) {
 	for _, s := range slots {
-		tuple.MarshalValue(frame.Get(s), frame.Type(s), out)
+		frame.Type(s).Marshal(frame.Get(s), out)
 	}
 }
 
-func put(frame Frame, slots []Slot, value []byte) {
-	in := bytes.NewReader(value)
-	for _, s := range slots {
-		frame.Set(s, tuple.UnmarshalValue(in, frame.Type(s)))
+func put(frame Frame, slots []Slot, key, value []byte) {
+	i := 0
+	in := bytes.NewReader(key)
+	for i < len(slots) && in.Len() > 0 {
+		frame.Set(slots[i], frame.Type(slots[i]).Unmarshal(in))
+		i++
+	}
+	in = bytes.NewReader(value)
+	for i < len(slots) {
+		frame.Set(slots[i], frame.Type(slots[i]).Unmarshal(in))
+		i++
 	}
 }

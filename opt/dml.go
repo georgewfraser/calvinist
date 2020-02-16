@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/georgewfraser/calvinist/meta"
+	"github.com/georgewfraser/calvinist/tuple"
 )
 
 type DML interface {
@@ -20,7 +20,8 @@ type (
 	}
 	CreateTable struct {
 		Name                               []string
-		Columns                            []meta.Column
+		Names                              tuple.Names
+		Schema                             tuple.Schema
 		PrimaryKey, PartitionBy, ClusterBy []int
 		ReplaceIfNotExists                 bool
 	}
@@ -64,9 +65,11 @@ func (op CreateTable) String() string {
 	s.WriteString(reflect.TypeOf(op).Name())
 	s.WriteRune(' ')
 	s.WriteString(strings.Join(op.Name, "."))
-	for _, c := range op.Columns {
+	for i := range op.Names {
 		s.WriteString(" (")
-		s.WriteString(c.String())
+		s.WriteString(op.Names[i].Name)
+		s.WriteRune(' ')
+		s.WriteString(op.Schema[i].Type.String())
 		s.WriteRune(')')
 	}
 	if op.PrimaryKey != nil {
@@ -198,7 +201,8 @@ type AlterAction interface {
 
 type (
 	AddColumn struct {
-		Column               meta.Column
+		Name                 tuple.Name
+		Type                 tuple.Column
 		DoNothingIfNotExists bool
 	}
 	DropColumn struct {
@@ -214,7 +218,7 @@ func (op AddColumn) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
 	s.WriteRune(' ')
-	s.WriteString(op.Column.String())
+	s.WriteString(op.Name.String(op.Type))
 	if op.DoNothingIfNotExists {
 		s.WriteString(" IfExists")
 	}

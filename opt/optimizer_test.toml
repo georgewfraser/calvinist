@@ -1,15 +1,3 @@
-[[Test]]
-Query = 'select "foo" as a'
-Expect = '''
-Project "foo":$query.a
-	TableFreeScan
-'''
-
-[[Test]]
-Query = 'select customer_id from customer'
-Expect = '''
-SeqScan customer
-'''
 
 [[Test]]
 Query = 'select customer_id from customer where store_id = 1'

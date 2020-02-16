@@ -5,6 +5,7 @@ import (
 
 	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/store"
+	"github.com/georgewfraser/calvinist/tuple"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
@@ -16,14 +17,14 @@ func createFakeSchema() meta.Catalog {
 }
 
 func createFakeTable(name string, cat meta.Catalog) {
-	cat.CreateTable([]string{name}, []meta.Column{meta.Column{Name: "fake_column", Type: meta.INT64}}, []int{0}, []int{0}, []int{})
-	cat.PutTableCardinality(cat.Table(name), 1)
-	cat.PutColumnUniqueCardinality(cat.Table(name), cat.Column(cat.Table(name), "fake_column"), 1)
+	cat.CreateTable(meta.RootDatabase, name, tuple.Names{tuple.Name{Name: "fake_column"}}, tuple.Schema{tuple.Column{Type: tuple.INT64}}, []int{0}, []int{0}, []int{})
+	cat.PutTableCardinality(cat.Table(meta.RootDatabase, name), 1)
+	cat.PutColumnUniqueCardinality(cat.Table(meta.RootDatabase, name), 0, 1)
 }
 
 func createFakeScan(tableName string, cat meta.Catalog) *zetasql.ResolvedTableScanProto {
 	columnName := "fake_column"
-	tableId := cat.Table(tableName)
+	tableId := cat.Table(meta.RootDatabase, tableName)
 	return &zetasql.ResolvedTableScanProto{
 		Parent: &zetasql.ResolvedScanProto{
 			ColumnList: []*zetasql.ResolvedColumnProto{

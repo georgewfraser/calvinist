@@ -1,8 +1,8 @@
 package exec
 
 import (
-	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/opt"
+	"github.com/georgewfraser/calvinist/tuple"
 )
 
 //go:generate go run ../gen
@@ -12,11 +12,13 @@ type Slot int
 
 type Node interface {
 	Execute(Frame) interface{}
+	Type(Frame) tuple.Column
 }
 
 type (
 	Literal struct {
 		Value interface{}
+		As    tuple.Column
 	}
 
 	Get struct {
@@ -26,13 +28,13 @@ type (
 	Call struct {
 		Function opt.Function
 		Args     []Node
-		Types    []meta.Type
-		Returns  meta.Type
+		Types    []tuple.Column
+		Returns  tuple.Column
 	}
 
 	Cast struct {
 		Value    Node
-		From, To meta.Type
+		From, To tuple.Column
 	}
 )
 
@@ -66,4 +68,17 @@ func (node Call) COALESCE(frame Frame) interface{} {
 		}
 	}
 	return nil
+}
+
+func (node Literal) Type(frame Frame) tuple.Column {
+	return node.As
+}
+func (node Get) Type(frame Frame) tuple.Column {
+	return frame.Type(node.Slot)
+}
+func (node Call) Type(frame Frame) tuple.Column {
+	return node.Returns
+}
+func (node Cast) Type(frame Frame) tuple.Column {
+	return node.To
 }

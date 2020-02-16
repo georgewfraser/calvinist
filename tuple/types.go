@@ -1,4 +1,4 @@
-package meta
+package tuple
 
 import (
 	"math/big"
@@ -11,26 +11,28 @@ import (
 type Type int
 
 const (
-	INT64 Type = iota
+	UNKNOWN Type = iota
 	BOOL
+	INT64
 	DOUBLE
 	STRING
 	BYTES
 	DATE
 	TIMESTAMP
 	ENUM
-	ARRAY
-	STRUCT
-	PROTO
 	NUMERIC
+	STRUCT
+	ARRAY
 )
 
 func (t Type) Reflect() reflect.Type {
 	switch Type(t) {
-	case INT64:
-		return reflect.TypeOf(int64(0))
+	case UNKNOWN:
+		return nil
 	case BOOL:
 		return reflect.TypeOf(false)
+	case INT64:
+		return reflect.TypeOf(int64(0))
 	case DOUBLE:
 		return reflect.TypeOf(float64(0))
 	case STRING:
@@ -43,14 +45,12 @@ func (t Type) Reflect() reflect.Type {
 		return reflect.TypeOf(time.Unix(0, 0))
 	case ENUM:
 		return reflect.TypeOf(int32(0))
-	case ARRAY:
-		return reflect.TypeOf(new(interface{}))
-	case STRUCT:
-		return reflect.TypeOf(new(interface{}))
-	case PROTO:
-		return reflect.TypeOf(new(interface{}))
 	case NUMERIC:
 		return reflect.TypeOf(new(big.Int))
+	case STRUCT:
+		return reflect.TypeOf(new(interface{}))
+	case ARRAY:
+		return reflect.TypeOf(new(interface{}))
 	default:
 		panic(t)
 	}
@@ -58,10 +58,12 @@ func (t Type) Reflect() reflect.Type {
 
 func (t Type) String() string {
 	switch t {
-	case INT64:
-		return "INT64"
+	case UNKNOWN:
+		return "UNKNOWN"
 	case BOOL:
 		return "BOOL"
+	case INT64:
+		return "INT64"
 	case DOUBLE:
 		return "DOUBLE"
 	case STRING:
@@ -74,14 +76,12 @@ func (t Type) String() string {
 		return "TIMESTAMP"
 	case ENUM:
 		return "ENUM"
-	case ARRAY:
-		return "ARRAY"
-	case STRUCT:
-		return "STRUCT"
-	case PROTO:
-		return "PROTO"
 	case NUMERIC:
 		return "NUMERIC"
+	case STRUCT:
+		return "STRUCT"
+	case ARRAY:
+		return "ARRAY"
 	default:
 		panic(int(t))
 	}
@@ -91,43 +91,12 @@ func (t Type) Name() string {
 	return t.Reflect().String()
 }
 
-func TypeOf(t *zetasql.TypeProto) Type {
-	switch *t.TypeKind {
-	case zetasql.TypeKind_TYPE_INT64:
-		return INT64
-	case zetasql.TypeKind_TYPE_BOOL:
-		return BOOL
-	case zetasql.TypeKind_TYPE_DOUBLE:
-		return DOUBLE
-	case zetasql.TypeKind_TYPE_STRING:
-		return STRING
-	case zetasql.TypeKind_TYPE_BYTES:
-		return BYTES
-	case zetasql.TypeKind_TYPE_DATE:
-		return DATE
-	case zetasql.TypeKind_TYPE_TIMESTAMP:
-		return TIMESTAMP
-	case zetasql.TypeKind_TYPE_ENUM:
-		return ENUM
-	case zetasql.TypeKind_TYPE_ARRAY:
-		return ARRAY
-	case zetasql.TypeKind_TYPE_STRUCT:
-		return STRUCT
-	case zetasql.TypeKind_TYPE_PROTO:
-		return PROTO
-	case zetasql.TypeKind_TYPE_NUMERIC:
-		return NUMERIC
-	default:
-		panic(t.TypeKind)
-	}
-}
-
 func (t Type) ZetaKind() zetasql.TypeKind {
 	switch t {
-	case INT64:
-		return zetasql.TypeKind_TYPE_INT64
 	case BOOL:
 		return zetasql.TypeKind_TYPE_BOOL
+	case INT64:
+		return zetasql.TypeKind_TYPE_INT64
 	case DOUBLE:
 		return zetasql.TypeKind_TYPE_DOUBLE
 	case STRING:
@@ -140,23 +109,13 @@ func (t Type) ZetaKind() zetasql.TypeKind {
 		return zetasql.TypeKind_TYPE_TIMESTAMP
 	case ENUM:
 		return zetasql.TypeKind_TYPE_ENUM
-	case ARRAY:
-		return zetasql.TypeKind_TYPE_ARRAY
-	case STRUCT:
-		return zetasql.TypeKind_TYPE_STRUCT
-	case PROTO:
-		return zetasql.TypeKind_TYPE_PROTO
 	case NUMERIC:
 		return zetasql.TypeKind_TYPE_NUMERIC
+	case STRUCT:
+		return zetasql.TypeKind_TYPE_STRUCT
+	case ARRAY:
+		return zetasql.TypeKind_TYPE_ARRAY
 	default:
 		panic(t)
-	}
-}
-
-func (t Type) ZetaType() *zetasql.TypeProto {
-	kind := t.ZetaKind()
-	return &zetasql.TypeProto{
-		TypeKind: &kind,
-		// TODO arrays and structs needs additional info
 	}
 }

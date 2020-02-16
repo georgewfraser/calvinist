@@ -71,7 +71,6 @@ func allFeatures() []zetasql.LanguageFeature {
 		zetasql.LanguageFeature_FEATURE_CREATE_TABLE_PARTITION_BY,
 		zetasql.LanguageFeature_FEATURE_CREATE_TABLE_CLUSTER_BY,
 		zetasql.LanguageFeature_FEATURE_NUMERIC_TYPE,
-		zetasql.LanguageFeature_FEATURE_CREATE_TABLE_NOT_NULL,
 		zetasql.LanguageFeature_FEATURE_CREATE_TABLE_FIELD_ANNOTATIONS,
 		zetasql.LanguageFeature_FEATURE_CREATE_TABLE_AS_SELECT_COLUMN_LIST,
 		zetasql.LanguageFeature_FEATURE_DISALLOW_NULL_PRIMARY_KEYS,

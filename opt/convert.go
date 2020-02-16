@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/georgewfraser/calvinist/meta"
+	"github.com/georgewfraser/calvinist/tuple"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
@@ -406,7 +406,7 @@ func (conv *converter) convertExpr(e *zetasql.AnyResolvedExprProto, outer *Opera
 }
 
 func (conv *converter) convertLiteral(e *zetasql.ResolvedLiteralProto) ScalarExpr {
-	return Literal{goValue(e.Value.Value), meta.TypeOf(e.Value.Type)}
+	return Literal{goValue(e.Value.Value), TypeOf(e.Value.Type)}
 }
 
 func goValue(e *zetasql.ValueProto) interface{} {
@@ -482,18 +482,18 @@ func (conv *converter) convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBas
 func (conv *converter) convertScalarFunctionCall(e *zetasql.ResolvedFunctionCallProto, outer *OperatorExpr) ScalarExpr {
 	fn := parseBuiltInFn(*e.Parent.Function.Name)
 	args := conv.convertExprList(e.Parent.ArgumentList, outer)
-	types := make([]meta.Type, len(e.Parent.Signature.Argument))
+	types := make([]tuple.Column, len(e.Parent.Signature.Argument))
 	for i, t := range e.Parent.Signature.Argument {
-		types[i] = meta.TypeOf(t.Type)
+		types[i] = TypeOf(t.Type)
 	}
-	returns := meta.TypeOf(e.Parent.Signature.ReturnType.Type)
+	returns := TypeOf(e.Parent.Signature.ReturnType.Type)
 	return Call{fn, args, types, returns}
 }
 
 func (conv *converter) convertCast(e *zetasql.ResolvedCastProto, outer *OperatorExpr) ScalarExpr {
 	value := conv.convertExpr(e.Expr, outer)
 	from := value.Type()
-	to := meta.TypeOf(e.Parent.Type)
+	to := TypeOf(e.Parent.Type)
 	return Cast{value, from, to}
 }
 
@@ -516,8 +516,8 @@ func (conv *converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 		in := conv.convertExpr(e.InExpr, outer)
 		sel := Column{singleColumn(e.Subquery)}
 		args := []ScalarExpr{in, sel}
-		types := []meta.Type{meta.BOOL, meta.TypeOf(sel.Column.Type)}
-		equals := Call{FN_EQUAL, args, types, meta.BOOL}
+		types := []tuple.Column{tuple.Column{Type: tuple.BOOL}, TypeOf(sel.Column.Type)}
+		equals := Call{FN_EQUAL, args, types, tuple.Column{Type: tuple.BOOL}}
 		predicates := []ScalarExpr{equals}
 		*outer = makeExpr(LogicalJoin{MarkJoinType, predicates, mark}, corr, *outer)
 		return Column{mark}
@@ -697,9 +697,7 @@ func (conv *converter) convertCreateTableBase(q *zetasql.ResolvedCreateTableStmt
 	// TODO fail on unsupported options
 	var create CreateTable
 	create.Name = q.Parent.NamePath
-	for _, c := range q.ColumnDefinitionList {
-		create.Columns = append(create.Columns, conv.convertColumnDefinition(c))
-	}
+	create.Names, create.Schema = conv.convertColumnDefinitions(q.ColumnDefinitionList)
 	if q.PrimaryKey != nil {
 		for _, c := range q.PrimaryKey.ColumnOffsetList {
 			create.PrimaryKey = append(create.PrimaryKey, int(c))
@@ -729,14 +727,75 @@ func (conv *converter) convertCreateTableBase(q *zetasql.ResolvedCreateTableStmt
 	return create
 }
 
-func (conv *converter) convertColumnDefinition(c *zetasql.ResolvedColumnDefinitionProto) meta.Column {
-	var column meta.Column
-	column.Name = *c.Column.Name
-	column.Type = meta.TypeOf(c.Type)
-	if c.Annotations != nil {
-		column.NotNull = *c.Annotations.NotNull
+func (conv *converter) convertColumnDefinitions(cs []*zetasql.ResolvedColumnDefinitionProto) (names tuple.Names, schema tuple.Schema) {
+	names, schema = make(tuple.Names, len(cs)), make(tuple.Schema, len(cs))
+	for i, c := range cs {
+		names[i], schema[i] = conv.convertColumnDefinition(c)
 	}
-	return column
+	return
+}
+func (conv *converter) convertColumnDefinition(c *zetasql.ResolvedColumnDefinitionProto) (name tuple.Name, column tuple.Column) {
+	return nameOf(*c.Name, c.Type), TypeOf(c.Type)
+}
+func nameOf(column string, t *zetasql.TypeProto) tuple.Name {
+	switch *t.TypeKind {
+	case zetasql.TypeKind_TYPE_STRUCT:
+		return tuple.Name{Name: column, Struct: structName(t.StructType)}
+	case zetasql.TypeKind_TYPE_ARRAY:
+		return tuple.Name{Name: column, Array: arrayName(t.ArrayType)}
+	default:
+		return tuple.Name{Name: column}
+	}
+}
+func structName(t *zetasql.StructTypeProto) tuple.Names {
+	columns := make(tuple.Names, len(t.Field))
+	for i, f := range t.Field {
+		columns[i] = nameOf(*f.FieldName, f.FieldType)
+	}
+	return columns
+}
+func arrayName(t *zetasql.ArrayTypeProto) *tuple.Name {
+	element := nameOf("", t.ElementType)
+	return &element
+}
+func TypeOf(t *zetasql.TypeProto) tuple.Column {
+	switch *t.TypeKind {
+	case zetasql.TypeKind_TYPE_INT64:
+		return tuple.Column{Type: tuple.INT64}
+	case zetasql.TypeKind_TYPE_BOOL:
+		return tuple.Column{Type: tuple.BOOL}
+	case zetasql.TypeKind_TYPE_DOUBLE:
+		return tuple.Column{Type: tuple.DOUBLE}
+	case zetasql.TypeKind_TYPE_STRING:
+		return tuple.Column{Type: tuple.STRING}
+	case zetasql.TypeKind_TYPE_BYTES:
+		return tuple.Column{Type: tuple.BYTES}
+	case zetasql.TypeKind_TYPE_DATE:
+		return tuple.Column{Type: tuple.DATE}
+	case zetasql.TypeKind_TYPE_TIMESTAMP:
+		return tuple.Column{Type: tuple.TIMESTAMP}
+	case zetasql.TypeKind_TYPE_ENUM:
+		return tuple.Column{Type: tuple.ENUM}
+	case zetasql.TypeKind_TYPE_NUMERIC:
+		return tuple.Column{Type: tuple.NUMERIC}
+	case zetasql.TypeKind_TYPE_STRUCT:
+		return tuple.Column{Type: tuple.STRUCT, Struct: structType(t.StructType)}
+	case zetasql.TypeKind_TYPE_ARRAY:
+		return tuple.Column{Type: tuple.ARRAY, Array: arrayType(t.ArrayType)}
+	default:
+		panic(t.TypeKind)
+	}
+}
+func structType(t *zetasql.StructTypeProto) tuple.Schema {
+	columns := make(tuple.Schema, len(t.Field))
+	for i, f := range t.Field {
+		columns[i] = TypeOf(f.FieldType)
+	}
+	return columns
+}
+func arrayType(t *zetasql.ArrayTypeProto) *tuple.Column {
+	element := TypeOf(t.ElementType)
+	return &element
 }
 
 func (conv *converter) convertDrop(q *zetasql.ResolvedDropStmtProto) OperatorExpr {
@@ -786,7 +845,7 @@ func (conv *converter) alterAction(action *zetasql.AnyResolvedAlterActionProto) 
 	case *zetasql.AnyResolvedAlterActionProto_ResolvedSetOptionsActionNode:
 	case *zetasql.AnyResolvedAlterActionProto_ResolvedAddColumnActionNode:
 		var add AddColumn
-		add.Column = conv.convertColumnDefinition(node.ResolvedAddColumnActionNode.ColumnDefinition)
+		add.Name, add.Type = conv.convertColumnDefinition(node.ResolvedAddColumnActionNode.ColumnDefinition)
 		add.DoNothingIfNotExists = *node.ResolvedAddColumnActionNode.IsIfNotExists
 		return add
 	case *zetasql.AnyResolvedAlterActionProto_ResolvedDropColumnActionNode:

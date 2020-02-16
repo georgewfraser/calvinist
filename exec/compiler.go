@@ -7,6 +7,7 @@ import (
 
 	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/opt"
+	"github.com/georgewfraser/calvinist/tuple"
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
@@ -24,7 +25,7 @@ func Compile(query opt.OperatorExpr, cat meta.Catalog) Iterator {
 //   select 10 + 10
 // would be compiled into
 //   Set{0, Call{FN_ADD, {Literal{10}, Literal{10}}, {INT32, INT32}, INT32}}
-func interpret(query opt.OperatorExpr, cat meta.Catalog) (main Iterator, slots []meta.Type) {
+func interpret(query opt.OperatorExpr, cat meta.Catalog) (main Iterator, slots []tuple.Column) {
 	comp := compiler{cat: cat}
 	it := comp.compileOperator(query, Output{})
 	for _, slot := range comp.unassigned {
@@ -51,13 +52,13 @@ func compile(program ast.Expr) Iterator {
 
 type compiler struct {
 	cat        meta.Catalog
-	slots      []meta.Type
+	slots      []tuple.Column
 	unassigned []unassigned
 }
 
 type unassigned struct {
 	reference *Slot
-	slot      meta.Type
+	slot      tuple.Column
 }
 
 func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Iterator {
@@ -68,18 +69,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
 		return SeqScan{parent, *op.Table.Table.SerializationId, slots}
 	case opt.IndexScan:
-		table := *op.Table.Table.SerializationId
-		column := comp.cat.Column(table, *op.Index.Name)
-		if comp.cat.IsClusteredIndex(table, column) {
-			equals := comp.compileNode(op.Equals)
-			slots := comp.compileOffsets(op.Table.Parent.ColumnList)
-			return ClusteredIndexScan{parent, equals, table, slots}
-		} else if comp.cat.IsIndex(table, column) {
-			index := comp.cat.Index(table, column)
-			equals := comp.compileNode(op.Equals)
-			slots := comp.compileOffsets(op.Table.Parent.ColumnList)
-			return IndexScan{parent, index, equals, table, slots}
-		}
+		return comp.compileIndexScan(op, parent)
 	case opt.Filter:
 		predicate := comp.compilePredicate(op.Predicates)
 		parent = Filter{parent, predicate}
@@ -96,11 +86,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 		mark := comp.compileOffset(op.Mark)
 		return NestedLoop{left, right, op.JoinType, predicate, mark}
 	case opt.IndexLoop:
-		table := *op.Table.Table.SerializationId
-		index := comp.cat.Index(table, comp.cat.Column(table, *op.Index.Name))
-		equals := comp.compileNode(op.Equals)
-		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
-		left := IndexScan{Output{}, index, equals, table, slots}
+		left := comp.compileIndexScan(op.IndexScan, Output{})
 		right := comp.compileOperator(e.Inputs[0], Output{})
 		predicate := comp.compilePredicate(op.Predicates)
 		mark := comp.compileOffset(op.Mark)
@@ -135,8 +121,8 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	case opt.GetTempTable:
 		return GetTempTable{*op.With.WithQueryName}
 	case opt.Insert:
-		key := comp.compileOffsets(comp.tableKey(op.Table, op.Columns))
-		value := comp.compileOffsets(comp.tableValue(op.Table, op.Columns))
+		key := comp.compileOffsets(comp.tableKey(op.Table))
+		value := comp.compileOffsets(comp.removeTableKey(op.Table, op.Columns))
 		if len(key) == 0 {
 			panic("empty key")
 		}
@@ -163,14 +149,33 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	panic(e.Op)
 }
 
+func (comp *compiler) compileIndexScan(op opt.IndexScan, parent Iterator) Iterator {
+	table := *op.Table.Table.SerializationId
+	columns := comp.columns(table, op.Index)
+	_, _, _, _, clusterBy := comp.cat.Schema(table)
+	if equalsColumns(columns, clusterBy) {
+		equals := comp.compileNodes(op.Equals)
+		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
+		return ClusteredIndexScan{parent, equals, table, slots}
+	}
+	for index, indexColumns := range comp.cat.Indexes(table) {
+		if equalsColumns(columns, indexColumns) {
+			equals := comp.compileNodes(op.Equals)
+			slots := comp.compileOffsets(op.Table.Parent.ColumnList)
+			return IndexScan{parent, index, equals, table, slots}
+		}
+	}
+	panic("no index")
+}
+
 func (comp *compiler) compileOffset(c *zetasql.ResolvedColumnProto) Slot {
 	if c == nil {
 		return -1
 	}
 	for len(comp.slots) <= int(*c.ColumnId) {
-		comp.slots = append(comp.slots, -1)
+		comp.slots = append(comp.slots, tuple.Column{Type: tuple.UNKNOWN})
 	}
-	comp.slots[*c.ColumnId] = meta.TypeOf(c.Type)
+	comp.slots[*c.ColumnId] = opt.TypeOf(c.Type)
 	return Slot(*c.ColumnId)
 }
 
@@ -194,7 +199,7 @@ func (comp *compiler) compilePredicate(ps []opt.ScalarExpr) Node {
 	right := comp.compileNode(ps[len(ps)-1])
 	for i := len(ps) - 2; i >= 0; i-- {
 		left := comp.compileNode(ps[i])
-		right = Call{opt.FN_AND, []Node{left, right}, []meta.Type{meta.BOOL, meta.BOOL}, meta.BOOL}
+		right = Call{opt.FN_AND, []Node{left, right}, []tuple.Column{tuple.Column{Type: tuple.BOOL}, tuple.Column{Type: tuple.BOOL}}, tuple.Column{Type: tuple.BOOL}}
 	}
 	return right
 }
@@ -202,7 +207,7 @@ func (comp *compiler) compilePredicate(ps []opt.ScalarExpr) Node {
 func (comp *compiler) compileNode(e opt.ScalarExpr) Node {
 	switch e := e.(type) {
 	case opt.Literal:
-		return Literal{e.Value}
+		return Literal{e.Value, e.Type()}
 	case opt.Column:
 		return Get{comp.compileOffset(e.Column)}
 	case opt.Call:
@@ -222,27 +227,75 @@ func (comp *compiler) compileNode(e opt.ScalarExpr) Node {
 	}
 }
 
-func (comp *compiler) tableKey(table *zetasql.ResolvedTableScanProto, columns []*zetasql.ResolvedColumnProto) []*zetasql.ResolvedColumnProto {
-	var keyColumns []*zetasql.ResolvedColumnProto
-	for _, keyColumn := range comp.cat.Key(*table.Table.SerializationId) {
-		keyColumns = append(keyColumns, pick(columns, keyColumn))
+func (comp *compiler) tableKey(table *zetasql.ResolvedTableScanProto) []*zetasql.ResolvedColumnProto {
+	var columns []*zetasql.ResolvedColumnProto
+	names, _, primaryKey, _, clusterBy := comp.cat.Schema(*table.Table.SerializationId)
+	key := meta.KeyColumns(primaryKey, clusterBy)
+	for _, k := range key {
+		columns = append(columns, findColumn(table.Parent.ColumnList, names[k]))
 	}
-	return keyColumns
+	return columns
 }
 
-func (comp *compiler) tableValue(table *zetasql.ResolvedTableScanProto, columns []*zetasql.ResolvedColumnProto) []*zetasql.ResolvedColumnProto {
-	var tableColumns []*zetasql.ResolvedColumnProto
-	for _, tableColumn := range comp.cat.Columns(*table.Table.SerializationId) {
-		tableColumns = append(tableColumns, pick(columns, tableColumn))
+func (comp *compiler) removeTableKey(table *zetasql.ResolvedTableScanProto, columns []*zetasql.ResolvedColumnProto) []*zetasql.ResolvedColumnProto {
+	var value []*zetasql.ResolvedColumnProto
+	names, _, primaryKey, _, clusterBy := comp.cat.Schema(*table.Table.SerializationId)
+	isKey := func(c *zetasql.ResolvedColumnProto) bool {
+		for _, i := range clusterBy {
+			if names[i].Name == *c.Name {
+				return true
+			}
+		}
+		for _, i := range primaryKey {
+			if names[i].Name == *c.Name {
+				return true
+			}
+		}
+		return false
 	}
-	return tableColumns
+	for _, c := range columns {
+		if !isKey(c) {
+			value = append(value, c)
+		}
+	}
+	return value
 }
 
-func pick(columns []*zetasql.ResolvedColumnProto, match meta.Column) *zetasql.ResolvedColumnProto {
-	for _, candidate := range columns {
-		if *candidate.Name == match.Name {
+func (comp *compiler) columns(table int64, cs []*zetasql.ResolvedColumnProto) []int {
+	names, _, _, _, _ := comp.cat.Schema(table)
+	is := make([]int, len(cs))
+	for i, c := range cs {
+		is[i] = findIndex(names, c)
+	}
+	return is
+}
+
+func findIndex(names tuple.Names, column *zetasql.ResolvedColumnProto) int {
+	for i, name := range names {
+		if name.Name == *column.Name {
+			return i
+		}
+	}
+	panic(column)
+}
+
+func findColumn(cs []*zetasql.ResolvedColumnProto, name tuple.Name) *zetasql.ResolvedColumnProto {
+	for _, candidate := range cs {
+		if name.Name == *candidate.Name {
 			return candidate
 		}
 	}
-	return nil
+	panic(name)
+}
+
+func equalsColumns(xs, ys []int) bool {
+	if len(xs) != len(ys) {
+		return false
+	}
+	for i := range xs {
+		if xs[i] != ys[i] {
+			return false
+		}
+	}
+	return true
 }
