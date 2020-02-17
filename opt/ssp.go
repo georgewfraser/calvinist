@@ -184,9 +184,9 @@ func (ss *sspace) logicalProps(mexpr *multiExpr) logicalProps {
 		table := *op.Table.Table.SerializationId
 		props.cardinality = ss.cat.Cardinality(table)
 		props.columnUniqueCardinality = make(map[int64]int64)
-		names, _, _, _, _ := ss.cat.Schema(table)
+		schema := ss.cat.Schema(table)
 		column := func(find *zetasql.ResolvedColumnProto) int {
-			for i, candidate := range names {
+			for i, candidate := range schema.Names {
 				if candidate.Name == *find.Name {
 					return i
 				}

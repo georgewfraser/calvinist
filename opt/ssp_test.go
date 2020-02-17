@@ -17,7 +17,7 @@ func createFakeSchema() meta.Catalog {
 }
 
 func createFakeTable(name string, cat meta.Catalog) {
-	cat.CreateTable(meta.RootDatabase, name, tuple.Names{tuple.Name{Name: "fake_column"}}, tuple.Schema{tuple.Column{Type: tuple.INT64}}, []int{0}, []int{0}, []int{})
+	cat.CreateTable(meta.RootDatabase, name, []tuple.Name{tuple.Name{Name: "fake_column"}}, []tuple.Type{tuple.Type{Kind: tuple.INT64}}, []int{0}, []int{0}, []int{})
 	cat.PutTableCardinality(cat.Table(meta.RootDatabase, name), 1)
 	cat.PutColumnUniqueCardinality(cat.Table(meta.RootDatabase, name), 0, 1)
 }

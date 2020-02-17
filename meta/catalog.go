@@ -1,10 +1,13 @@
 package meta
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/cockroachdb/pebble"
 	"github.com/georgewfraser/calvinist/store"
@@ -29,23 +32,69 @@ const (
 )
 
 // Schemas
+type encoder []tuple.Type
+
 var (
-	schemaInt = tuple.Schema{
-		tuple.Column{Type: tuple.INT64},
+	schemaInt = encoder{
+		tuple.Type{Kind: tuple.INT64},
 	}
-	schemaString = tuple.Schema{
-		tuple.Column{Type: tuple.STRING},
+	schemaString = encoder{
+		tuple.Type{Kind: tuple.STRING},
 	}
-	schemaIndexed = tuple.Schema{
-		tuple.Column{Type: tuple.INT64},                                          // table
-		tuple.Column{Type: tuple.ARRAY, Array: &tuple.Column{Type: tuple.INT64}}, // columns
+	schemaIndexed = encoder{
+		tuple.Type{Kind: tuple.INT64},                                        // table
+		tuple.Type{Kind: tuple.ARRAY, Array: &tuple.Type{Kind: tuple.INT64}}, // columns
 	}
 )
 
 type jsonSchema struct {
-	Columns                            tuple.Names
-	Schema                             tuple.Schema
+	Columns                            []tuple.Name
+	Schema                             []tuple.Type
 	PrimaryKey, PartitionBy, ClusterBy []int
+}
+
+func (schema encoder) marshal(values ...interface{}) []byte {
+	if len(schema) != len(values) {
+		panic("length mismatch")
+	}
+	var out bytes.Buffer
+	for i := range schema {
+		schema[i].Marshal(values[i], &out)
+	}
+	return out.Bytes()
+}
+
+func (schema encoder) unmarshal(marshal []byte, values ...interface{}) {
+	if len(schema) != len(values) {
+		panic("length mismatch")
+	}
+	in := bytes.NewReader(marshal)
+	for i := range schema {
+		value := schema[i].Unmarshal(in)
+		// Set reference
+		switch schema[i].Kind {
+		case tuple.INT64:
+			*values[i].(*int64) = value.(int64)
+		case tuple.BOOL:
+			*values[i].(*bool) = value.(bool)
+		case tuple.DOUBLE:
+			*values[i].(*float64) = value.(float64)
+		case tuple.ENUM:
+			*values[i].(*int32) = value.(int32)
+		case tuple.NUMERIC:
+			values[i].(*big.Int).Set(value.(*big.Int))
+		case tuple.DATE, tuple.TIMESTAMP:
+			*values[i].(*time.Time) = value.(time.Time)
+		case tuple.STRING:
+			*values[i].(*string) = value.(string)
+		case tuple.BYTES:
+			*values[i].(*[]byte) = value.([]byte)
+		case tuple.STRUCT, tuple.ARRAY:
+			*values[i].(*[]interface{}) = value.([]interface{})
+		default:
+			panic(schema[i].Kind)
+		}
+	}
 }
 
 func (cat Catalog) CreateDatabase(name ...string) int64 {
@@ -55,15 +104,15 @@ func (cat Catalog) CreateDatabase(name ...string) int64 {
 		value, err := cat.store.Get(key)
 		if err == pebble.ErrNotFound {
 			parent = cat.next(seqNames, 1)
-			cat.store.Set(key, schemaInt.Marshal(parent))
+			cat.store.Set(key, schemaInt.marshal(parent))
 		} else {
-			schemaInt.Unmarshal(value, &parent)
+			schemaInt.unmarshal(value, &parent)
 		}
 	}
 	return parent
 }
 
-func (cat Catalog) CreateTable(database int64, name string, columns tuple.Names, schema tuple.Schema, primaryKey, partitionBy, clusterBy []int) int64 {
+func (cat Catalog) CreateTable(database int64, name string, columns []tuple.Name, schema []tuple.Type, primaryKey, partitionBy, clusterBy []int) int64 {
 	// Check if key exists.
 	key := []byte(fmt.Sprintf("system.table.%d.%s", database, name))
 	_, err := cat.store.Get(key)
@@ -72,7 +121,7 @@ func (cat Catalog) CreateTable(database int64, name string, columns tuple.Names,
 	}
 	// Create an ID for the table.
 	table := cat.next(seqNames, 0)
-	value := schemaInt.Marshal(table)
+	value := schemaInt.marshal(table)
 	cat.store.Set(key, value)
 	// Serialize the schema into JSON.
 	jsonValue, err := json.Marshal(jsonSchema{columns, schema, primaryKey, partitionBy, clusterBy})
@@ -81,7 +130,7 @@ func (cat Catalog) CreateTable(database int64, name string, columns tuple.Names,
 	}
 	// Store the schema of the table.
 	key = []byte(fmt.Sprintf("system.schema.%d", table))
-	value = schemaString.Marshal(string(jsonValue))
+	value = schemaString.marshal(string(jsonValue))
 	cat.store.Set(key, value)
 	return table
 }
@@ -95,7 +144,7 @@ func (cat Catalog) CreateIndex(database int64, name string, table int64, columns
 	}
 	// Create an ID for the index.
 	index := cat.next(seqNames, 0)
-	value := schemaInt.Marshal(index)
+	value := schemaInt.marshal(index)
 	cat.store.Set(key, value)
 	// Store the list of indexed columns.
 	key = []byte(fmt.Sprintf("system.indexed.%d", index))
@@ -103,14 +152,14 @@ func (cat Catalog) CreateIndex(database int64, name string, table int64, columns
 	for i, c := range columns {
 		columnsI[i] = int64(c)
 	}
-	value = schemaIndexed.Marshal(table, columnsI)
+	value = schemaIndexed.marshal(table, columnsI)
 	cat.store.Set(key, value)
 	return index
 }
 
 func (cat Catalog) PutTableCardinality(table int64, cardinality int64) {
 	key := []byte(fmt.Sprintf("system.cardinality.%d", table))
-	value := schemaInt.Marshal(cardinality)
+	value := schemaInt.marshal(cardinality)
 	err := cat.store.Set(key, value)
 	if err != nil {
 		panic(err)
@@ -119,7 +168,7 @@ func (cat Catalog) PutTableCardinality(table int64, cardinality int64) {
 
 func (cat Catalog) PutColumnUniqueCardinality(table int64, column int, cardinality int64) {
 	key := []byte(fmt.Sprintf("system.cucardinality.%d.%d", table, column))
-	value := schemaInt.Marshal(cardinality)
+	value := schemaInt.marshal(cardinality)
 	err := cat.store.Set(key, value)
 	if err != nil {
 		panic(err)
@@ -134,7 +183,7 @@ func (cat Catalog) Database(name ...string) int64 {
 		if err == pebble.ErrNotFound {
 			return NotFound
 		} else {
-			schemaInt.Unmarshal(value, &parent)
+			schemaInt.unmarshal(value, &parent)
 		}
 	}
 	return parent
@@ -152,7 +201,7 @@ func (cat Catalog) Databases() []int64 {
 			break
 		}
 		var db int64
-		schemaInt.Unmarshal(iter.Value(), &db)
+		schemaInt.unmarshal(iter.Value(), &db)
 		dbs = append(dbs, db)
 	}
 	return dbs
@@ -168,21 +217,27 @@ func (cat Catalog) Table(database int64, name string) int64 {
 		panic(err)
 	}
 	var table int64
-	schemaInt.Unmarshal(value, &table)
+	schemaInt.unmarshal(value, &table)
 	return table
 }
 
-func (cat Catalog) Schema(table int64) (columns tuple.Names, schema tuple.Schema, primaryKey, partitionBy, clusterBy []int) {
+type Schema struct {
+	Names                              []tuple.Name
+	Schema                             []tuple.Type
+	PrimaryKey, PartitionBy, ClusterBy []int
+}
+
+func (cat Catalog) Schema(table int64) Schema {
 	key := []byte(fmt.Sprintf("system.schema.%d", table))
 	value, err := cat.store.Get(key)
 	if err != nil {
 		panic(err)
 	}
 	var jsonString string
-	schemaString.Unmarshal(value, &jsonString)
+	schemaString.unmarshal(value, &jsonString)
 	var jsonValue jsonSchema
 	json.Unmarshal([]byte(jsonString), &jsonValue)
-	return jsonValue.Columns, jsonValue.Schema, jsonValue.PrimaryKey, jsonValue.PartitionBy, jsonValue.ClusterBy
+	return Schema{jsonValue.Columns, jsonValue.Schema, jsonValue.PrimaryKey, jsonValue.PartitionBy, jsonValue.ClusterBy}
 }
 
 func (cat Catalog) Tables(database int64) []int64 {
@@ -198,7 +253,7 @@ func (cat Catalog) Tables(database int64) []int64 {
 			break
 		}
 		var table int64
-		schemaInt.Unmarshal(iter.Value(), &table)
+		schemaInt.unmarshal(iter.Value(), &table)
 		tables = append(tables, table)
 	}
 	return tables
@@ -211,7 +266,7 @@ func (cat Catalog) Index(index int64) (table int64, columns []int) {
 		panic(err)
 	}
 	var columnsI []interface{}
-	schemaIndexed.Unmarshal(value, &table, &columnsI)
+	schemaIndexed.unmarshal(value, &table, &columnsI)
 	columns = make([]int, len(columnsI))
 	for i, c := range columnsI {
 		columns[i] = int(c.(int64))
@@ -233,7 +288,7 @@ func (cat Catalog) Indexes(table int64) map[int64][]int {
 		index, _ := strconv.ParseInt(key[len("system.indexed."):], 10, 64)
 		var foundTable int64
 		var foundColumns []interface{}
-		schemaIndexed.Unmarshal(iter.Value(), &foundTable, &foundColumns)
+		schemaIndexed.unmarshal(iter.Value(), &foundTable, &foundColumns)
 		if foundTable == table {
 			columns := make([]int, len(foundColumns))
 			for i, c := range foundColumns {
@@ -255,7 +310,7 @@ func (cat Catalog) Cardinality(table int64) int64 {
 		panic(err)
 	}
 	var card int64
-	schemaInt.Unmarshal(value, &card)
+	schemaInt.unmarshal(value, &card)
 	return card
 }
 
@@ -269,7 +324,7 @@ func (cat Catalog) ColumnUniqueCardinality(table int64, column int) int64 {
 		panic(err)
 	}
 	var card int64
-	schemaInt.Unmarshal(value, &card)
+	schemaInt.unmarshal(value, &card)
 	return card
 }
 
@@ -292,7 +347,7 @@ func (cat Catalog) simpleTables(database int64) (tables []*zetasql.SimpleTablePr
 			break
 		}
 		var table int64
-		schemaInt.Unmarshal(iter.Value(), &table)
+		schemaInt.unmarshal(iter.Value(), &table)
 		name := key[len(prefix):]
 		tables = append(tables, cat.simpleTable(table, name))
 	}
@@ -300,16 +355,16 @@ func (cat Catalog) simpleTables(database int64) (tables []*zetasql.SimpleTablePr
 }
 
 func (cat Catalog) simpleTable(table int64, name string) *zetasql.SimpleTableProto {
-	columns, schema, primaryKey, _, _ := cat.Schema(table)
+	schema := cat.Schema(table)
 	return &zetasql.SimpleTableProto{
 		Name:                  &name,
 		SerializationId:       &table,
-		Column:                simpleColumns(columns, schema),
-		PrimaryKeyColumnIndex: simplePrimaryKey(primaryKey),
+		Column:                simpleColumns(schema.Names, schema.Schema),
+		PrimaryKeyColumnIndex: simplePrimaryKey(schema.PrimaryKey),
 	}
 }
 
-func simpleColumns(columns tuple.Names, schema tuple.Schema) []*zetasql.SimpleColumnProto {
+func simpleColumns(columns []tuple.Name, schema []tuple.Type) []*zetasql.SimpleColumnProto {
 	cs := make([]*zetasql.SimpleColumnProto, len(columns))
 	for i := range columns {
 		cs[i] = simpleColumn(columns[i].Name, schema[i].ZetaType(columns[i]))
@@ -344,7 +399,7 @@ func (cat Catalog) simpleCatalogs(parent int64) (dbs []*zetasql.SimpleCatalogPro
 			break
 		}
 		var database int64
-		schemaInt.Unmarshal(iter.Value(), &database)
+		schemaInt.unmarshal(iter.Value(), &database)
 		name := key[len(prefix):]
 		dbs = append(dbs, cat.simpleCatalog(database, name))
 	}
@@ -363,9 +418,9 @@ func New(store store.Interface) Catalog {
 	return Catalog{store}
 }
 
-func KeyColumns(primaryKey, clusterBy []int) []int {
+func (schema Schema) KeyColumns() []int {
 	clusterByContains := func(c int) bool {
-		for _, x := range clusterBy {
+		for _, x := range schema.ClusterBy {
 			if c == x {
 				return true
 			}
@@ -373,8 +428,8 @@ func KeyColumns(primaryKey, clusterBy []int) []int {
 		return false
 	}
 	var key []int
-	key = append(key, clusterBy...)
-	for _, c := range primaryKey {
+	key = append(key, schema.ClusterBy...)
+	for _, c := range schema.PrimaryKey {
 		if !clusterByContains(c) {
 			key = append(key, c)
 		}
@@ -386,12 +441,12 @@ func (cat Catalog) next(seq, start int64) int64 {
 	key := []byte(fmt.Sprintf("system.sequence.%d", seq))
 	value, err := cat.store.Get(key)
 	if err == pebble.ErrNotFound {
-		cat.store.Set(key, schemaInt.Marshal(int64(start)))
+		cat.store.Set(key, schemaInt.marshal(int64(start)))
 		return start
 	}
 	var next int64
-	schemaInt.Unmarshal(value, &next)
+	schemaInt.unmarshal(value, &next)
 	next++
-	cat.store.Set(key, schemaInt.Marshal(next))
+	cat.store.Set(key, schemaInt.marshal(next))
 	return next
 }

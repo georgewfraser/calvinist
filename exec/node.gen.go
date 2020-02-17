@@ -2819,7 +2819,7 @@ func (node Call) Execute(frame Frame) interface{} {
 		switch node.Function {
 		// 1-argument functions
 		case opt.FN_ABS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_ABS_INT64(frame)
 			case tuple.DOUBLE:
@@ -2830,70 +2830,70 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_ACOS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_ACOS_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_ACOSH:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_ACOSH_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_ASIN:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_ASIN_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_ASINH:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_ASINH_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_ATAN:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_ATAN_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_ATANH:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_ATANH_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_BIT_COUNT:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_BIT_COUNT_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_BITWISE_NOT:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_BITWISE_NOT_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_BYTE_LENGTH:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_BYTE_LENGTH_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_CEIL:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_CEIL_DOUBLE(frame)
 			case tuple.NUMERIC:
@@ -2902,49 +2902,49 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_CHAR_LENGTH:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_CHAR_LENGTH_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_COS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_COS_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_COSH:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_COSH_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_DATE_FROM_UNIX_DATE:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_DATE_FROM_UNIX_DATE_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_EXP:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_EXP_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_EXTRACT_DATE:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.TIMESTAMP:
 				return node.FN_EXTRACT_DATE_TIMESTAMP(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_FLOOR:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_FLOOR_DOUBLE(frame)
 			case tuple.NUMERIC:
@@ -2953,91 +2953,91 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_FROM_BASE64:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_FROM_BASE64_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_FROM_HEX:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_FROM_HEX_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_IS_INF:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_IS_INF_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_IS_NAN:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_IS_NAN_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_LENGTH:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_LENGTH_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_LN:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_LN_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_LOG:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_LOG_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_LOG10:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_LOG10_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_LOWER:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_LOWER_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_LTRIM:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_LTRIM_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_NOT:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.BOOL:
 				return node.FN_NOT_BOOL(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_REVERSE:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_REVERSE_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_ROUND:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_ROUND_DOUBLE(frame)
 			case tuple.NUMERIC:
@@ -3046,14 +3046,14 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_RTRIM:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_RTRIM_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_SIGN:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_SIGN_INT64(frame)
 			case tuple.DOUBLE:
@@ -3064,112 +3064,112 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_SIN:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_SIN_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_SINH:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_SINH_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_SQRT:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_SQRT_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TAN:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_TAN_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TANH:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_TANH_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TIMESTAMP:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_TIMESTAMP_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TIMESTAMP_FROM_UNIX_MICROS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_TIMESTAMP_FROM_UNIX_MICROS_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TIMESTAMP_FROM_UNIX_MILLIS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_TIMESTAMP_FROM_UNIX_MILLIS_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TIMESTAMP_FROM_UNIX_SECONDS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_TIMESTAMP_FROM_UNIX_SECONDS_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TIMESTAMP_MICROS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_TIMESTAMP_MICROS_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TIMESTAMP_MILLIS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_TIMESTAMP_MILLIS_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TIMESTAMP_SECONDS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_TIMESTAMP_SECONDS_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TO_BASE64:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.BYTES:
 				return node.FN_TO_BASE64_BYTES(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TO_HEX:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.BYTES:
 				return node.FN_TO_HEX_BYTES(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TRIM:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_TRIM_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TRUNC:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_TRUNC_DOUBLE(frame)
 			case tuple.NUMERIC:
@@ -3178,7 +3178,7 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_UNARY_MINUS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_UNARY_MINUS_INT64(frame)
 			case tuple.DOUBLE:
@@ -3189,35 +3189,35 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_UNIX_DATE:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DATE:
 				return node.FN_UNIX_DATE_DATE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_UNIX_SECONDS_FROM_TIMESTAMP:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.TIMESTAMP:
 				return node.FN_UNIX_SECONDS_FROM_TIMESTAMP_TIMESTAMP(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_UNIX_MILLIS_FROM_TIMESTAMP:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.TIMESTAMP:
 				return node.FN_UNIX_MILLIS_FROM_TIMESTAMP_TIMESTAMP(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_UNIX_MICROS_FROM_TIMESTAMP:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.TIMESTAMP:
 				return node.FN_UNIX_MICROS_FROM_TIMESTAMP_TIMESTAMP(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_UPPER:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_UPPER_STRING(frame)
 			default:
@@ -3225,7 +3225,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			}
 		// 1-argument null functions
 		case opt.FN_IS_NULL:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_IS_NULL_INT64(frame)
 			case tuple.BOOL:
@@ -3256,7 +3256,7 @@ func (node Call) Execute(frame Frame) interface{} {
 		switch node.Function {
 		// 2-argument functions
 		case opt.FN_ADD:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_ADD_INT64_INT64(frame)
 			case tuple.DOUBLE:
@@ -3267,56 +3267,56 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_ATAN2:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_ATAN2_DOUBLE_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_BITWISE_AND:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_BITWISE_AND_INT64_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_BITWISE_LEFT_SHIFT:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_BITWISE_LEFT_SHIFT_INT64_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_BITWISE_OR:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_BITWISE_OR_INT64_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_BITWISE_RIGHT_SHIFT:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_BITWISE_RIGHT_SHIFT_INT64_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_BITWISE_XOR:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_BITWISE_XOR_INT64_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_DATE_TRUNC:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DATE:
 				return node.FN_DATE_TRUNC_DATE_ENUM(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_DIV:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_DIV_INT64_INT64(frame)
 			case tuple.NUMERIC:
@@ -3325,7 +3325,7 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_DIVIDE:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_DIVIDE_DOUBLE_DOUBLE(frame)
 			case tuple.NUMERIC:
@@ -3334,14 +3334,14 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_ENDS_WITH:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_ENDS_WITH_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_EQUAL:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_EQUAL_INT64_INT64(frame)
 			case tuple.BOOL:
@@ -3364,7 +3364,7 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_EXTRACT:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DATE:
 				return node.FN_EXTRACT_DATE_ENUM(frame)
 			case tuple.TIMESTAMP:
@@ -3373,7 +3373,7 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_GREATER:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_GREATER_INT64_INT64(frame)
 			case tuple.BOOL:
@@ -3396,7 +3396,7 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_GREATER_OR_EQUAL:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_GREATER_OR_EQUAL_INT64_INT64(frame)
 			case tuple.BOOL:
@@ -3419,7 +3419,7 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_LESS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_LESS_INT64_INT64(frame)
 			case tuple.BOOL:
@@ -3442,7 +3442,7 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_LESS_OR_EQUAL:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_LESS_OR_EQUAL_INT64_INT64(frame)
 			case tuple.BOOL:
@@ -3465,35 +3465,35 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_LIKE:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_LIKE_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_LOG:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_LOG_DOUBLE_DOUBLE(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_LPAD:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_LPAD_STRING_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_LTRIM:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_LTRIM_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_MOD:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_MOD_INT64_INT64(frame)
 			case tuple.NUMERIC:
@@ -3502,7 +3502,7 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_MULTIPLY:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_MULTIPLY_INT64_INT64(frame)
 			case tuple.DOUBLE:
@@ -3513,7 +3513,7 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_NOT_EQUAL:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_NOT_EQUAL_INT64_INT64(frame)
 			case tuple.BOOL:
@@ -3536,7 +3536,7 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_POW:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_POW_DOUBLE_DOUBLE(frame)
 			case tuple.NUMERIC:
@@ -3545,35 +3545,35 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_REGEXP_CONTAINS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_REGEXP_CONTAINS_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_REGEXP_EXTRACT:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_REGEXP_EXTRACT_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_REGEXP_EXTRACT_ALL:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_REGEXP_EXTRACT_ALL_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_REPEAT:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_REPEAT_STRING_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_ROUND:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_ROUND_DOUBLE_INT64(frame)
 			case tuple.NUMERIC:
@@ -3582,49 +3582,49 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_RPAD:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_RPAD_STRING_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_RTRIM:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_RTRIM_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_SPLIT:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_SPLIT_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_STARTS_WITH:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_STARTS_WITH_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_STRPOS:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_STRPOS_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_SUBSTR:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_SUBSTR_STRING_INT64(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_SUBTRACT:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_SUBTRACT_INT64_INT64(frame)
 			case tuple.DOUBLE:
@@ -3635,28 +3635,28 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[0])
 			}
 		case opt.FN_TIMESTAMP:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_TIMESTAMP_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TIMESTAMP_TRUNC:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.TIMESTAMP:
 				return node.FN_TIMESTAMP_TRUNC_TIMESTAMP_ENUM(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TRIM:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.STRING:
 				return node.FN_TRIM_STRING_STRING(frame)
 			default:
 				panic(node.Types[0])
 			}
 		case opt.FN_TRUNC:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.DOUBLE:
 				return node.FN_TRUNC_DOUBLE_INT64(frame)
 			case tuple.NUMERIC:
@@ -3666,7 +3666,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			}
 		// 2-argument null functions
 		case opt.FN_IFNULL:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			case tuple.INT64:
 				return node.FN_IFNULL_INT64_INT64(frame)
 			case tuple.BOOL:
@@ -3697,7 +3697,7 @@ func (node Call) Execute(frame Frame) interface{} {
 		switch node.Function {
 		// 3-argument functions
 		case opt.FN_BETWEEN:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.INT64:
 				return node.FN_BETWEEN_INT64_INT64_INT64(frame)
 			case tuple.BOOL:
@@ -3720,35 +3720,35 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[1])
 			}
 		case opt.FN_DATE:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.INT64:
 				return node.FN_DATE_INT64_INT64_INT64(frame)
 			default:
 				panic(node.Types[1])
 			}
 		case opt.FN_DATE_ADD:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.INT64:
 				return node.FN_DATE_ADD_DATE_INT64_ENUM(frame)
 			default:
 				panic(node.Types[1])
 			}
 		case opt.FN_DATE_DIFF:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.DATE:
 				return node.FN_DATE_DIFF_DATE_DATE_ENUM(frame)
 			default:
 				panic(node.Types[1])
 			}
 		case opt.FN_DATE_SUB:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.INT64:
 				return node.FN_DATE_SUB_DATE_INT64_ENUM(frame)
 			default:
 				panic(node.Types[1])
 			}
 		case opt.FN_IF:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.INT64:
 				return node.FN_IF_BOOL_INT64_INT64(frame)
 			case tuple.BOOL:
@@ -3775,56 +3775,56 @@ func (node Call) Execute(frame Frame) interface{} {
 				panic(node.Types[1])
 			}
 		case opt.FN_LPAD:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.INT64:
 				return node.FN_LPAD_STRING_INT64_STRING(frame)
 			default:
 				panic(node.Types[1])
 			}
 		case opt.FN_REGEXP_REPLACE:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.STRING:
 				return node.FN_REGEXP_REPLACE_STRING_STRING_STRING(frame)
 			default:
 				panic(node.Types[1])
 			}
 		case opt.FN_REPLACE:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.STRING:
 				return node.FN_REPLACE_STRING_STRING_STRING(frame)
 			default:
 				panic(node.Types[1])
 			}
 		case opt.FN_RPAD:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.INT64:
 				return node.FN_RPAD_STRING_INT64_STRING(frame)
 			default:
 				panic(node.Types[1])
 			}
 		case opt.FN_SUBSTR:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.INT64:
 				return node.FN_SUBSTR_STRING_INT64_INT64(frame)
 			default:
 				panic(node.Types[1])
 			}
 		case opt.FN_TIMESTAMP_ADD:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.INT64:
 				return node.FN_TIMESTAMP_ADD_TIMESTAMP_INT64_ENUM(frame)
 			default:
 				panic(node.Types[1])
 			}
 		case opt.FN_TIMESTAMP_DIFF:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.TIMESTAMP:
 				return node.FN_TIMESTAMP_DIFF_TIMESTAMP_TIMESTAMP_ENUM(frame)
 			default:
 				panic(node.Types[1])
 			}
 		case opt.FN_TIMESTAMP_SUB:
-			switch node.Types[1].Type {
+			switch node.Types[1].Kind {
 			case tuple.INT64:
 				return node.FN_TIMESTAMP_SUB_TIMESTAMP_INT64_ENUM(frame)
 			default:
@@ -3835,21 +3835,21 @@ func (node Call) Execute(frame Frame) interface{} {
 	switch node.Function {
 	// N-argument functions
 	case opt.FN_AND:
-		switch node.Types[0].Type {
+		switch node.Types[0].Kind {
 		case tuple.BOOL:
 			return node.FN_AND_BOOLN(frame)
 		default:
 			panic(node.Types[0])
 		}
 	case opt.FN_CONCAT:
-		switch node.Types[0].Type {
+		switch node.Types[0].Kind {
 		case tuple.STRING:
 			return node.FN_CONCAT_STRINGN(frame)
 		default:
 			panic(node.Types[0])
 		}
 	case opt.FN_GREATEST:
-		switch node.Types[0].Type {
+		switch node.Types[0].Kind {
 		case tuple.INT64:
 			return node.FN_GREATEST_INT64N(frame)
 		case tuple.BOOL:
@@ -3872,7 +3872,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			panic(node.Types[0])
 		}
 	case opt.FN_IN:
-		switch node.Types[0].Type {
+		switch node.Types[0].Kind {
 		case tuple.INT64:
 			return node.FN_IN_INT64N(frame)
 		case tuple.BOOL:
@@ -3895,7 +3895,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			panic(node.Types[0])
 		}
 	case opt.FN_LEAST:
-		switch node.Types[0].Type {
+		switch node.Types[0].Kind {
 		case tuple.INT64:
 			return node.FN_LEAST_INT64N(frame)
 		case tuple.BOOL:
@@ -3918,7 +3918,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			panic(node.Types[0])
 		}
 	case opt.FN_OR:
-		switch node.Types[0].Type {
+		switch node.Types[0].Kind {
 		case tuple.BOOL:
 			return node.FN_OR_BOOLN(frame)
 		default:
@@ -3928,11 +3928,11 @@ func (node Call) Execute(frame Frame) interface{} {
 	case opt.FN_CASE_NO_VALUE:
 		return node.CASE_NO_VALUE(frame)
 	case opt.FN_CASE_WITH_VALUE:
-		switch node.Types[0].Type {
-		case tuple.INT64:
-			return node.CASE_WITH_VALUE_INT64(frame)
+		switch node.Types[0].Kind {
 		case tuple.BOOL:
 			return node.CASE_WITH_VALUE_BOOL(frame)
+		case tuple.INT64:
+			return node.CASE_WITH_VALUE_INT64(frame)
 		case tuple.DOUBLE:
 			return node.CASE_WITH_VALUE_DOUBLE(frame)
 		case tuple.STRING:
@@ -3956,24 +3956,6 @@ func (node Call) Execute(frame Frame) interface{} {
 	panic(node.Function)
 }
 
-func (node Call) CASE_WITH_VALUE_INT64(frame Frame) interface{} {
-	xOrNil := node.Args[0].Execute(frame)
-	if xOrNil == nil {
-		return node.Args[len(node.Args)-1].Execute(frame)
-	}
-	x := xOrNil.(int64)
-	for i := 1; i < len(node.Args)-1; i += 2 {
-		yOrNil := node.Args[i].Execute(frame)
-		if yOrNil == nil {
-			continue
-		}
-		y := yOrNil.(int64)
-		if x == y {
-			return node.Args[i+1].Execute(frame)
-		}
-	}
-	return node.Args[len(node.Args)-1].Execute(frame)
-}
 func (node Call) CASE_WITH_VALUE_BOOL(frame Frame) interface{} {
 	xOrNil := node.Args[0].Execute(frame)
 	if xOrNil == nil {
@@ -3986,6 +3968,24 @@ func (node Call) CASE_WITH_VALUE_BOOL(frame Frame) interface{} {
 			continue
 		}
 		y := yOrNil.(bool)
+		if x == y {
+			return node.Args[i+1].Execute(frame)
+		}
+	}
+	return node.Args[len(node.Args)-1].Execute(frame)
+}
+func (node Call) CASE_WITH_VALUE_INT64(frame Frame) interface{} {
+	xOrNil := node.Args[0].Execute(frame)
+	if xOrNil == nil {
+		return node.Args[len(node.Args)-1].Execute(frame)
+	}
+	x := xOrNil.(int64)
+	for i := 1; i < len(node.Args)-1; i += 2 {
+		yOrNil := node.Args[i].Execute(frame)
+		if yOrNil == nil {
+			continue
+		}
+		y := yOrNil.(int64)
 		if x == y {
 			return node.Args[i+1].Execute(frame)
 		}

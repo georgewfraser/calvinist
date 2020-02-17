@@ -12,13 +12,13 @@ type Slot int
 
 type Node interface {
 	Execute(Frame) interface{}
-	Type(Frame) tuple.Column
+	Type(Frame) tuple.Type
 }
 
 type (
 	Literal struct {
 		Value interface{}
-		As    tuple.Column
+		As    tuple.Type
 	}
 
 	Get struct {
@@ -28,13 +28,13 @@ type (
 	Call struct {
 		Function opt.Function
 		Args     []Node
-		Types    []tuple.Column
-		Returns  tuple.Column
+		Types    []tuple.Type
+		Returns  tuple.Type
 	}
 
 	Cast struct {
 		Value    Node
-		From, To tuple.Column
+		From, To tuple.Type
 	}
 )
 
@@ -70,15 +70,15 @@ func (node Call) COALESCE(frame Frame) interface{} {
 	return nil
 }
 
-func (node Literal) Type(frame Frame) tuple.Column {
+func (node Literal) Type(frame Frame) tuple.Type {
 	return node.As
 }
-func (node Get) Type(frame Frame) tuple.Column {
+func (node Get) Type(frame Frame) tuple.Type {
 	return frame.Type(node.Slot)
 }
-func (node Call) Type(frame Frame) tuple.Column {
+func (node Call) Type(frame Frame) tuple.Type {
 	return node.Returns
 }
-func (node Cast) Type(frame Frame) tuple.Column {
+func (node Cast) Type(frame Frame) tuple.Type {
 	return node.To
 }

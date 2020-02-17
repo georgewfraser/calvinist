@@ -24,8 +24,8 @@ func AdventureWorks(store store.Interface) Catalog {
 	var table int64
 	table = cat.Table(RootDatabase, "customer")
 	column := func(name string) int {
-		names, _, _, _, _ := cat.Schema(table)
-		for i, candidate := range names {
+		schema := cat.Schema(table)
+		for i, candidate := range schema.Names {
 			if candidate.Name == name {
 				return i
 			}
@@ -172,20 +172,20 @@ func Calcite(store store.Interface) Catalog {
 }
 
 func mkTable(cat Catalog, name string, columns ...packedColumn) {
-	var names tuple.Names
-	var schema tuple.Schema
+	var names []tuple.Name
+	var schema []tuple.Type
 	for _, c := range columns {
 		names = append(names, tuple.Name{Name: c.name})
-		schema = append(schema, tuple.Column{Type: c.t})
+		schema = append(schema, tuple.Type{Kind: c.t})
 	}
 	cat.CreateTable(RootDatabase, name, names, schema, []int{0}, []int{0}, []int{})
 }
 
-func mkColumn(name string, t tuple.Type) packedColumn {
+func mkColumn(name string, t tuple.Kind) packedColumn {
 	return packedColumn{name, t}
 }
 
 type packedColumn struct {
 	name string
-	t    tuple.Type
+	t    tuple.Kind
 }

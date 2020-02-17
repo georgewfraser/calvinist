@@ -14,7 +14,7 @@ import (
 
 type ScalarExpr interface {
 	exprNode()
-	Type() tuple.Column
+	Type() tuple.Type
 	used() Schema
 	correlated(inputs []Schema) bool
 	hash(hash.Hash32)
@@ -24,7 +24,7 @@ type ScalarExpr interface {
 
 type Literal struct {
 	Value interface{}
-	As    tuple.Column
+	As    tuple.Type
 }
 
 type Column struct {
@@ -34,13 +34,13 @@ type Column struct {
 type Call struct {
 	Function Function
 	Args     []ScalarExpr
-	Types    []tuple.Column
-	Returns  tuple.Column
+	Types    []tuple.Type
+	Returns  tuple.Type
 }
 
 type Cast struct {
 	Value    ScalarExpr
-	From, To tuple.Column
+	From, To tuple.Type
 }
 
 func (Literal) exprNode() {}
@@ -48,10 +48,10 @@ func (Column) exprNode()  {}
 func (Call) exprNode()    {}
 func (Cast) exprNode()    {}
 
-func (e Literal) Type() tuple.Column { return e.As }
-func (e Column) Type() tuple.Column  { return TypeOf(e.Column.Type) }
-func (e Call) Type() tuple.Column    { return e.Returns }
-func (e Cast) Type() tuple.Column    { return e.To }
+func (e Literal) Type() tuple.Type { return e.As }
+func (e Column) Type() tuple.Type  { return TypeOf(e.Column.Type) }
+func (e Call) Type() tuple.Type    { return e.Returns }
+func (e Cast) Type() tuple.Type    { return e.To }
 
 func (e Literal) used() Schema {
 	return emptySchema
@@ -144,7 +144,7 @@ func (e Cast) equal(that ScalarExpr) bool {
 }
 
 func (e Literal) String() string {
-	switch e.As.Type {
+	switch e.As.Kind {
 	case tuple.NUMERIC:
 		i := e.Value.(*big.Int)
 		f := new(big.Float).SetInt(i)

@@ -4,49 +4,49 @@ import (
 	"reflect"
 )
 
-func Reflect(value interface{}) Column {
+func Reflect(value interface{}) Type {
 	return reflectType(reflect.TypeOf(value))
 }
 
-func reflectType(t reflect.Type) Column {
+func reflectType(t reflect.Type) Type {
 	switch t.Kind() {
 	case reflect.Bool:
-		return Column{Type: BOOL}
+		return Type{Kind: BOOL}
 	case reflect.Int64:
-		return Column{Type: INT64}
+		return Type{Kind: INT64}
 	case reflect.Float64:
-		return Column{Type: DOUBLE}
+		return Type{Kind: DOUBLE}
 	case reflect.String:
-		return Column{Type: STRING}
+		return Type{Kind: STRING}
 	case reflect.Slice:
 		switch t.Elem().Kind() {
 		case reflect.Uint8:
-			return Column{Type: BYTES}
+			return Type{Kind: BYTES}
 		default:
 			elem := reflectType(t.Elem())
-			return Column{Type: ARRAY, Array: &elem}
+			return Type{Kind: ARRAY, Array: &elem}
 		}
 	case reflect.Struct:
 		if t.PkgPath() == "time" && t.Name() == "Time" {
-			return Column{Type: TIMESTAMP}
+			return Type{Kind: TIMESTAMP}
 		}
-		fields := make(Schema, t.NumField())
+		fields := make([]Type, t.NumField())
 		for i := range fields {
 			fields[i] = reflectType(t.Field(i).Type)
 		}
-		return Column{Type: STRUCT, Struct: fields}
+		return Type{Kind: STRUCT, Struct: fields}
 	// case reflect.Date:
-	// 	return Column{Type: DATE}
+	// 	return Type{Kind: DATE}
 	// case reflect.Timestamp:
-	// 	return Column{Type: TIMESTAMP}
+	// 	return Type{Kind: TIMESTAMP}
 	// case reflect.Enum:
-	// 	return Column{Type: ENUM}
+	// 	return Type{Kind: ENUM}
 	// case reflect.Numeric:
-	// 	return Column{Type: NUMERIC}
+	// 	return Type{Kind: NUMERIC}
 	// case reflect.Struct:
-	// 	return Column{Type: STRUCT}
+	// 	return Type{Kind: STRUCT}
 	// case reflect.Array:
-	// 	return Column{Type: ARRAY}
+	// 	return Type{Kind: ARRAY}
 	default:
 		panic(t.Kind())
 	}

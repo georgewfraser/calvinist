@@ -25,7 +25,7 @@ func Compile(query opt.OperatorExpr, cat meta.Catalog) Iterator {
 //   select 10 + 10
 // would be compiled into
 //   Set{0, Call{FN_ADD, {Literal{10}, Literal{10}}, {INT32, INT32}, INT32}}
-func interpret(query opt.OperatorExpr, cat meta.Catalog) (main Iterator, slots []tuple.Column) {
+func interpret(query opt.OperatorExpr, cat meta.Catalog) (main Iterator, slots []tuple.Type) {
 	comp := compiler{cat: cat}
 	it := comp.compileOperator(query, Output{})
 	for _, slot := range comp.unassigned {
@@ -52,13 +52,13 @@ func compile(program ast.Expr) Iterator {
 
 type compiler struct {
 	cat        meta.Catalog
-	slots      []tuple.Column
+	slots      []tuple.Type
 	unassigned []unassigned
 }
 
 type unassigned struct {
 	reference *Slot
-	slot      tuple.Column
+	slot      tuple.Type
 }
 
 func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Iterator {
@@ -66,8 +66,9 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	case opt.TableFreeScan:
 		return TableFreeScan{parent}
 	case opt.SeqScan:
-		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
-		return SeqScan{parent, *op.Table.Table.SerializationId, slots}
+		key := comp.compileOffsets(comp.tableKey(op.Table))
+		value := comp.compileOffsets(comp.removeTableKey(op.Table, op.Table.Parent.ColumnList))
+		return SeqScan{parent, *op.Table.Table.SerializationId, key, value}
 	case opt.IndexScan:
 		return comp.compileIndexScan(op, parent)
 	case opt.Filter:
@@ -152,17 +153,19 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 func (comp *compiler) compileIndexScan(op opt.IndexScan, parent Iterator) Iterator {
 	table := *op.Table.Table.SerializationId
 	columns := comp.columns(table, op.Index)
-	_, _, _, _, clusterBy := comp.cat.Schema(table)
-	if equalsColumns(columns, clusterBy) {
+	schema := comp.cat.Schema(table)
+	if equalsColumns(columns, schema.ClusterBy) {
 		equals := comp.compileNodes(op.Equals)
-		slots := comp.compileOffsets(op.Table.Parent.ColumnList)
-		return ClusteredIndexScan{parent, equals, table, slots}
+		key := comp.compileOffsets(comp.tableKey(op.Table))
+		value := comp.compileOffsets(comp.removeTableKey(op.Table, op.Table.Parent.ColumnList))
+		return ClusteredIndexScan{parent, equals, table, key, value}
 	}
 	for index, indexColumns := range comp.cat.Indexes(table) {
 		if equalsColumns(columns, indexColumns) {
 			equals := comp.compileNodes(op.Equals)
-			slots := comp.compileOffsets(op.Table.Parent.ColumnList)
-			return IndexScan{parent, index, equals, table, slots}
+			key := comp.compileOffsets(comp.tableKey(op.Table))
+			value := comp.compileOffsets(comp.removeTableKey(op.Table, op.Table.Parent.ColumnList))
+			return IndexScan{parent, index, equals, table, key, value}
 		}
 	}
 	panic("no index")
@@ -173,7 +176,7 @@ func (comp *compiler) compileOffset(c *zetasql.ResolvedColumnProto) Slot {
 		return -1
 	}
 	for len(comp.slots) <= int(*c.ColumnId) {
-		comp.slots = append(comp.slots, tuple.Column{Type: tuple.UNKNOWN})
+		comp.slots = append(comp.slots, tuple.Type{Kind: tuple.UNKNOWN})
 	}
 	comp.slots[*c.ColumnId] = opt.TypeOf(c.Type)
 	return Slot(*c.ColumnId)
@@ -199,7 +202,7 @@ func (comp *compiler) compilePredicate(ps []opt.ScalarExpr) Node {
 	right := comp.compileNode(ps[len(ps)-1])
 	for i := len(ps) - 2; i >= 0; i-- {
 		left := comp.compileNode(ps[i])
-		right = Call{opt.FN_AND, []Node{left, right}, []tuple.Column{tuple.Column{Type: tuple.BOOL}, tuple.Column{Type: tuple.BOOL}}, tuple.Column{Type: tuple.BOOL}}
+		right = Call{opt.FN_AND, []Node{left, right}, []tuple.Type{tuple.Type{Kind: tuple.BOOL}, tuple.Type{Kind: tuple.BOOL}}, tuple.Type{Kind: tuple.BOOL}}
 	}
 	return right
 }
@@ -229,25 +232,25 @@ func (comp *compiler) compileNode(e opt.ScalarExpr) Node {
 
 func (comp *compiler) tableKey(table *zetasql.ResolvedTableScanProto) []*zetasql.ResolvedColumnProto {
 	var columns []*zetasql.ResolvedColumnProto
-	names, _, primaryKey, _, clusterBy := comp.cat.Schema(*table.Table.SerializationId)
-	key := meta.KeyColumns(primaryKey, clusterBy)
-	for _, k := range key {
-		columns = append(columns, findColumn(table.Parent.ColumnList, names[k]))
+	schema := comp.cat.Schema(*table.Table.SerializationId)
+	keyBy := schema.KeyColumns()
+	for _, k := range keyBy {
+		columns = append(columns, findColumn(table.Parent.ColumnList, schema.Names[k]))
 	}
 	return columns
 }
 
 func (comp *compiler) removeTableKey(table *zetasql.ResolvedTableScanProto, columns []*zetasql.ResolvedColumnProto) []*zetasql.ResolvedColumnProto {
 	var value []*zetasql.ResolvedColumnProto
-	names, _, primaryKey, _, clusterBy := comp.cat.Schema(*table.Table.SerializationId)
+	schema := comp.cat.Schema(*table.Table.SerializationId)
 	isKey := func(c *zetasql.ResolvedColumnProto) bool {
-		for _, i := range clusterBy {
-			if names[i].Name == *c.Name {
+		for _, i := range schema.ClusterBy {
+			if schema.Names[i].Name == *c.Name {
 				return true
 			}
 		}
-		for _, i := range primaryKey {
-			if names[i].Name == *c.Name {
+		for _, i := range schema.PrimaryKey {
+			if schema.Names[i].Name == *c.Name {
 				return true
 			}
 		}
@@ -262,15 +265,15 @@ func (comp *compiler) removeTableKey(table *zetasql.ResolvedTableScanProto, colu
 }
 
 func (comp *compiler) columns(table int64, cs []*zetasql.ResolvedColumnProto) []int {
-	names, _, _, _, _ := comp.cat.Schema(table)
+	schema := comp.cat.Schema(table)
 	is := make([]int, len(cs))
 	for i, c := range cs {
-		is[i] = findIndex(names, c)
+		is[i] = findIndex(schema.Names, c)
 	}
 	return is
 }
 
-func findIndex(names tuple.Names, column *zetasql.ResolvedColumnProto) int {
+func findIndex(names []tuple.Name, column *zetasql.ResolvedColumnProto) int {
 	for i, name := range names {
 		if name.Name == *column.Name {
 			return i

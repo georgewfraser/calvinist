@@ -27,22 +27,22 @@ type function0 struct {
 }
 
 type function1 struct {
-	X      tuple.Type
+	X      tuple.Kind
 	Return string
 }
 
 type function2 struct {
-	X, Y   tuple.Type
+	X, Y   tuple.Kind
 	Return string
 }
 
 type function3 struct {
-	X, Y, Z tuple.Type
+	X, Y, Z tuple.Kind
 	Return  string
 }
 
 type functionN struct {
-	Type   tuple.Type
+	Kind   tuple.Kind
 	Return string
 }
 
@@ -54,7 +54,7 @@ var file = struct {
 	Function2     map[opt.Function][]function2
 	Function3     map[opt.Function][]function3
 	FunctionN     map[opt.Function][]functionN
-	EqTypes       map[tuple.Type]string
+	EqTypes       map[tuple.Kind]string
 }{
 	Function0: map[opt.Function]function0{
 		opt.FN_CURRENT_DATE:      {"return time.Date(frame.Now().Year(), frame.Now().Month(), frame.Now().Day(), 0, 0, 0, 0, time.UTC)"},
@@ -554,7 +554,7 @@ var file = struct {
 			{tuple.ENUM, "greatest := args[0]; for _, x := range args[1:] { if x < greatest { greatest = x } }; return greatest"},
 			{tuple.NUMERIC, "greatest := args[0]; for _, x := range args[1:] { if x.Cmp(greatest) < 0 { greatest = x } }; return greatest"}},
 	},
-	EqTypes: map[tuple.Type]string{
+	EqTypes: map[tuple.Kind]string{
 		tuple.INT64:     "x == y",
 		tuple.BOOL:      "x == y",
 		tuple.DOUBLE:    "x == y",
@@ -658,15 +658,15 @@ func (node Call) {{$function}}_{{$signature.X}}_{{$signature.Y}}_{{$signature.Z}
 // N-argument functions 
 {{range $function, $signatures := $.FunctionN}}
 {{range $index, $signature := $signatures}}
-func (node Call) {{$function}}_{{$signature.Type}}N(frame Frame) interface{} {
-	args := make([]{{$signature.Type.Name}}, len(node.Args))
+func (node Call) {{$function}}_{{$signature.Kind}}N(frame Frame) interface{} {
+	args := make([]{{$signature.Kind.Name}}, len(node.Args))
 	returnNil := false
 	for i, node := range node.Args {
 		eval := node.Execute(frame)
 		if eval == nil {
 			returnNil = true
 		} else {
-			args[i] = eval.({{$signature.Type.Name}})
+			args[i] = eval.({{$signature.Kind.Name}})
 		}
 	}
 	if returnNil {
@@ -693,7 +693,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			// 1-argument functions
 			{{range $function, $signatures := $.Function1 -}} 
 			case opt.{{$function}}:
-				switch node.Types[0].Type {
+				switch node.Types[0].Kind {
 				{{range $index, $signature := $signatures -}}
 				case tuple.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}(frame)
 				{{end -}}
@@ -703,7 +703,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			// 1-argument null functions
 			{{range $function, $signatures := $.Function1Null -}} 
 			case opt.{{$function}}:
-				switch node.Types[0].Type {
+				switch node.Types[0].Kind {
 				{{range $index, $signature := $signatures -}}
 				case tuple.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}(frame)
 				{{end -}}
@@ -716,7 +716,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			// 2-argument functions
 			{{range $function, $signatures := $.Function2 -}}
 			case opt.{{$function}}:
-				switch node.Types[0].Type {
+				switch node.Types[0].Kind {
 				{{range $index, $signature := $signatures -}}
 				case tuple.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}_{{$signature.Y}}(frame)
 				{{end -}}
@@ -726,7 +726,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			// 2-argument null functions
 			{{range $function, $signatures := $.Function2Null -}}
 			case opt.{{$function}}:
-				switch node.Types[0].Type {
+				switch node.Types[0].Kind {
 				{{range $index, $signature := $signatures -}}
 				case tuple.{{$signature.X}}: return node.{{$function}}_{{$signature.X}}_{{$signature.Y}}(frame)
 				{{end -}}
@@ -739,7 +739,7 @@ func (node Call) Execute(frame Frame) interface{} {
 			// 3-argument functions
 			{{range $function, $signatures := $.Function3 -}}
 			case opt.{{$function}}:
-				switch node.Types[1].Type {
+				switch node.Types[1].Kind {
 				{{range $index, $signature := $signatures -}}
 				case tuple.{{$signature.Y}}: return node.{{$function}}_{{$signature.X}}_{{$signature.Y}}_{{$signature.Z}}(frame)
 				{{end -}}
@@ -752,9 +752,9 @@ func (node Call) Execute(frame Frame) interface{} {
 		// N-argument functions
 		{{range $function, $signatures := $.FunctionN -}}
 		case opt.{{$function}}:
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			{{range $index, $signature := $signatures -}}
-			case tuple.{{$signature.Type}}: return node.{{$function}}_{{$signature.Type}}N(frame)
+			case tuple.{{$signature.Kind}}: return node.{{$function}}_{{$signature.Kind}}N(frame)
 			{{end -}}
 			default: panic(node.Types[0])
 			}
@@ -763,7 +763,7 @@ func (node Call) Execute(frame Frame) interface{} {
 		case opt.FN_CASE_NO_VALUE: 
 			return node.CASE_NO_VALUE(frame)
 		case opt.FN_CASE_WITH_VALUE: 
-			switch node.Types[0].Type {
+			switch node.Types[0].Kind {
 			{{range $type, $eq := $.EqTypes -}}
 			case tuple.{{$type}}:
 				return node.CASE_WITH_VALUE_{{$type}}(frame)

@@ -20,8 +20,8 @@ type (
 	}
 	CreateTable struct {
 		Name                               []string
-		Names                              tuple.Names
-		Schema                             tuple.Schema
+		Names                              []tuple.Name
+		Schema                             []tuple.Type
 		PrimaryKey, PartitionBy, ClusterBy []int
 		ReplaceIfNotExists                 bool
 	}
@@ -69,7 +69,7 @@ func (op CreateTable) String() string {
 		s.WriteString(" (")
 		s.WriteString(op.Names[i].Name)
 		s.WriteRune(' ')
-		s.WriteString(op.Schema[i].Type.String())
+		s.WriteString(op.Schema[i].Kind.String())
 		s.WriteRune(')')
 	}
 	if op.PrimaryKey != nil {
@@ -202,7 +202,7 @@ type AlterAction interface {
 type (
 	AddColumn struct {
 		Name                 tuple.Name
-		Type                 tuple.Column
+		Type                 tuple.Type
 		DoNothingIfNotExists bool
 	}
 	DropColumn struct {

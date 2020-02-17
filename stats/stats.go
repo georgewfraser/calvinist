@@ -1,6 +1,7 @@
 package stats
 
 import (
+	"bytes"
 	"encoding/binary"
 
 	hll "github.com/axiomhq/hyperloglog"
@@ -21,10 +22,10 @@ func Update(store store.Interface, table int64) {
 
 func collectStats(store store.Interface, table int64) (card int64, cucard []int64) {
 	cat := meta.New(store)
-	columns, _, _, _, _ := cat.Schema(table)
+	schema := cat.Schema(table)
 	// Allocate HLL counters
-	cucardEsts := make([]*hll.Sketch, len(columns))
-	for i := range columns {
+	cucardEsts := make([]*hll.Sketch, len(schema.Names))
+	for i := range cucardEsts {
 		cucardEsts[i] = hll.New()
 	}
 	// Scan the entire table
@@ -37,18 +38,20 @@ func collectStats(store store.Interface, table int64) (card int64, cucard []int6
 	})
 	for iter.First(); iter.Valid(); iter.Next() {
 		card++
-		bss := tuple.Split(iter.Value())
-		for i, bs := range bss {
-			if bs != nil {
-				// Add bytes to HLL counter
-				cucardEsts[i].Insert(bs)
-			}
+		key := bytes.NewReader(iter.Key())
+		for _, i := range schema.KeyColumns() {
+			cucardEsts[i].Insert(schema.Schema[i].UnmarshalBytes(key))
+		}
+		value := bytes.NewReader(iter.Value())
+		for value.Len() > 0 {
+			i := tuple.UnmarshalKey(value)
+			cucardEsts[i].Insert(schema.Schema[i].UnmarshalBytes(value))
 		}
 	}
 	// Convert HLL counters to cardinality estimates
-	cucard = make([]int64, len(columns))
-	for i := range columns {
-		cucard[i] = int64(cucardEsts[i].Estimate())
+	cucard = make([]int64, len(cucardEsts))
+	for i, est := range cucardEsts {
+		cucard[i] = int64(est.Estimate())
 	}
 	return
 }

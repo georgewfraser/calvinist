@@ -13,7 +13,7 @@ type mockFrame struct {
 	now   time.Time
 	rand  *rand.Rand
 	slots []interface{}
-	types []tuple.Column
+	types []tuple.Type
 }
 
 func (frame mockFrame) Now() time.Time {
@@ -36,7 +36,7 @@ func (frame mockFrame) IsNull(i Slot) bool {
 func (frame mockFrame) SetNull(i Slot) {
 	frame.slots[i] = nil
 }
-func (frame mockFrame) Type(i Slot) tuple.Column {
+func (frame mockFrame) Type(i Slot) tuple.Type {
 	return frame.types[i]
 }
 func (frame mockFrame) String() string {

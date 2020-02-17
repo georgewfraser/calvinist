@@ -3,15 +3,69 @@ package tuple
 import (
 	"math/big"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-type Type int
+type Type struct {
+	Kind Kind
+	// Array is present when Type == ARRAY.
+	Array *Type
+	// Struct is present when Type == STRUCT.
+	Struct []Type
+}
+
+func (c Type) ZetaType(name Name) *zetasql.TypeProto {
+	kind := c.Kind.ZetaKind()
+	return &zetasql.TypeProto{
+		TypeKind: &kind,
+		// TODO arrays and structs needs additional info
+	}
+}
+
+func (c Type) String() string {
+	switch c.Kind {
+	case STRUCT:
+		fields := make([]string, len(c.Struct))
+		for i, f := range c.Struct {
+			fields[i] = f.String()
+		}
+		return "STRUCT<" + strings.Join(fields, ", ") + ">"
+	case ARRAY:
+		return "ARRAY<" + c.Array.String() + ">"
+	default:
+		return c.Kind.String()
+	}
+}
+
+func (c Type) Equal(d Type) bool {
+	if c.Kind != d.Kind {
+		return false
+	}
+	switch c.Kind {
+	case STRUCT:
+		if len(c.Struct) != len(d.Struct) {
+			return false
+		}
+		for i := range c.Struct {
+			if !c.Struct[i].Equal(d.Struct[i]) {
+				return false
+			}
+		}
+		return true
+	case ARRAY:
+		return c.Array.Equal(*d.Array)
+	default:
+		return true
+	}
+}
+
+type Kind int
 
 const (
-	UNKNOWN Type = iota
+	UNKNOWN Kind = iota
 	BOOL
 	INT64
 	DOUBLE
@@ -25,8 +79,8 @@ const (
 	ARRAY
 )
 
-func (t Type) Reflect() reflect.Type {
-	switch Type(t) {
+func (t Kind) Reflect() reflect.Type {
+	switch Kind(t) {
 	case UNKNOWN:
 		return nil
 	case BOOL:
@@ -56,7 +110,7 @@ func (t Type) Reflect() reflect.Type {
 	}
 }
 
-func (t Type) String() string {
+func (t Kind) String() string {
 	switch t {
 	case UNKNOWN:
 		return "UNKNOWN"
@@ -87,11 +141,11 @@ func (t Type) String() string {
 	}
 }
 
-func (t Type) Name() string {
+func (t Kind) Name() string {
 	return t.Reflect().String()
 }
 
-func (t Type) ZetaKind() zetasql.TypeKind {
+func (t Kind) ZetaKind() zetasql.TypeKind {
 	switch t {
 	case BOOL:
 		return zetasql.TypeKind_TYPE_BOOL

@@ -361,19 +361,19 @@ func chooseIndexScan(filter LogicalFilter, get LogicalGet, cat meta.Catalog) []*
 }
 func clusteredIndex(table *zetasql.ResolvedTableScanProto, cat meta.Catalog) []*zetasql.ResolvedColumnProto {
 	var key []*zetasql.ResolvedColumnProto
-	columns, _, primaryKey, _, clusterBy := cat.Schema(*table.Table.SerializationId)
-	for _, i := range meta.KeyColumns(primaryKey, clusterBy) {
-		key = append(key, findColumn(table, columns[i]))
+	schema := cat.Schema(*table.Table.SerializationId)
+	for _, i := range schema.KeyColumns() {
+		key = append(key, findColumn(table, schema.Names[i]))
 	}
 	return key
 }
 func regularIndex(table *zetasql.ResolvedTableScanProto, cat meta.Catalog) [][]*zetasql.ResolvedColumnProto {
 	var keys [][]*zetasql.ResolvedColumnProto
-	columns, _, _, _, _ := cat.Schema(*table.Table.SerializationId)
+	schema := cat.Schema(*table.Table.SerializationId)
 	for _, indexColumns := range cat.Indexes(*table.Table.SerializationId) {
 		var key []*zetasql.ResolvedColumnProto
 		for _, c := range indexColumns {
-			key = append(key, findColumn(table, columns[c]))
+			key = append(key, findColumn(table, schema.Names[c]))
 		}
 		keys = append(keys, key)
 	}
@@ -624,7 +624,7 @@ func usePredicatesInNestedLoop(predicates []ScalarExpr, left, right OperatorExpr
 
 func markJoinToSemiJoin(join LogicalJoin, left, right OperatorExpr) OperatorExpr {
 	var project LogicalProject
-	project.Compute = []ScalarExpr{Literal{true, tuple.Column{Type: tuple.BOOL}}}
+	project.Compute = []ScalarExpr{Literal{true, tuple.Type{Kind: tuple.BOOL}}}
 	project.As = []*zetasql.ResolvedColumnProto{join.Mark}
 	if isSemiJoin(join) {
 		semi := makeExpr(LogicalJoin{SemiJoinType, removeMarkPredicate(join), join.Mark}, left, right)

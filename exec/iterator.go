@@ -26,7 +26,7 @@ type Frame interface {
 	Set(Slot, interface{})
 	IsNull(Slot) bool
 	SetNull(Slot)
-	Type(Slot) tuple.Column
+	Type(Slot) tuple.Type
 	String() string
 }
 
@@ -38,24 +38,24 @@ type (
 	}
 
 	SeqScan struct {
-		Parent Iterator
-		Table  int64
-		Slots  []Slot
+		Parent     Iterator
+		Table      int64
+		Key, Value []Slot
 	}
 
 	ClusteredIndexScan struct {
-		Parent Iterator
-		Equals []Node
-		Table  int64
-		Slots  []Slot
+		Parent     Iterator
+		Equals     []Node
+		Table      int64
+		Key, Value []Slot
 	}
 
 	IndexScan struct {
-		Parent Iterator
-		Index  int64
-		Equals []Node
-		Table  int64
-		Slots  []Slot
+		Parent     Iterator
+		Index      int64
+		Equals     []Node
+		Table      int64
+		Key, Value []Slot
 	}
 
 	Filter struct {
@@ -174,7 +174,7 @@ func (it SeqScan) Execute(frame Frame, store store.Interface, then Callback) {
 	})
 	defer iter.Close()
 	for iter.First(); iter.Valid(); iter.Next() {
-		put(frame, it.Slots, iter.Key(), iter.Value())
+		unmarshal(iter.Key(), iter.Value(), it.Key, it.Value, frame)
 		it.Parent.Execute(frame, store, then)
 	}
 }
@@ -193,13 +193,11 @@ func (it ClusteredIndexScan) Execute(frame Frame, store store.Interface, then Ca
 	})
 	defer iter.Close()
 	for iter.First(); iter.Valid(); iter.Next() {
-		tableKey := iter.Key()
-		if !bytes.HasPrefix(tableKey, clusterByPrefix) {
+		if !bytes.HasPrefix(iter.Key(), clusterByPrefix) {
 			return
 		}
 		// Execute the parent operator
-		tableValue := iter.Value()
-		put(frame, it.Slots, tableKey, tableValue)
+		unmarshal(iter.Key(), iter.Value(), it.Key, it.Value, frame)
 		it.Parent.Execute(frame, store, then)
 	}
 }
@@ -235,7 +233,7 @@ func (it IndexScan) Execute(frame Frame, store store.Interface, then Callback) {
 			panic(err)
 		}
 		// Execute the parent operator
-		put(frame, it.Slots, tableKey, tableValue)
+		unmarshal(tableKey, tableValue, it.Key, it.Value, frame)
 		it.Parent.Execute(frame, store, then)
 	}
 }
@@ -294,11 +292,8 @@ func (it GetTempTable) Execute(frame Frame, store store.Interface, then Callback
 	panic("TODO")
 }
 func (it Insert) Execute(frame Frame, store store.Interface, then Callback) {
-	var key, value bytes.Buffer
-	binary.Write(&key, binary.LittleEndian, it.Table)
-	get(frame, it.Key, &key)
-	get(frame, it.Value, &value)
-	store.Set(key.Bytes(), value.Bytes())
+	key, value := marshal(it.Table, it.Key, it.Value, frame)
+	store.Set(key, value)
 	it.Parent.Execute(frame, store, then)
 }
 func (it Values) Execute(frame Frame, store store.Interface, then Callback) {
@@ -341,22 +336,32 @@ func (it CreateTableAs) Execute(frame Frame, store store.Interface, then Callbac
 	panic("TODO")
 }
 
-func get(frame Frame, slots []Slot, out *bytes.Buffer) {
-	for _, s := range slots {
-		frame.Type(s).Marshal(frame.Get(s), out)
+func marshal(table int64, keySlots, valueSlots []Slot, frame Frame) (keyBytes, valueBytes []byte) {
+	var key, value bytes.Buffer
+	binary.Write(&key, binary.LittleEndian, table)
+	for _, slot := range keySlots {
+		frame.Type(slot).Marshal(frame.Get(slot), &key)
 	}
+	for i, slot := range valueSlots {
+		if slot != -1 {
+			tuple.MarshalKey(i, &value) // TODO i is wrong
+			frame.Type(slot).Marshal(frame.Get(slot), &value)
+		}
+	}
+	return key.Bytes(), value.Bytes()
 }
-
-func put(frame Frame, slots []Slot, key, value []byte) {
-	i := 0
-	in := bytes.NewReader(key)
-	for i < len(slots) && in.Len() > 0 {
-		frame.Set(slots[i], frame.Type(slots[i]).Unmarshal(in))
-		i++
+func unmarshal(keyBytes, valueBytes []byte, keySlots, valueSlots []Slot, frame Frame) {
+	in := bytes.NewReader(keyBytes)
+	for _, slot := range keySlots {
+		frame.Set(slot, frame.Type(slot).Unmarshal(in))
 	}
-	in = bytes.NewReader(value)
-	for i < len(slots) {
-		frame.Set(slots[i], frame.Type(slots[i]).Unmarshal(in))
-		i++
+	for _, slot := range valueSlots {
+		frame.SetNull(slot)
+	}
+	in = bytes.NewReader(valueBytes)
+	for in.Len() > 0 {
+		column := tuple.UnmarshalKey(in)
+		slot := valueSlots[column] // TODO column order doesn't match slot order
+		frame.Set(slot, frame.Type(slot).Unmarshal(in))
 	}
 }

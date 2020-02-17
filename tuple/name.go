@@ -2,28 +2,22 @@ package tuple
 
 import "strings"
 
-type Names []Name
-
-func (names Names) String(schema Schema) string {
-	ss := make([]string, len(names))
-	for i := range names {
-		ss[i] = names[i].String(schema[i])
-	}
-	return strings.Join(ss, ", ")
-}
-
 type Name struct {
 	Name   string
 	Array  *Name
-	Struct Names
+	Struct []Name
 }
 
-func (name Name) String(column Column) string {
+func (name Name) String(schema Type) string {
 	if name.Array != nil {
-		return name.Name + " ARRAY<" + name.Array.String(*column.Array) + ">"
+		return name.Name + " ARRAY<" + name.Array.String(*schema.Array) + ">"
 	}
 	if name.Struct != nil {
-		return name.Name + "STRUCT<" + name.Struct.String(column.Struct) + ">"
+		members := make([]string, len(name.Struct))
+		for i := range name.Struct {
+			members[i] = name.Struct[i].String(schema.Struct[i])
+		}
+		return name.Name + "STRUCT<" + strings.Join(members, ", ") + ">"
 	}
-	return name.Name + " " + column.Type.String()
+	return name.Name + " " + schema.Kind.String()
 }

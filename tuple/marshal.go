@@ -7,67 +7,8 @@ import (
 	"time"
 )
 
-func (schema Schema) Marshal(tuple ...interface{}) []byte {
-	if len(schema) != len(tuple) {
-		panic("size of schema does not match size of tuple")
-	}
-	var out bytes.Buffer
-	for i, c := range schema {
-		if tuple[i] != nil {
-			marshalKey(i, c.Type, &out)
-			c.Marshal(tuple[i], &out)
-		}
-	}
-	return out.Bytes()
-}
-
-func (schema Schema) Unmarshal(bs []byte, tuple ...interface{}) {
-	in := bytes.NewReader(bs)
-	for in.Len() > 0 {
-		column, _ := unmarshalKey(in)
-		unmarshalByReference(in, schema[column], tuple[column])
-	}
-}
-
-// Split a tuple into its elements, without actually decoding each element.
-func Split(bs []byte) (tuple [][]byte) {
-	in := bytes.NewReader(bs)
-	for in.Len() > 0 {
-		column, t := unmarshalKey(in)
-		value := splitValue(in, t)
-		for len(tuple) < column+1 {
-			tuple = append(tuple, nil)
-		}
-		tuple[column] = value
-	}
-	return
-}
-
-func marshalKey(column int, t Type, out *bytes.Buffer) {
-	var buf [binary.MaxVarintLen32]byte
-	if t == UNKNOWN {
-		panic(t)
-	}
-	packed := uint64(column)<<4 | uint64(t)
-	length := binary.PutUvarint(buf[:], packed)
-	out.Write(buf[:length])
-}
-
-func unmarshalKey(in *bytes.Reader) (column int, t Type) {
-	packed, err := binary.ReadUvarint(in)
-	if err != nil {
-		panic(err)
-	}
-	column = int(packed >> 4)
-	t = Type(packed & 0b1111)
-	if t == UNKNOWN {
-		panic(t)
-	}
-	return
-}
-
-func (c Column) Marshal(value interface{}, out *bytes.Buffer) {
-	switch c.Type {
+func (c Type) Marshal(value interface{}, out *bytes.Buffer) {
+	switch c.Kind {
 	case INT64:
 		out.Write(writeInt(value.(int64)))
 	case BOOL, DOUBLE, ENUM:
@@ -84,21 +25,16 @@ func (c Column) Marshal(value interface{}, out *bytes.Buffer) {
 		bs := value.([]byte)
 		writeBytes(out, bs)
 	case STRUCT:
-		bs := c.Struct.Marshal(value.([]interface{})...)
-		writeBytes(out, bs)
+		writeBytes(out, marshalStruct(value.([]interface{}), c.Struct))
 	case ARRAY:
-		var temp bytes.Buffer
-		for _, el := range value.([]interface{}) {
-			c.Array.Marshal(el, &temp)
-		}
-		writeBytes(out, temp.Bytes())
+		writeBytes(out, marshalArray(value.([]interface{}), *c.Array))
 	default:
-		panic(c.Type)
+		panic(c.Kind)
 	}
 }
 
-func (c Column) Unmarshal(in *bytes.Reader) interface{} {
-	switch c.Type {
+func (c Type) Unmarshal(in *bytes.Reader) interface{} {
+	switch c.Kind {
 	case INT64:
 		return readInt(in)
 	case BOOL:
@@ -118,7 +54,7 @@ func (c Column) Unmarshal(in *bytes.Reader) interface{} {
 	case DATE, TIMESTAMP:
 		var value time.Time
 		value.UnmarshalBinary(readBytes(in))
-		return &value
+		return value
 	case STRING:
 		return string(readBytes(in))
 	case BYTES:
@@ -128,58 +64,75 @@ func (c Column) Unmarshal(in *bytes.Reader) interface{} {
 	case ARRAY:
 		return unmarshalArray(readBytes(in), *c.Array)
 	default:
-		panic(c.Type)
+		panic(c.Kind)
 	}
 }
 
-func unmarshalByReference(in *bytes.Reader, column Column, ref interface{}) {
-	switch column.Type {
+func (c Type) unmarshalByReference(in *bytes.Reader, value interface{}) {
+	switch c.Kind {
 	case INT64:
-		*ref.(*int64) = readInt(in)
+		*value.(*int64) = readInt(in)
 	case BOOL:
-		binary.Read(in, binary.LittleEndian, ref.(*bool))
+		binary.Read(in, binary.LittleEndian, value.(*bool))
 	case DOUBLE:
-		binary.Read(in, binary.LittleEndian, ref.(*float64))
+		binary.Read(in, binary.LittleEndian, value.(*float64))
 	case ENUM:
-		binary.Read(in, binary.LittleEndian, ref.(*int32))
+		binary.Read(in, binary.LittleEndian, value.(*int32))
 	case NUMERIC:
-		ref.(*big.Int).Set(decodeInt128(readIntBytes(in)).bigInt())
+		value.(*big.Int).Set(decodeInt128(readIntBytes(in)).bigInt())
 	case DATE, TIMESTAMP:
-		ref.(*time.Time).UnmarshalBinary(readBytes(in))
+		value.(*time.Time).UnmarshalBinary(readBytes(in))
 	case STRING:
-		*ref.(*string) = string(readBytes(in))
+		*value.(*string) = string(readBytes(in))
 	case BYTES:
-		*ref.(*[]byte) = readBytes(in)
+		*value.(*[]byte) = readBytes(in)
 	case STRUCT:
-		*ref.(*[]interface{}) = unmarshalStruct(readBytes(in), column.Struct)
+		*value.(*[]interface{}) = unmarshalStruct(readBytes(in), c.Struct)
 	case ARRAY:
-		*ref.(*[]interface{}) = unmarshalArray(readBytes(in), *column.Array)
+		*value.(*[]interface{}) = unmarshalArray(readBytes(in), *c.Array)
 	default:
-		panic(column.Type)
+		panic(c.Kind)
 	}
 }
 
-func unmarshalStruct(bs []byte, schema Schema) []interface{} {
+func marshalStruct(value []interface{}, schema []Type) []byte {
+	var out bytes.Buffer
+	for i := range value {
+		MarshalKey(i, &out)
+		schema[i].Marshal(value[i], &out)
+	}
+	return out.Bytes()
+}
+
+func unmarshalStruct(bs []byte, schema []Type) []interface{} {
 	in := bytes.NewReader(bs)
 	fields := make([]interface{}, len(schema))
 	for in.Len() > 0 {
-		i, _ := unmarshalKey(in)
+		i := UnmarshalKey(in)
 		fields[i] = schema[i].Unmarshal(in)
 	}
 	return fields
 }
 
-func unmarshalArray(bs []byte, el Column) []interface{} {
+func marshalArray(value []interface{}, schema Type) []byte {
+	var out bytes.Buffer
+	for i := range value {
+		schema.Marshal(value[i], &out)
+	}
+	return out.Bytes()
+}
+
+func unmarshalArray(bs []byte, schema Type) []interface{} {
 	in := bytes.NewReader(bs)
 	array := make([]interface{}, 0)
 	for in.Len() > 0 {
-		array = append(array, el.Unmarshal(in))
+		array = append(array, schema.Unmarshal(in))
 	}
 	return array
 }
 
-func splitValue(in *bytes.Reader, t Type) []byte {
-	switch t {
+func (c Type) UnmarshalBytes(in *bytes.Reader) []byte {
+	switch c.Kind {
 	case INT64, NUMERIC:
 		return readIntBytes(in)
 	case DOUBLE:
@@ -197,7 +150,7 @@ func splitValue(in *bytes.Reader, t Type) []byte {
 	case DATE, TIMESTAMP, STRING, BYTES, STRUCT, ARRAY:
 		return readBytes(in)
 	default:
-		panic(t)
+		panic(c.Kind)
 	}
 }
 
@@ -230,4 +183,14 @@ func readBytes(in *bytes.Reader) []byte {
 		panic(n)
 	}
 	return bs
+}
+
+func MarshalKey(column int, out *bytes.Buffer) {
+	binary.Write(out, binary.LittleEndian, uint32(column))
+}
+
+func UnmarshalKey(in *bytes.Reader) int {
+	var column uint32
+	binary.Read(in, binary.LittleEndian, &column)
+	return int(column)
 }

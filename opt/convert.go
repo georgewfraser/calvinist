@@ -482,7 +482,7 @@ func (conv *converter) convertFunctionCall(e *zetasql.AnyResolvedFunctionCallBas
 func (conv *converter) convertScalarFunctionCall(e *zetasql.ResolvedFunctionCallProto, outer *OperatorExpr) ScalarExpr {
 	fn := parseBuiltInFn(*e.Parent.Function.Name)
 	args := conv.convertExprList(e.Parent.ArgumentList, outer)
-	types := make([]tuple.Column, len(e.Parent.Signature.Argument))
+	types := make([]tuple.Type, len(e.Parent.Signature.Argument))
 	for i, t := range e.Parent.Signature.Argument {
 		types[i] = TypeOf(t.Type)
 	}
@@ -516,8 +516,8 @@ func (conv *converter) convertSubqueryExpr(e *zetasql.ResolvedSubqueryExprProto,
 		in := conv.convertExpr(e.InExpr, outer)
 		sel := Column{singleColumn(e.Subquery)}
 		args := []ScalarExpr{in, sel}
-		types := []tuple.Column{tuple.Column{Type: tuple.BOOL}, TypeOf(sel.Column.Type)}
-		equals := Call{FN_EQUAL, args, types, tuple.Column{Type: tuple.BOOL}}
+		types := []tuple.Type{tuple.Type{Kind: tuple.BOOL}, TypeOf(sel.Column.Type)}
+		equals := Call{FN_EQUAL, args, types, tuple.Type{Kind: tuple.BOOL}}
 		predicates := []ScalarExpr{equals}
 		*outer = makeExpr(LogicalJoin{MarkJoinType, predicates, mark}, corr, *outer)
 		return Column{mark}
@@ -727,14 +727,14 @@ func (conv *converter) convertCreateTableBase(q *zetasql.ResolvedCreateTableStmt
 	return create
 }
 
-func (conv *converter) convertColumnDefinitions(cs []*zetasql.ResolvedColumnDefinitionProto) (names tuple.Names, schema tuple.Schema) {
-	names, schema = make(tuple.Names, len(cs)), make(tuple.Schema, len(cs))
+func (conv *converter) convertColumnDefinitions(cs []*zetasql.ResolvedColumnDefinitionProto) (names []tuple.Name, schema []tuple.Type) {
+	names, schema = make([]tuple.Name, len(cs)), make([]tuple.Type, len(cs))
 	for i, c := range cs {
 		names[i], schema[i] = conv.convertColumnDefinition(c)
 	}
 	return
 }
-func (conv *converter) convertColumnDefinition(c *zetasql.ResolvedColumnDefinitionProto) (name tuple.Name, column tuple.Column) {
+func (conv *converter) convertColumnDefinition(c *zetasql.ResolvedColumnDefinitionProto) (name tuple.Name, column tuple.Type) {
 	return nameOf(*c.Name, c.Type), TypeOf(c.Type)
 }
 func nameOf(column string, t *zetasql.TypeProto) tuple.Name {
@@ -747,8 +747,8 @@ func nameOf(column string, t *zetasql.TypeProto) tuple.Name {
 		return tuple.Name{Name: column}
 	}
 }
-func structName(t *zetasql.StructTypeProto) tuple.Names {
-	columns := make(tuple.Names, len(t.Field))
+func structName(t *zetasql.StructTypeProto) []tuple.Name {
+	columns := make([]tuple.Name, len(t.Field))
 	for i, f := range t.Field {
 		columns[i] = nameOf(*f.FieldName, f.FieldType)
 	}
@@ -758,42 +758,42 @@ func arrayName(t *zetasql.ArrayTypeProto) *tuple.Name {
 	element := nameOf("", t.ElementType)
 	return &element
 }
-func TypeOf(t *zetasql.TypeProto) tuple.Column {
+func TypeOf(t *zetasql.TypeProto) tuple.Type {
 	switch *t.TypeKind {
 	case zetasql.TypeKind_TYPE_INT64:
-		return tuple.Column{Type: tuple.INT64}
+		return tuple.Type{Kind: tuple.INT64}
 	case zetasql.TypeKind_TYPE_BOOL:
-		return tuple.Column{Type: tuple.BOOL}
+		return tuple.Type{Kind: tuple.BOOL}
 	case zetasql.TypeKind_TYPE_DOUBLE:
-		return tuple.Column{Type: tuple.DOUBLE}
+		return tuple.Type{Kind: tuple.DOUBLE}
 	case zetasql.TypeKind_TYPE_STRING:
-		return tuple.Column{Type: tuple.STRING}
+		return tuple.Type{Kind: tuple.STRING}
 	case zetasql.TypeKind_TYPE_BYTES:
-		return tuple.Column{Type: tuple.BYTES}
+		return tuple.Type{Kind: tuple.BYTES}
 	case zetasql.TypeKind_TYPE_DATE:
-		return tuple.Column{Type: tuple.DATE}
+		return tuple.Type{Kind: tuple.DATE}
 	case zetasql.TypeKind_TYPE_TIMESTAMP:
-		return tuple.Column{Type: tuple.TIMESTAMP}
+		return tuple.Type{Kind: tuple.TIMESTAMP}
 	case zetasql.TypeKind_TYPE_ENUM:
-		return tuple.Column{Type: tuple.ENUM}
+		return tuple.Type{Kind: tuple.ENUM}
 	case zetasql.TypeKind_TYPE_NUMERIC:
-		return tuple.Column{Type: tuple.NUMERIC}
+		return tuple.Type{Kind: tuple.NUMERIC}
 	case zetasql.TypeKind_TYPE_STRUCT:
-		return tuple.Column{Type: tuple.STRUCT, Struct: structType(t.StructType)}
+		return tuple.Type{Kind: tuple.STRUCT, Struct: structType(t.StructType)}
 	case zetasql.TypeKind_TYPE_ARRAY:
-		return tuple.Column{Type: tuple.ARRAY, Array: arrayType(t.ArrayType)}
+		return tuple.Type{Kind: tuple.ARRAY, Array: arrayType(t.ArrayType)}
 	default:
 		panic(t.TypeKind)
 	}
 }
-func structType(t *zetasql.StructTypeProto) tuple.Schema {
-	columns := make(tuple.Schema, len(t.Field))
+func structType(t *zetasql.StructTypeProto) []tuple.Type {
+	columns := make([]tuple.Type, len(t.Field))
 	for i, f := range t.Field {
 		columns[i] = TypeOf(f.FieldType)
 	}
 	return columns
 }
-func arrayType(t *zetasql.ArrayTypeProto) *tuple.Column {
+func arrayType(t *zetasql.ArrayTypeProto) *tuple.Type {
 	element := TypeOf(t.ElementType)
 	return &element
 }
