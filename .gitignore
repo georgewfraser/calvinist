@@ -1,5 +1,7 @@
 .etcd
 .rocksdb
+.master
+.copy
 .xlog
 
 *.x.toml

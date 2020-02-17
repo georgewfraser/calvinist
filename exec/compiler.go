@@ -66,8 +66,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	case opt.TableFreeScan:
 		return TableFreeScan{parent}
 	case opt.SeqScan:
-		key := comp.compileOffsets(comp.tableKey(op.Table))
-		value := comp.compileOffsets(comp.removeTableKey(op.Table, op.Table.Parent.ColumnList))
+		key, value := comp.layout(op.Table, op.Table.Parent.ColumnList)
 		return SeqScan{parent, *op.Table.Table.SerializationId, key, value}
 	case opt.IndexScan:
 		return comp.compileIndexScan(op, parent)
@@ -122,8 +121,7 @@ func (comp *compiler) compileOperator(e opt.OperatorExpr, parent Iterator) Itera
 	case opt.GetTempTable:
 		return GetTempTable{*op.With.WithQueryName}
 	case opt.Insert:
-		key := comp.compileOffsets(comp.tableKey(op.Table))
-		value := comp.compileOffsets(comp.removeTableKey(op.Table, op.Columns))
+		key, value := comp.layout(op.Table, op.Columns)
 		if len(key) == 0 {
 			panic("empty key")
 		}
@@ -154,17 +152,15 @@ func (comp *compiler) compileIndexScan(op opt.IndexScan, parent Iterator) Iterat
 	table := *op.Table.Table.SerializationId
 	columns := comp.columns(table, op.Index)
 	schema := comp.cat.Schema(table)
-	if equalsColumns(columns, schema.ClusterBy) {
+	if equalsColumns(columns, schema.KeyColumns()) {
 		equals := comp.compileNodes(op.Equals)
-		key := comp.compileOffsets(comp.tableKey(op.Table))
-		value := comp.compileOffsets(comp.removeTableKey(op.Table, op.Table.Parent.ColumnList))
+		key, value := comp.layout(op.Table, op.Table.Parent.ColumnList)
 		return ClusteredIndexScan{parent, equals, table, key, value}
 	}
 	for index, indexColumns := range comp.cat.Indexes(table) {
 		if equalsColumns(columns, indexColumns) {
 			equals := comp.compileNodes(op.Equals)
-			key := comp.compileOffsets(comp.tableKey(op.Table))
-			value := comp.compileOffsets(comp.removeTableKey(op.Table, op.Table.Parent.ColumnList))
+			key, value := comp.layout(op.Table, op.Table.Parent.ColumnList)
 			return IndexScan{parent, index, equals, table, key, value}
 		}
 	}
@@ -230,38 +226,42 @@ func (comp *compiler) compileNode(e opt.ScalarExpr) Node {
 	}
 }
 
-func (comp *compiler) tableKey(table *zetasql.ResolvedTableScanProto) []*zetasql.ResolvedColumnProto {
-	var columns []*zetasql.ResolvedColumnProto
+func (comp *compiler) layout(table *zetasql.ResolvedTableScanProto, columns []*zetasql.ResolvedColumnProto) (key, value []Slot) {
 	schema := comp.cat.Schema(*table.Table.SerializationId)
-	keyBy := schema.KeyColumns()
-	for _, k := range keyBy {
-		columns = append(columns, findColumn(table.Parent.ColumnList, schema.Names[k]))
-	}
-	return columns
-}
-
-func (comp *compiler) removeTableKey(table *zetasql.ResolvedTableScanProto, columns []*zetasql.ResolvedColumnProto) []*zetasql.ResolvedColumnProto {
-	var value []*zetasql.ResolvedColumnProto
-	schema := comp.cat.Schema(*table.Table.SerializationId)
-	isKey := func(c *zetasql.ResolvedColumnProto) bool {
-		for _, i := range schema.ClusterBy {
-			if schema.Names[i].Name == *c.Name {
-				return true
-			}
-		}
-		for _, i := range schema.PrimaryKey {
-			if schema.Names[i].Name == *c.Name {
+	keyColumns := schema.KeyColumns()
+	isKey := func(column int) bool {
+		for _, candidate := range keyColumns {
+			if column == candidate {
 				return true
 			}
 		}
 		return false
 	}
-	for _, c := range columns {
-		if !isKey(c) {
-			value = append(value, c)
+	findColumn := func(column int) Slot {
+		name := schema.Names[column]
+		for _, candidate := range columns {
+			if name.Name == *candidate.Name {
+				return comp.compileOffset(candidate)
+			}
+		}
+		return -1
+	}
+	// key contains every column in the table key, in physical order.
+	key = make([]Slot, len(keyColumns))
+	for i, column := range keyColumns {
+		key[i] = findColumn(column)
+	}
+	// value has one slot for every column in the table, in logical order.
+	// If a column is not included in columns, or is a member of key, that slot will be set to -1.
+	value = make([]Slot, len(schema.Names))
+	for column := range value {
+		if isKey(column) {
+			value[column] = -1
+		} else {
+			value[column] = findColumn(column)
 		}
 	}
-	return value
+	return
 }
 
 func (comp *compiler) columns(table int64, cs []*zetasql.ResolvedColumnProto) []int {
@@ -280,15 +280,6 @@ func findIndex(names []tuple.Name, column *zetasql.ResolvedColumnProto) int {
 		}
 	}
 	panic(column)
-}
-
-func findColumn(cs []*zetasql.ResolvedColumnProto, name tuple.Name) *zetasql.ResolvedColumnProto {
-	for _, candidate := range cs {
-		if name.Name == *candidate.Name {
-			return candidate
-		}
-	}
-	panic(name)
 }
 
 func equalsColumns(xs, ys []int) bool {

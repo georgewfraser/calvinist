@@ -2,9 +2,11 @@ package exec
 
 import (
 	"fmt"
+	"io"
 	"io/ioutil"
 	"math/rand"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -16,12 +18,7 @@ import (
 	"github.com/georgewfraser/calvinist/zetasql"
 )
 
-func employeesDB() store.Interface {
-	dir := "../testdb/.rocksdb"
-	// os.RemoveAll(dir)
-	if _, err := os.Stat(dir); !os.IsNotExist(err) {
-		return store.Open(dir)
-	}
+func createEmployeesDB(dir string) {
 	store := store.Open(dir)
 	cat := meta.New(store)
 	files := []string{
@@ -66,7 +63,39 @@ func employeesDB() store.Interface {
 		}
 	}
 	store.Flush()
-	return store
+	store.Close()
+}
+
+func copyEmployeesDB(dir string) {
+	master := "../testdb/.master"
+	// os.RemoveAll(master)
+	if _, err := os.Stat(master); os.IsNotExist(err) {
+		createEmployeesDB(master)
+	}
+	os.RemoveAll(dir)
+	os.Mkdir(dir, os.ModePerm)
+	files, _ := ioutil.ReadDir(master)
+	for _, file := range files {
+		sourceFile := filepath.Join(master, file.Name())
+		destFile := filepath.Join(dir, file.Name())
+		sourceReader, err := os.Open(sourceFile)
+		if err != nil {
+			panic(err)
+		}
+		defer sourceReader.Close()
+		destWriter, err := os.Create(destFile)
+		if err != nil {
+			panic(err)
+		}
+		defer destWriter.Close()
+		io.Copy(destWriter, sourceReader)
+	}
+}
+
+func employeesDB() store.Interface {
+	dir := "../testdb/.copy"
+	copyEmployeesDB(dir)
+	return store.Open(dir)
 }
 
 func TestTestDB(t *testing.T) {

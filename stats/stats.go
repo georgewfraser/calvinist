@@ -3,6 +3,7 @@ package stats
 import (
 	"bytes"
 	"encoding/binary"
+	"io"
 
 	hll "github.com/axiomhq/hyperloglog"
 	"github.com/cockroachdb/pebble"
@@ -39,6 +40,7 @@ func collectStats(store store.Interface, table int64) (card int64, cucard []int6
 	for iter.First(); iter.Valid(); iter.Next() {
 		card++
 		key := bytes.NewReader(iter.Key())
+		key.Seek(8, io.SeekStart)
 		for _, i := range schema.KeyColumns() {
 			cucardEsts[i].Insert(schema.Types[i].UnmarshalBytes(key))
 		}

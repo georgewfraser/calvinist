@@ -3,6 +3,7 @@ package exec
 import (
 	"bytes"
 	"encoding/binary"
+	"io"
 	"math/rand"
 	"time"
 
@@ -38,23 +39,26 @@ type (
 	}
 
 	SeqScan struct {
-		Parent     Iterator
-		Table      int64
+		Parent Iterator
+		Table  int64
+		// Value[i] == -1 indicates column i in the tuple is not read
 		Key, Value []Slot
 	}
 
 	ClusteredIndexScan struct {
-		Parent     Iterator
-		Equals     []Node
-		Table      int64
+		Parent Iterator
+		Equals []Node
+		Table  int64
+		// Value[i] == -1 indicates column i in the tuple is not read
 		Key, Value []Slot
 	}
 
 	IndexScan struct {
-		Parent     Iterator
-		Index      int64
-		Equals     []Node
-		Table      int64
+		Parent Iterator
+		Index  int64
+		Equals []Node
+		Table  int64
+		// Value[i] == -1 indicates column i in the tuple is not read
 		Key, Value []Slot
 	}
 
@@ -128,7 +132,7 @@ type (
 	Insert struct {
 		Parent Iterator
 		Table  int64
-		// Value[i] == -1 indicates position i in the tuple is nil
+		// Value[i] == -1 indicates column i in the tuple is nil
 		Key, Value []Slot
 	}
 
@@ -342,9 +346,9 @@ func marshal(table int64, keySlots, valueSlots []Slot, frame Frame) (keyBytes, v
 	for _, slot := range keySlots {
 		frame.Type(slot).Marshal(frame.Get(slot), &key)
 	}
-	for i, slot := range valueSlots {
+	for column, slot := range valueSlots {
 		if slot != -1 {
-			tuple.MarshalKey(i, &value) // TODO i is wrong
+			tuple.MarshalKey(column, &value)
 			frame.Type(slot).Marshal(frame.Get(slot), &value)
 		}
 	}
@@ -352,16 +356,21 @@ func marshal(table int64, keySlots, valueSlots []Slot, frame Frame) (keyBytes, v
 }
 func unmarshal(keyBytes, valueBytes []byte, keySlots, valueSlots []Slot, frame Frame) {
 	in := bytes.NewReader(keyBytes)
+	in.Seek(8, io.SeekStart)
 	for _, slot := range keySlots {
 		frame.Set(slot, frame.Type(slot).Unmarshal(in))
 	}
 	for _, slot := range valueSlots {
-		frame.SetNull(slot)
+		if slot != -1 {
+			frame.SetNull(slot)
+		}
 	}
 	in = bytes.NewReader(valueBytes)
 	for in.Len() > 0 {
 		column := tuple.UnmarshalKey(in)
-		slot := valueSlots[column] // TODO column order doesn't match slot order
-		frame.Set(slot, frame.Type(slot).Unmarshal(in))
+		slot := valueSlots[column]
+		if slot != -1 {
+			frame.Set(slot, frame.Type(slot).Unmarshal(in))
+		}
 	}
 }
