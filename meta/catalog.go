@@ -223,7 +223,7 @@ func (cat Catalog) Table(database int64, name string) int64 {
 
 type Schema struct {
 	Names                              []tuple.Name
-	Schema                             []tuple.Type
+	Types                              []tuple.Type
 	PrimaryKey, PartitionBy, ClusterBy []int
 }
 
@@ -359,7 +359,7 @@ func (cat Catalog) simpleTable(table int64, name string) *zetasql.SimpleTablePro
 	return &zetasql.SimpleTableProto{
 		Name:                  &name,
 		SerializationId:       &table,
-		Column:                simpleColumns(schema.Names, schema.Schema),
+		Column:                simpleColumns(schema.Names, schema.Types),
 		PrimaryKeyColumnIndex: simplePrimaryKey(schema.PrimaryKey),
 	}
 }

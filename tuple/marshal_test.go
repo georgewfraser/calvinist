@@ -8,33 +8,6 @@ import (
 	"time"
 )
 
-func TestReflectUnreflect(t *testing.T) {
-	if Reflect(true).Kind != BOOL {
-		t.Error()
-	}
-	if Reflect(int64(1)).Kind != INT64 {
-		t.Error()
-	}
-	if Reflect(1.0).Kind != DOUBLE {
-		t.Error()
-	}
-	if Reflect("foo").Kind != STRING {
-		t.Error()
-	}
-	if Reflect(time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)).Kind != TIMESTAMP {
-		t.Error()
-	}
-	if Reflect([]byte{1, 2, 3}).Kind != BYTES {
-		t.Error()
-	}
-	if Reflect([]int64{1, 2, 3}).Kind != ARRAY {
-		t.Error()
-	}
-	if Reflect(struct{ x int64 }{1}).Kind != STRUCT {
-		t.Error()
-	}
-}
-
 func TestMarshalUnmarshal(t *testing.T) {
 	schema := []Type{
 		Type{Kind: BOOL},

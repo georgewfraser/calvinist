@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-func (c Type) Marshal(value interface{}, out *bytes.Buffer) {
-	switch c.Kind {
+func (t Type) Marshal(value interface{}, out *bytes.Buffer) {
+	switch t.Kind {
 	case INT64:
 		out.Write(writeInt(value.(int64)))
 	case BOOL, DOUBLE, ENUM:
@@ -25,16 +25,16 @@ func (c Type) Marshal(value interface{}, out *bytes.Buffer) {
 		bs := value.([]byte)
 		writeBytes(out, bs)
 	case STRUCT:
-		writeBytes(out, marshalStruct(value.([]interface{}), c.Struct))
+		writeBytes(out, marshalStruct(value.([]interface{}), t.Struct))
 	case ARRAY:
-		writeBytes(out, marshalArray(value.([]interface{}), *c.Array))
+		writeBytes(out, marshalArray(value.([]interface{}), *t.Array))
 	default:
-		panic(c.Kind)
+		panic(t.Kind)
 	}
 }
 
-func (c Type) Unmarshal(in *bytes.Reader) interface{} {
-	switch c.Kind {
+func (t Type) Unmarshal(in *bytes.Reader) interface{} {
+	switch t.Kind {
 	case INT64:
 		return readInt(in)
 	case BOOL:
@@ -60,38 +60,34 @@ func (c Type) Unmarshal(in *bytes.Reader) interface{} {
 	case BYTES:
 		return readBytes(in)
 	case STRUCT:
-		return unmarshalStruct(readBytes(in), c.Struct)
+		return unmarshalStruct(readBytes(in), t.Struct)
 	case ARRAY:
-		return unmarshalArray(readBytes(in), *c.Array)
+		return unmarshalArray(readBytes(in), *t.Array)
 	default:
-		panic(c.Kind)
+		panic(t.Kind)
 	}
 }
 
-func (c Type) unmarshalByReference(in *bytes.Reader, value interface{}) {
-	switch c.Kind {
-	case INT64:
-		*value.(*int64) = readInt(in)
-	case BOOL:
-		binary.Read(in, binary.LittleEndian, value.(*bool))
+func (t Type) UnmarshalBytes(in *bytes.Reader) []byte {
+	switch t.Kind {
+	case INT64, NUMERIC:
+		return readIntBytes(in)
 	case DOUBLE:
-		binary.Read(in, binary.LittleEndian, value.(*float64))
+		bs := make([]byte, 8)
+		in.Read(bs)
+		return bs
+	case BOOL:
+		bs := make([]byte, 1)
+		in.Read(bs)
+		return bs
 	case ENUM:
-		binary.Read(in, binary.LittleEndian, value.(*int32))
-	case NUMERIC:
-		value.(*big.Int).Set(decodeInt128(readIntBytes(in)).bigInt())
-	case DATE, TIMESTAMP:
-		value.(*time.Time).UnmarshalBinary(readBytes(in))
-	case STRING:
-		*value.(*string) = string(readBytes(in))
-	case BYTES:
-		*value.(*[]byte) = readBytes(in)
-	case STRUCT:
-		*value.(*[]interface{}) = unmarshalStruct(readBytes(in), c.Struct)
-	case ARRAY:
-		*value.(*[]interface{}) = unmarshalArray(readBytes(in), *c.Array)
+		bs := make([]byte, 4)
+		in.Read(bs)
+		return bs
+	case DATE, TIMESTAMP, STRING, BYTES, STRUCT, ARRAY:
+		return readBytes(in)
 	default:
-		panic(c.Kind)
+		panic(t.Kind)
 	}
 }
 
@@ -129,29 +125,6 @@ func unmarshalArray(bs []byte, schema Type) []interface{} {
 		array = append(array, schema.Unmarshal(in))
 	}
 	return array
-}
-
-func (c Type) UnmarshalBytes(in *bytes.Reader) []byte {
-	switch c.Kind {
-	case INT64, NUMERIC:
-		return readIntBytes(in)
-	case DOUBLE:
-		bs := make([]byte, 8)
-		in.Read(bs)
-		return bs
-	case BOOL:
-		bs := make([]byte, 1)
-		in.Read(bs)
-		return bs
-	case ENUM:
-		bs := make([]byte, 4)
-		in.Read(bs)
-		return bs
-	case DATE, TIMESTAMP, STRING, BYTES, STRUCT, ARRAY:
-		return readBytes(in)
-	default:
-		panic(c.Kind)
-	}
 }
 
 func writeBytes(out *bytes.Buffer, bs []byte) {

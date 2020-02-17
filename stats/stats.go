@@ -40,12 +40,12 @@ func collectStats(store store.Interface, table int64) (card int64, cucard []int6
 		card++
 		key := bytes.NewReader(iter.Key())
 		for _, i := range schema.KeyColumns() {
-			cucardEsts[i].Insert(schema.Schema[i].UnmarshalBytes(key))
+			cucardEsts[i].Insert(schema.Types[i].UnmarshalBytes(key))
 		}
 		value := bytes.NewReader(iter.Value())
 		for value.Len() > 0 {
 			i := tuple.UnmarshalKey(value)
-			cucardEsts[i].Insert(schema.Schema[i].UnmarshalBytes(value))
+			cucardEsts[i].Insert(schema.Types[i].UnmarshalBytes(value))
 		}
 	}
 	// Convert HLL counters to cardinality estimates

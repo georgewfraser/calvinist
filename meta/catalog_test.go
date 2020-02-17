@@ -44,7 +44,7 @@ func TestCreateTable(t *testing.T) {
 	if len(schema.Names) != 1 || schema.Names[0].Name != "column" {
 		panic(schema.Names)
 	}
-	if len(schema.Schema) != 1 || schema.Schema[0].Kind != tuple.INT64 {
+	if len(schema.Types) != 1 || schema.Types[0].Kind != tuple.INT64 {
 		panic(schema)
 	}
 	tables := cat.Tables(db)

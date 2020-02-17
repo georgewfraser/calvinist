@@ -17,46 +17,49 @@ type Type struct {
 	Struct []Type
 }
 
-func (c Type) ZetaType(name Name) *zetasql.TypeProto {
-	kind := c.Kind.ZetaKind()
+func (t Type) ZetaType(name Name) *zetasql.TypeProto {
+	kind := t.Kind.ZetaKind()
+	if t.Kind == STRUCT || t.Kind == ARRAY {
+		panic("TODO")
+	}
 	return &zetasql.TypeProto{
 		TypeKind: &kind,
 		// TODO arrays and structs needs additional info
 	}
 }
 
-func (c Type) String() string {
-	switch c.Kind {
+func (t Type) String() string {
+	switch t.Kind {
 	case STRUCT:
-		fields := make([]string, len(c.Struct))
-		for i, f := range c.Struct {
+		fields := make([]string, len(t.Struct))
+		for i, f := range t.Struct {
 			fields[i] = f.String()
 		}
 		return "STRUCT<" + strings.Join(fields, ", ") + ">"
 	case ARRAY:
-		return "ARRAY<" + c.Array.String() + ">"
+		return "ARRAY<" + t.Array.String() + ">"
 	default:
-		return c.Kind.String()
+		return t.Kind.String()
 	}
 }
 
-func (c Type) Equal(d Type) bool {
-	if c.Kind != d.Kind {
+func (t Type) Equal(d Type) bool {
+	if t.Kind != d.Kind {
 		return false
 	}
-	switch c.Kind {
+	switch t.Kind {
 	case STRUCT:
-		if len(c.Struct) != len(d.Struct) {
+		if len(t.Struct) != len(d.Struct) {
 			return false
 		}
-		for i := range c.Struct {
-			if !c.Struct[i].Equal(d.Struct[i]) {
+		for i := range t.Struct {
+			if !t.Struct[i].Equal(d.Struct[i]) {
 				return false
 			}
 		}
 		return true
 	case ARRAY:
-		return c.Array.Equal(*d.Array)
+		return t.Array.Equal(*d.Array)
 	default:
 		return true
 	}
@@ -79,8 +82,8 @@ const (
 	ARRAY
 )
 
-func (t Kind) Reflect() reflect.Type {
-	switch Kind(t) {
+func (k Kind) Reflect() reflect.Type {
+	switch Kind(k) {
 	case UNKNOWN:
 		return nil
 	case BOOL:
@@ -106,12 +109,12 @@ func (t Kind) Reflect() reflect.Type {
 	case ARRAY:
 		return reflect.TypeOf(new(interface{}))
 	default:
-		panic(t)
+		panic(k)
 	}
 }
 
-func (t Kind) String() string {
-	switch t {
+func (k Kind) String() string {
+	switch k {
 	case UNKNOWN:
 		return "UNKNOWN"
 	case BOOL:
@@ -137,16 +140,16 @@ func (t Kind) String() string {
 	case ARRAY:
 		return "ARRAY"
 	default:
-		panic(int(t))
+		panic(int(k))
 	}
 }
 
-func (t Kind) Name() string {
-	return t.Reflect().String()
+func (k Kind) Name() string {
+	return k.Reflect().String()
 }
 
-func (t Kind) ZetaKind() zetasql.TypeKind {
-	switch t {
+func (k Kind) ZetaKind() zetasql.TypeKind {
+	switch k {
 	case BOOL:
 		return zetasql.TypeKind_TYPE_BOOL
 	case INT64:
@@ -170,6 +173,6 @@ func (t Kind) ZetaKind() zetasql.TypeKind {
 	case ARRAY:
 		return zetasql.TypeKind_TYPE_ARRAY
 	default:
-		panic(t)
+		panic(k)
 	}
 }
