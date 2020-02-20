@@ -26,9 +26,10 @@ type (
 		ReplaceIfNotExists                 bool
 	}
 	CreateIndex struct {
-		Name    []string
-		Unique  bool
-		Columns []Index
+		IndexName []string
+		Unique    bool
+		TableName []string
+		Columns   []Index
 	}
 	AlterTable struct {
 		Name                 []string
@@ -102,9 +103,10 @@ func (op CreateIndex) String() string {
 	var s strings.Builder
 	s.WriteString(reflect.TypeOf(op).Name())
 	s.WriteRune(' ')
-	s.WriteString(strings.Join(op.Name, "."))
+	s.WriteString(strings.Join(op.IndexName, "."))
 	for _, c := range op.Columns {
 		s.WriteRune(' ')
+		s.WriteString(strings.Join(op.TableName, "."))
 		s.WriteRune('(')
 		s.WriteString(c.Name)
 		if c.Descending {

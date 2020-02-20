@@ -1,0 +1,6 @@
+[[Test]]
+Query = "create index test.dept_emp_dept_no on test.dept_emp (dept_no)"
+
+[[Test]]
+Query = "select emp_no from test.dept_emp where dept_no = 'd005'"
+Expect = [16319]

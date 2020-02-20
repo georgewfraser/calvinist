@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"io"
+	"log"
 	"math/rand"
 	"time"
 
@@ -210,7 +211,7 @@ func (it IndexScan) Execute(frame Frame, store store.Interface, then Callback) {
 	// The table is a map (tableId, clusterByColumns, otherPrimaryKeyColumns) -> value
 	// Compute (indexId, indexColumn)
 	var buf bytes.Buffer
-	binary.Write(&buf, binary.LittleEndian, it.Table)
+	binary.Write(&buf, binary.LittleEndian, it.Index)
 	for _, e := range it.Equals {
 		e.Type(frame).Marshal(e.Execute(frame), &buf)
 	}
@@ -232,6 +233,7 @@ func (it IndexScan) Execute(frame Frame, store store.Interface, then Callback) {
 		binary.LittleEndian.PutUint64(tableKey, uint64(it.Table))
 		copy(tableKey[8:], indexSuffix)
 		// Look up a row in the table
+		log.Printf("%d", tableKey)
 		tableValue, err := store.Get(tableKey)
 		if err != nil {
 			panic(err)
@@ -326,7 +328,58 @@ func (it ExecuteDML) Execute(frame Frame, store store.Interface, then Callback) 
 		database := cat.Database(databaseName...)
 		cat.CreateTable(database, tableName, dml.Names, dml.Schema, dml.PrimaryKey, dml.PartitionBy, dml.ClusterBy)
 	case opt.CreateIndex:
-		panic("TODO")
+		cat := meta.New(store)
+		indexDatabaseName := dml.IndexName[:len(dml.IndexName)-1]
+		indexName := dml.IndexName[len(dml.IndexName)-1]
+		tableDatabaseName := dml.TableName[:len(dml.TableName)-1]
+		tableName := dml.TableName[len(dml.TableName)-1]
+		table := cat.Table(cat.Database(tableDatabaseName...), tableName)
+		schema := cat.Schema(table)
+		indexOf := func(name string) int {
+			for j, candidate := range schema.Names {
+				if name == candidate.Name {
+					return j
+				}
+			}
+			panic(name)
+		}
+		columns := make([]int, len(dml.Columns))
+		for i, c := range dml.Columns {
+			columns[i] = indexOf(c.Name)
+		}
+		index := cat.CreateIndex(cat.Database(indexDatabaseName...), indexName, table, columns)
+		from, until := make([]byte, 8), make([]byte, 8)
+		binary.LittleEndian.PutUint64(from[:], uint64(table))
+		binary.LittleEndian.PutUint64(until[:], uint64(table)+1)
+		iter := store.NewIter(&pebble.IterOptions{
+			LowerBound: from,
+			UpperBound: until,
+		})
+		defer iter.Close()
+		keyColumns := schema.KeyColumns()
+		for iter.First(); iter.Valid(); iter.Next() {
+			row := make([][]byte, len(schema.Names))
+			keyBytes := bytes.NewReader(iter.Key())
+			keyBytes.Seek(8, io.SeekStart)
+			for _, i := range keyColumns {
+				row[i] = schema.Types[i].UnmarshalBytes(keyBytes)
+			}
+			valueBytes := bytes.NewReader(iter.Value())
+			for valueBytes.Len() > 0 {
+				i := tuple.UnmarshalKey(valueBytes)
+				row[i] = schema.Types[i].UnmarshalBytes(valueBytes)
+			}
+			var key bytes.Buffer
+			binary.Write(&key, binary.LittleEndian, index)
+			for _, i := range columns {
+				if row[i] == nil {
+					panic("TODO")
+				}
+				key.Write(row[i])
+			}
+			key.Write(iter.Key()[8:])
+			store.Set(key.Bytes(), nil)
+		}
 	case opt.AlterTable:
 		panic("TODO")
 	case opt.Drop:

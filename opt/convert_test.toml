@@ -420,19 +420,19 @@ LogicalDML CreateTable foo (person_id INT64) (store_id INT64) (PrimaryKey 0)
 [[Test]]
 Query = 'create index first_name_index on person (first_name)'
 Expect = '''
-LogicalDML CreateIndex first_name_index (first_name)
+LogicalDML CreateIndex first_name_index person(first_name)
 '''
 
 [[Test]]
 Query = 'create index first_name_index on person (first_name desc)'
 Expect = '''
-LogicalDML CreateIndex first_name_index (first_name Desc)
+LogicalDML CreateIndex first_name_index person(first_name Desc)
 '''
 
 [[Test]]
 Query = 'create unique index first_name_index on person (first_name)'
 Expect = '''
-LogicalDML CreateIndex first_name_index (first_name) Unique
+LogicalDML CreateIndex first_name_index person(first_name) Unique
 '''
 
 [[Test]]

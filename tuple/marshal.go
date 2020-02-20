@@ -85,7 +85,7 @@ func (t Type) UnmarshalBytes(in *bytes.Reader) []byte {
 		in.Read(bs)
 		return bs
 	case DATE, TIMESTAMP, STRING, BYTES, STRUCT, ARRAY:
-		return readBytes(in)
+		return readBytesWithLength(in)
 	default:
 		panic(t.Kind)
 	}
@@ -149,6 +149,24 @@ func readBytes(in *bytes.Reader) []byte {
 		return bs
 	}
 	n, err := in.Read(bs)
+	if err != nil {
+		panic(err)
+	}
+	if int32(n) != length {
+		panic(n)
+	}
+	return bs
+}
+
+func readBytesWithLength(in *bytes.Reader) []byte {
+	var length int32
+	binary.Read(in, binary.LittleEndian, &length)
+	bs := make([]byte, length+4)
+	binary.LittleEndian.PutUint32(bs[:4], uint32(length))
+	if length == 0 {
+		return bs
+	}
+	n, err := in.Read(bs[4:])
 	if err != nil {
 		panic(err)
 	}

@@ -667,7 +667,8 @@ func (conv *converter) convertDeleteStmt(q *zetasql.ResolvedDeleteStmtProto) Ope
 func (conv *converter) convertCreateIndex(q *zetasql.ResolvedCreateIndexStmtProto) OperatorExpr {
 	// TODO fail on unsupported options
 	var index CreateIndex
-	index.Name = q.Parent.NamePath
+	index.IndexName = q.Parent.NamePath
+	index.TableName = q.TableNamePath
 	index.Unique = *q.IsUnique
 	for _, item := range q.IndexItemList {
 		var column Index

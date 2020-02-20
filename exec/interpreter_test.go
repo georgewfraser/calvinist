@@ -17,6 +17,7 @@ import (
 	"github.com/georgewfraser/calvinist/meta"
 	"github.com/georgewfraser/calvinist/opt"
 	"github.com/georgewfraser/calvinist/zclient"
+	"github.com/georgewfraser/calvinist/zetasql"
 )
 
 func TestInterpreter(t *testing.T) {
@@ -34,24 +35,30 @@ func TestInterpreter(t *testing.T) {
 		slots := make([]interface{}, len(types))
 		now := time.Date(2020, 1, 1, 2, 3, 4, 0, time.UTC)
 		seed := rand.New(rand.NewSource(0))
-		output := stmt.GetResolvedQueryStmtNode().OutputColumnList
 		frame := mockFrame{now, seed, slots, types}
-		var tuple []interface{}
-		interpreter.Execute(frame, store, func(frame Frame) {
-			tuple = make([]interface{}, len(output))
-			for i, c := range output {
-				slot := Slot(*c.Column.ColumnId)
-				tuple[i] = frame.Get(slot)
+		switch node := stmt.Node.(type) {
+		case *zetasql.AnyResolvedStatementProto_ResolvedQueryStmtNode:
+			output := node.ResolvedQueryStmtNode.OutputColumnList
+			var tuple []interface{}
+			interpreter.Execute(frame, store, func(frame Frame) {
+				tuple = make([]interface{}, len(output))
+				for i, c := range output {
+					slot := Slot(*c.Column.ColumnId)
+					tuple[i] = frame.Get(slot)
+				}
+			})
+			normalizeTypes(tuple)
+			validateTuple(tuple)
+			normalizeExpect(tt.Expect)
+			if !reflect.DeepEqual(tt.Expect, tuple) {
+				t.Log(tt.Query)
+				t.Error(fmt.Sprintf("\n%s\n%s", formatArray(tt.Expect), formatArray(tuple)))
 			}
-		})
-		normalizeTypes(tuple)
-		validateTuple(tuple)
-		normalizeExpect(tt.Expect)
-		if !reflect.DeepEqual(tt.Expect, tuple) {
-			t.Log(tt.Query)
-			t.Error(fmt.Sprintf("\n%s\n%s", formatArray(tt.Expect), formatArray(tuple)))
+			actual.Test = append(actual.Test, testCase{tt.Query, tuple})
+		default:
+			interpreter.Execute(frame, store, func(frame Frame) {})
+			actual.Test = append(actual.Test, testCase{tt.Query, nil})
 		}
-		actual.Test = append(actual.Test, testCase{tt.Query, tuple})
 	}
 	writeActual(actual, "./interpreter_test.x.toml")
 }
