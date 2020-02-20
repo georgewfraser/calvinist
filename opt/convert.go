@@ -669,12 +669,14 @@ func (conv *converter) convertCreateIndex(q *zetasql.ResolvedCreateIndexStmtProt
 	var index CreateIndex
 	index.IndexName = q.Parent.NamePath
 	index.TableName = q.TableNamePath
-	index.Unique = *q.IsUnique
+	if *q.IsUnique {
+		panic("unique index is not supported")
+	}
 	for _, item := range q.IndexItemList {
-		var column Index
-		column.Name = *item.ColumnRef.Column.Name
-		column.Descending = *item.Descending
-		index.Columns = append(index.Columns, column)
+		if *item.Descending {
+			panic("descending index is not supported")
+		}
+		index.Columns = append(index.Columns, *item.ColumnRef.Column.Name)
 	}
 	return makeExpr(LogicalDML{index})
 }

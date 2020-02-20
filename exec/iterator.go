@@ -345,7 +345,7 @@ func (it ExecuteDML) Execute(frame Frame, store store.Interface, then Callback) 
 		}
 		columns := make([]int, len(dml.Columns))
 		for i, c := range dml.Columns {
-			columns[i] = indexOf(c.Name)
+			columns[i] = indexOf(c)
 		}
 		index := cat.CreateIndex(cat.Database(indexDatabaseName...), indexName, table, columns)
 		from, until := make([]byte, 8), make([]byte, 8)

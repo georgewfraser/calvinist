@@ -27,9 +27,8 @@ type (
 	}
 	CreateIndex struct {
 		IndexName []string
-		Unique    bool
 		TableName []string
-		Columns   []Index
+		Columns   []string
 	}
 	AlterTable struct {
 		Name                 []string
@@ -104,19 +103,11 @@ func (op CreateIndex) String() string {
 	s.WriteString(reflect.TypeOf(op).Name())
 	s.WriteRune(' ')
 	s.WriteString(strings.Join(op.IndexName, "."))
-	for _, c := range op.Columns {
-		s.WriteRune(' ')
-		s.WriteString(strings.Join(op.TableName, "."))
-		s.WriteRune('(')
-		s.WriteString(c.Name)
-		if c.Descending {
-			s.WriteString(" Desc")
-		}
-		s.WriteRune(')')
-	}
-	if op.Unique {
-		s.WriteString(" Unique")
-	}
+	s.WriteRune(' ')
+	s.WriteString(strings.Join(op.TableName, "."))
+	s.WriteRune('(')
+	s.WriteString(strings.Join(op.Columns, "."))
+	s.WriteRune(')')
 	return s.String()
 }
 func (op AlterTable) String() string {
@@ -165,11 +156,6 @@ func hashDML(op DML, h hash.Hash32) {
 	// I think we can get away with this because there's no pointers
 	string := fmt.Sprintf("%#v", op)
 	h.Write([]byte(string))
-}
-
-type Index struct {
-	Name       string
-	Descending bool
 }
 
 type ObjectType int

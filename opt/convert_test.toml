@@ -424,18 +424,6 @@ LogicalDML CreateIndex first_name_index person(first_name)
 '''
 
 [[Test]]
-Query = 'create index first_name_index on person (first_name desc)'
-Expect = '''
-LogicalDML CreateIndex first_name_index person(first_name Desc)
-'''
-
-[[Test]]
-Query = 'create unique index first_name_index on person (first_name)'
-Expect = '''
-LogicalDML CreateIndex first_name_index person(first_name) Unique
-'''
-
-[[Test]]
 Query = 'alter table customer add column foo string'
 Expect = '''
 LogicalDML AlterTable customer (AddColumn foo STRING)
