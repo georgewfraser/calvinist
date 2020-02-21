@@ -161,7 +161,7 @@ func (comp *compiler) compileIndexScan(op opt.IndexScan, parent Iterator) Iterat
 		if equalsColumns(columns, indexColumns) {
 			equals := comp.compileNodes(op.Equals)
 			key, value := comp.layout(op.Table, op.Table.Parent.ColumnList)
-			return IndexScan{parent, index, equals, table, key, value}
+			return IndexScan{parent, index, equals, table, schema.IndexColumns(columns), schema.KeyColumns(), key, value}
 		}
 	}
 	panic("no index")

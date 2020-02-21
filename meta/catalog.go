@@ -419,22 +419,39 @@ func New(store store.Interface) Catalog {
 }
 
 func (schema Schema) KeyColumns() []int {
-	clusterByContains := func(c int) bool {
-		for _, x := range schema.ClusterBy {
-			if c == x {
-				return true
-			}
-		}
-		return false
-	}
 	var key []int
 	key = append(key, schema.ClusterBy...)
 	for _, c := range schema.PrimaryKey {
-		if !clusterByContains(c) {
+		if !contains(schema.ClusterBy, c) {
 			key = append(key, c)
 		}
 	}
 	return key
+}
+
+func (schema Schema) IndexColumns(index []int) []int {
+	var all []int
+	all = append(all, index...)
+	for _, c := range schema.ClusterBy {
+		if !contains(index, c) {
+			all = append(all, c)
+		}
+	}
+	for _, c := range schema.PrimaryKey {
+		if !contains(index, c) && !contains(schema.ClusterBy, c) {
+			all = append(all, c)
+		}
+	}
+	return all
+}
+
+func contains(columns []int, c int) bool {
+	for _, x := range columns {
+		if c == x {
+			return true
+		}
+	}
+	return false
 }
 
 func (cat Catalog) next(seq, start int64) int64 {

@@ -58,7 +58,9 @@ type (
 		Index  int64
 		Equals []Node
 		Table  int64
-		// Value[i] == -1 indicates column i in the tuple is not read
+		// Position in the index of each column of the table key.
+		IndexKey, TableKey []int
+		// Value[i] == -1 indicates column i in the tuple is not read.
 		Key, Value []Slot
 	}
 
@@ -206,7 +208,9 @@ func (it ClusteredIndexScan) Execute(frame Frame, store store.Interface, then Ca
 	}
 }
 func (it IndexScan) Execute(frame Frame, store store.Interface, then Callback) {
-	// The index is a map (indexId, indexColumn, clusterByColumns, otherPrimaryKeyColumns) -> nil
+	cat := meta.New(store)
+	schema := cat.Schema(it.Table)
+	// The index is a map (indexId, indexColumns, clusterByColumns, otherPrimaryKeyColumns) -> nil
 	// The table is a map (tableId, clusterByColumns, otherPrimaryKeyColumns) -> value
 	// Compute (indexId, indexColumn)
 	var buf bytes.Buffer
@@ -221,23 +225,29 @@ func (it IndexScan) Execute(frame Frame, store store.Interface, then Callback) {
 	})
 	defer iter.Close()
 	for iter.First(); iter.Valid(); iter.Next() {
-		indexKey := iter.Key()
-		if !bytes.HasPrefix(indexKey, indexPrefix) {
+		if !bytes.HasPrefix(iter.Key(), indexPrefix) {
 			return
 		}
-		// Extract (clusterByColumns, otherPrimaryKeyColumns) from the index key
-		indexSuffix := indexKey[len(indexPrefix):]
+		// Extract (indexColumns, clusterByColumns, otherPrimaryKeyColumns) from the index key
+		indexKey := bytes.NewReader(iter.Key())
+		indexKey.Seek(8, io.SeekStart)
+		row := make([][]byte, len(schema.Types))
+		for _, column := range it.IndexKey {
+			row[column] = schema.Types[column].UnmarshalBytes(indexKey)
+		}
 		// Compute (tableId, clusterByColumns, otherPrimaryKeyColumns)
-		tableKey := make([]byte, len(indexKey)-len(indexPrefix)+8)
-		binary.LittleEndian.PutUint64(tableKey, uint64(it.Table))
-		copy(tableKey[8:], indexSuffix)
+		var tableKey bytes.Buffer
+		binary.Write(&tableKey, binary.LittleEndian, it.Table)
+		for _, column := range it.TableKey {
+			binary.Write(&tableKey, binary.LittleEndian, row[column])
+		}
 		// Look up a row in the table
-		tableValue, err := store.Get(tableKey)
+		tableValue, err := store.Get(tableKey.Bytes())
 		if err != nil {
 			panic(err)
 		}
 		// Execute the parent operator
-		unmarshal(tableKey, tableValue, it.Key, it.Value, frame)
+		unmarshal(tableKey.Bytes(), tableValue, it.Key, it.Value, frame)
 		it.Parent.Execute(frame, store, then)
 	}
 }
@@ -405,13 +415,10 @@ func unmarshalBytes(schema meta.Schema, iter *pebble.Iterator) [][]byte {
 func marshalIndexKey(index int64, columns []int, row [][]byte, schema meta.Schema) []byte {
 	var key bytes.Buffer
 	binary.Write(&key, binary.LittleEndian, index)
-	for _, i := range columns {
+	for _, i := range schema.IndexColumns(columns) {
 		if row[i] == nil {
 			panic("TODO") // TODO index null values
 		}
-		key.Write(row[i])
-	}
-	for _, i := range schema.KeyColumns() {
 		key.Write(row[i])
 	}
 	return key.Bytes()
