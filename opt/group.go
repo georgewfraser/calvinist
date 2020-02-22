@@ -82,7 +82,7 @@ type multiExpr struct {
 func (m *multiExpr) hashLogic(h hash.Hash32) {
 	hashOperator(m.op, h)
 	for _, gid := range m.inputs {
-		binary.Write(h, binary.LittleEndian, gid)
+		binary.Write(h, binary.BigEndian, gid)
 	}
 }
 

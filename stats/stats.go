@@ -31,8 +31,8 @@ func collectStats(store store.Interface, table int64) (card int64, cucard []int6
 	}
 	// Scan the entire table
 	from, until := make([]byte, 8), make([]byte, 8)
-	binary.LittleEndian.PutUint64(from[:], uint64(table))
-	binary.LittleEndian.PutUint64(until[:], uint64(table+1))
+	binary.BigEndian.PutUint64(from[:], uint64(table))
+	binary.BigEndian.PutUint64(until[:], uint64(table+1))
 	iter := store.NewIter(&pebble.IterOptions{
 		LowerBound: from,
 		UpperBound: until,

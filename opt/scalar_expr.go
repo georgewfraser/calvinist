@@ -94,10 +94,10 @@ func (e Literal) hash(h hash.Hash32) {
 	h.Write([]byte(fmt.Sprintf("%v", e.As)))
 }
 func (e Column) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, *e.Column.ColumnId)
+	binary.Write(h, binary.BigEndian, *e.Column.ColumnId)
 }
 func (e Call) hash(h hash.Hash32) {
-	binary.Write(h, binary.LittleEndian, e.Function)
+	binary.Write(h, binary.BigEndian, e.Function)
 	for _, a := range e.Args {
 		a.hash(h)
 	}

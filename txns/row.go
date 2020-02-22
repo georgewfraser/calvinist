@@ -30,8 +30,8 @@ var NotFound Row
 // Encode a key as bytes.
 func (k Key) Encode() []byte {
 	var buf bytes.Buffer
-	binary.Write(&buf, binary.LittleEndian, k.Table)
-	binary.Write(&buf, binary.LittleEndian, k.Key)
+	binary.Write(&buf, binary.BigEndian, k.Table)
+	binary.Write(&buf, binary.BigEndian, k.Key)
 	return buf.Bytes()
 }
 
@@ -44,7 +44,7 @@ func copyBytes(bs []byte) []byte {
 // DecodeKey is the inverse of Key.Encode()
 func DecodeKey(bs []byte) Key {
 	return Key{
-		Table: int32(binary.LittleEndian.Uint32(bs[:4])),
+		Table: int32(binary.BigEndian.Uint32(bs[:4])),
 		Key:   copyBytes(bs[4:]),
 	}
 }

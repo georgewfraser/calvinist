@@ -12,7 +12,7 @@ func (t Type) Marshal(value interface{}, out *bytes.Buffer) {
 	case INT64:
 		out.Write(writeInt(value.(int64)))
 	case BOOL, DOUBLE, ENUM:
-		binary.Write(out, binary.LittleEndian, value)
+		binary.Write(out, binary.BigEndian, value)
 	case NUMERIC:
 		out.Write(bigInt128(value.(*big.Int)).encode())
 	case DATE, TIMESTAMP:
@@ -39,15 +39,15 @@ func (t Type) Unmarshal(in *bytes.Reader) interface{} {
 		return readInt(in)
 	case BOOL:
 		var value bool
-		binary.Read(in, binary.LittleEndian, &value)
+		binary.Read(in, binary.BigEndian, &value)
 		return value
 	case DOUBLE:
 		var value float64
-		binary.Read(in, binary.LittleEndian, &value)
+		binary.Read(in, binary.BigEndian, &value)
 		return value
 	case ENUM:
 		var value int32
-		binary.Read(in, binary.LittleEndian, &value)
+		binary.Read(in, binary.BigEndian, &value)
 		return value
 	case NUMERIC:
 		return decodeInt128(readIntBytes(in)).bigInt()
@@ -128,7 +128,7 @@ func unmarshalArray(bs []byte, schema Type) []interface{} {
 }
 
 func writeBytes(out *bytes.Buffer, bs []byte) {
-	err := binary.Write(out, binary.LittleEndian, int32(len(bs)))
+	err := binary.Write(out, binary.BigEndian, int32(len(bs)))
 	if err != nil {
 		panic(err)
 	}
@@ -143,7 +143,7 @@ func writeBytes(out *bytes.Buffer, bs []byte) {
 
 func readBytes(in *bytes.Reader) []byte {
 	var length int32
-	binary.Read(in, binary.LittleEndian, &length)
+	binary.Read(in, binary.BigEndian, &length)
 	bs := make([]byte, length)
 	if length == 0 {
 		return bs
@@ -160,9 +160,9 @@ func readBytes(in *bytes.Reader) []byte {
 
 func readBytesWithLength(in *bytes.Reader) []byte {
 	var length int32
-	binary.Read(in, binary.LittleEndian, &length)
+	binary.Read(in, binary.BigEndian, &length)
 	bs := make([]byte, length+4)
-	binary.LittleEndian.PutUint32(bs[:4], uint32(length))
+	binary.BigEndian.PutUint32(bs[:4], uint32(length))
 	if length == 0 {
 		return bs
 	}
@@ -177,11 +177,11 @@ func readBytesWithLength(in *bytes.Reader) []byte {
 }
 
 func MarshalKey(column int, out *bytes.Buffer) {
-	binary.Write(out, binary.LittleEndian, uint32(column))
+	binary.Write(out, binary.BigEndian, uint32(column))
 }
 
 func UnmarshalKey(in *bytes.Reader) int {
 	var column uint32
-	binary.Read(in, binary.LittleEndian, &column)
+	binary.Read(in, binary.BigEndian, &column)
 	return int(column)
 }

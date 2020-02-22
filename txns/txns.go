@@ -99,8 +99,8 @@ func (x *Txn) Encode(out io.Writer) int {
 	size := len(contents)
 	// Write header
 	var header [headerSize]byte
-	binary.LittleEndian.PutUint64(header[0:8], uint64(x.Number))
-	binary.LittleEndian.PutUint16(header[8:10], uint16(size))
+	binary.BigEndian.PutUint64(header[0:8], uint64(x.Number))
+	binary.BigEndian.PutUint16(header[8:10], uint16(size))
 	_, err := out.Write(header[:])
 	if err != nil {
 		panic(err)
@@ -115,7 +115,7 @@ func (x *Txn) Encode(out io.Writer) int {
 	hash := crc32.NewIEEE()
 	hash.Write(header[:])
 	hash.Write(contents)
-	binary.LittleEndian.PutUint32(footer[:], hash.Sum32())
+	binary.BigEndian.PutUint32(footer[:], hash.Sum32())
 	_, err = out.Write(footer[:])
 	if err != nil {
 		panic(err)
@@ -133,8 +133,8 @@ func Decode(in io.Reader) (*Txn, error) {
 	if err != nil {
 		return &x, err
 	}
-	x.Number = int64(binary.LittleEndian.Uint64(header[0:8]))
-	size := binary.LittleEndian.Uint16(header[8:10])
+	x.Number = int64(binary.BigEndian.Uint64(header[0:8]))
+	size := binary.BigEndian.Uint16(header[8:10])
 	// Read contents
 	contents := make([]byte, size)
 	_, err = in.Read(contents)
@@ -148,7 +148,7 @@ func Decode(in io.Reader) (*Txn, error) {
 	if err != nil {
 		return &x, err
 	}
-	crc := binary.LittleEndian.Uint32(footer[:])
+	crc := binary.BigEndian.Uint32(footer[:])
 	// Checksum
 	hash := crc32.NewIEEE()
 	hash.Write(header[:])

@@ -17,7 +17,7 @@ func TestUpdate(t *testing.T) {
 	types := []tuple.Type{tuple.Type{Kind: tuple.INT64}, tuple.Type{Kind: tuple.STRING}}
 	table := cat.CreateTable(meta.RootDatabase, "test_update", names, types, []int{0}, []int{0}, []int{})
 	var key, value bytes.Buffer
-	binary.Write(&key, binary.LittleEndian, table)
+	binary.Write(&key, binary.BigEndian, table)
 	types[0].Marshal(int64(1), &key)
 	tuple.MarshalKey(1, &value)
 	types[1].Marshal("one", &value)

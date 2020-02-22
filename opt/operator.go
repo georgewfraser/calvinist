@@ -355,7 +355,7 @@ func equalOperator(left, right Operator) bool {
 func hashOperator(op Operator, h hash.Hash32) {
 	switch op := op.(type) {
 	case LogicalGet:
-		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Type())
 		if op.Table != nil {
 			// Need to identify tables on the basis of column IDs,
 			// because the same table can appear multiple times in the same query plan
@@ -363,27 +363,27 @@ func hashOperator(op Operator, h hash.Hash32) {
 			hashColumns(op.Table.GetParent().ColumnList, h)
 		}
 	case LogicalFilter:
-		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Type())
 		hashExprs(op.Predicates, h)
 	case LogicalProject:
-		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Type())
 		hashExprs(op.Compute, h)
 		hashColumns(op.As, h)
 	case LogicalJoin:
-		binary.Write(h, binary.LittleEndian, op.Type())
-		binary.Write(h, binary.LittleEndian, op.JoinType)
+		binary.Write(h, binary.BigEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.JoinType)
 		hashExprs(op.Predicates, h)
 		if op.Mark != nil {
-			binary.Write(h, binary.LittleEndian, *op.Mark.ColumnId)
+			binary.Write(h, binary.BigEndian, *op.Mark.ColumnId)
 		}
 	case LogicalWith:
-		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Type())
 		h.Write([]byte(op.Name))
 	case LogicalGetWith:
-		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Type())
 		hashColumns(op.With.Parent.ColumnList, h)
 	case LogicalAggregate:
-		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Type())
 		hashColumns(op.GroupBy, h)
 		hashColumns(op.Aggregate, h)
 		hashFns(op.AggregateFns, h)
@@ -391,22 +391,22 @@ func hashOperator(op Operator, h hash.Hash32) {
 		hashBools(op.IgnoreNulls, h)
 		hashColumns(op.As, h)
 	case LogicalLimit:
-		binary.Write(h, binary.LittleEndian, op.Type())
-		binary.Write(h, binary.LittleEndian, op.Limit)
-		binary.Write(h, binary.LittleEndian, op.Offset)
+		binary.Write(h, binary.BigEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Limit)
+		binary.Write(h, binary.BigEndian, op.Offset)
 	case LogicalSort:
-		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Type())
 		hashColumns(op.OrderBy, h)
 		hashBools(op.Desc, h)
 	case LogicalSetOperation:
-		binary.Write(h, binary.LittleEndian, op.Type())
-		binary.Write(h, binary.LittleEndian, op.Operation)
-		binary.Write(h, binary.LittleEndian, op.Distinct)
+		binary.Write(h, binary.BigEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Operation)
+		binary.Write(h, binary.BigEndian, op.Distinct)
 	case LogicalInsert:
-		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Type())
 		hashColumns(op.Columns, h)
 	case LogicalValues:
-		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Type())
 		hashColumns(op.Schema, h)
 		// For very large values expressions, only hash the first 1000 rows.
 		// Equality will still check all rows.
@@ -414,14 +414,14 @@ func hashOperator(op Operator, h hash.Hash32) {
 			hashExprs(op.Rows[i], h)
 		}
 	case LogicalUpdate:
-		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Type())
 		hashColumns(op.Targets, h)
 		hashColumns(op.Values, h)
 	case LogicalDelete:
-		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Type())
 		h.Write([]byte(*op.Table.FullName))
 	case LogicalDML:
-		binary.Write(h, binary.LittleEndian, op.Type())
+		binary.Write(h, binary.BigEndian, op.Type())
 		hashDML(op.Op, h)
 	}
 }
@@ -493,17 +493,17 @@ func hashColumns(cs []*zetasql.ResolvedColumnProto, h hash.Hash32) {
 		if c == nil {
 			continue
 		}
-		binary.Write(h, binary.LittleEndian, *c.ColumnId)
+		binary.Write(h, binary.BigEndian, *c.ColumnId)
 	}
 }
 func hashFns(cs []Function, h hash.Hash32) {
 	for _, c := range cs {
-		binary.Write(h, binary.LittleEndian, c)
+		binary.Write(h, binary.BigEndian, c)
 	}
 }
 func hashBools(cs []bool, h hash.Hash32) {
 	for _, c := range cs {
-		binary.Write(h, binary.LittleEndian, c)
+		binary.Write(h, binary.BigEndian, c)
 	}
 }
 
