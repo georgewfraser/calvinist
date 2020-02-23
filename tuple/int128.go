@@ -37,58 +37,58 @@ func (num int128) encode() (varint []byte) {
 	//   12345678 12345678 12345678 12345678 12345678 12345678 12345678 12345678
 	//   12345678 12345678 12345678 12345678 12345678 12345678 12345678 12345678
 	// The 7-bit borders fall like this:
-	//   1234567 8123456 7812345 6781234 5678123 4567812 3456781 2345678 1234567 8...
-	// ...123456 7812345 6781234 5678123 4567812 3456781 2345678 1234567 8123456 78
+	//   12 3456781 2345678 1234567 8123456 7812345 6781234 5678123 4567812 345678...
+	//   ...1 2345678 1234567 8123456 7812345 6781234 5678123 4567812 3456781 2345678
 	var buf [19]byte
-	// Copy 63 bits from lo
-	for i := 0; i < 9; i++ {
-		buf[i] = byte(lo) & 0b01111111
+	// Start with the least significant bit and move from right to left
+	i := 18
+	// Last byte has continuation bit set to 0
+	buf[i] = byte(lo) & 0b01111111
+	lo >>= 7
+	// Copy up to 8 bytes from lo.
+	for i > 10 && (lo > 0 || hi > 0) {
+		i--
+		buf[i] = byte(lo)&0b01111111 | 0b10000000
 		lo >>= 7
 	}
-	// Copy 1 bit from lo and 6 bits from hi
-	buf[9] = byte(lo)&0b00000001 | byte(hi<<1)&0b01111110
-	hi >>= 6
-	// Copy 58 bits from hi
-	for i := 10; i < 19; i++ {
-		buf[i] = byte(hi) & 0b01111111
+	// Deal with "tweener" byte than crosses hi and lo
+	if lo > 0 || hi > 0 {
+		i--
+		buf[i] = byte(hi<<1)&0b01111110 | byte(lo)&0b00000001 | 0b10000000
+		hi >>= 6
+	}
+	// Copy up to 9 bytes from hi
+	for hi > 0 {
+		i--
+		buf[i] = byte(hi)&0b01111111 | 0b10000000
 		hi >>= 7
 	}
-	// Figure out how many non-zero bytes there are
-	n := 0
-	for i := 0; i < 19; i++ {
-		if buf[i] != 0 {
-			n = i + 1
-		}
-	}
-	for i := 0; i < n-1; i++ {
-		buf[i] |= 0b10000000
-	}
-	return buf[:n]
+	return buf[i:]
 }
 
 func decodeInt128(varint []byte) int128 {
 	var lo, hi uint64
-	// Copy last 2 bits to hi
-	if len(varint) >= 19 {
-		hi <<= 2
-		hi |= uint64(varint[18] & 0b00000011)
-	}
-	// Copy 56 bits to hi
-	for i := min(17, len(varint)-1); i >= 10; i-- {
+	// Start with the most significant bit and move from left to right.
+	i := 0
+	// Copy up to 9 bytes to hi
+	for len(varint) > i+10 {
 		hi <<= 7
-		hi |= uint64(0b01111111 & varint[i])
+		hi |= uint64(varint[i] & 0b01111111)
+		i++
 	}
-	// Copy 6 bits to hi and 1 bit to lo
-	if len(varint) >= 10 {
+	// Deal with "tweener" byte that crosses hi and lo
+	if len(varint) > 9 {
 		hi <<= 6
-		hi |= uint64(0b01111110&varint[9]) >> 1
+		hi |= uint64(varint[i] & 0b00111111)
 		lo <<= 1
-		lo |= uint64(0b00000001 & varint[9])
+		lo |= uint64(varint[i] & 0b00000001)
+		i++
 	}
-	// Copy 63 bits to lo
-	for i := min(8, len(varint)-1); i >= 0; i-- {
+	// Copy up to 9 bytes to lo
+	for len(varint) > i {
 		lo <<= 7
-		lo |= uint64(0b01111111 & varint[i])
+		lo |= uint64(varint[i] & 0b01111111)
+		i++
 	}
 	// If number is odd, add one, and remember the number is negative:
 	var neg bool
@@ -105,13 +105,6 @@ func decodeInt128(varint []byte) int128 {
 	lo = (hi&1)<<63 | lo>>1
 	hi = hi >> 1
 	return int128{neg, lo, hi}
-}
-
-func min(i, j int) int {
-	if i < j {
-		return i
-	}
-	return j
 }
 
 func (num int128) bigInt() *big.Int {
